@@ -9,7 +9,11 @@ export function proxy(request: NextRequest) {
   if (path.startsWith("/api/")) {
     // Owner changes are isolated to preview controls and the private Hall register.
     if (
-      ["/api/genesis/commissioner", "/api/genesis/legacy"].includes(path) &&
+      [
+        "/api/genesis/room",
+        "/api/genesis/commissioner",
+        "/api/genesis/legacy",
+      ].includes(path) &&
       ["GET", "PUT"].includes(request.method)
     )
       return NextResponse.next();

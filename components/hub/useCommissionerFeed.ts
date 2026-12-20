@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 export function useCommissionerFeed<Result>(
   endpoint:
+    | "/api/genesis/room"
     | "/api/genesis/newsroom"
     | "/api/genesis/history"
     | "/api/genesis/legacy"

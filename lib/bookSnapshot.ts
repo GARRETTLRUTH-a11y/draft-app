@@ -1,3 +1,5 @@
+import { buildGenesisLine } from "./genesisLines";
+import { signedAwayLine } from "./genesisPicks";
 import { teamKey, weekNumber } from "./dynasty";
 import type { readSnapshot } from "./readDynasty";
 import type { SeasonData } from "./season";
@@ -39,6 +41,20 @@ export function buildBook(
       losses: standing.losses,
     });
   }
+  const ratedRoom = {
+    ...room,
+    players: room.players.map((p) => {
+      const t = teams.find((t) => teamKey(t.name) === teamKey(p.team));
+      return t
+        ? {
+            ...p,
+            overallRating: t.overall,
+            offenseRating: t.offense,
+            defenseRating: t.defense,
+          }
+        : p;
+    }),
+  };
   const events = new Map<string, Event>();
   for (const game of snap.schedule.data) {
     const w = weekNumber(game.displayed_week, season);
@@ -117,6 +133,14 @@ export function buildBook(
                 : !rated
                   ? "review"
                   : "scheduled";
+    const spread =
+      status === "scheduled"
+        ? linked && Number.isFinite(linked.awayLine)
+          ? teamKey(linked.awayTeam) === teamKey(a.name)
+            ? linked.awayLine
+            : -linked.awayLine
+          : signedAwayLine(buildGenesisLine(ratedRoom, a.name, h.name, neutral))
+        : undefined;
     const candidate: Event = {
       id,
       week: w,
@@ -126,7 +150,7 @@ export function buildBook(
       kickoff,
       status,
       score: status === "final" ? score : null,
-      line: status === "scheduled" ? prices(a, h, neutral) : null,
+      line: status === "scheduled" ? prices(a, h, neutral, spread) : null,
     };
     const prev = events.get(id);
     events.set(

@@ -1,3 +1,6 @@
+import { loadBoard, type Board } from "./roomDraft";
+import { readOperations } from "./roomStore";
+import { overlay } from "./roomPreview";
 import { createClient } from "@supabase/supabase-js";
 import { DynastyApiError } from "cfb27-dynasty";
 import { ReviewError } from "@/lib/dynasty";
@@ -19,6 +22,8 @@ export async function withPreviewRoom(
     league: number;
     apiKey: string;
     id: string;
+    operations?: Awaited<ReturnType<typeof readOperations>>;
+    loadDraft: () => Promise<Board>;
   }) => Promise<Response>,
 ) {
   if (!isGenesisPreview()) return reply({}, 404);
@@ -43,10 +48,12 @@ export async function withPreviewRoom(
       },
     });
     let roomQuery = admin.from("seasons").select("season_data").eq("id", id);
+    let owner = "";
     if (!scheduled) {
       const { data, error } = await admin.auth.getUser(token);
       if (error || !data.user)
         return reply({ error: "Sign in as commissioner." }, 401);
+      owner = data.user.id;
       roomQuery = roomQuery.eq("user_id", data.user.id);
     }
     if (!apiKey)
@@ -61,8 +68,35 @@ export async function withPreviewRoom(
         { error: "Only the owner of this Genesis room can open this preview." },
         403,
       );
+    const base = row.season_data as SeasonData;
+    let room = base;
+    let operations;
+    const path = new URL(request.url).pathname;
+    if (
+      process.env.GENESIS_HISTORY_STORE_ID &&
+      [
+        "/api/genesis/preview",
+        "/api/genesis/preview/scheduled",
+        "/api/genesis/commissioner",
+        "/api/genesis/teams",
+        "/api/genesis/sportsbook",
+      ].includes(path)
+    ) {
+      const state = await readOperations({ id, league, room: base }).catch(
+        () => null,
+      );
+      if (!state)
+        return reply(
+          { error: "Preview changes unavailable. Refresh to retry." },
+          503,
+        );
+      operations = state;
+      room = overlay(base, state.data);
+    }
     return await handle({
-      room: row.season_data as SeasonData,
+      room,
+      operations,
+      loadDraft: () => loadBoard(admin, owner, base),
       league,
       apiKey,
       id,

@@ -1,3 +1,5 @@
+import { dueReminders } from "./roomReminders";
+import { writeOperations } from "./roomStore";
 import { saveArchive } from "./rankArchive";
 import { buildNews, editionKey, type Edition } from "./newsroom";
 import { getCache } from "@vercel/functions";
@@ -79,6 +81,19 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
       /* Optional history */
     }
     if (scheduled) {
+      if (scope.operations && room.reminders?.length) {
+        const { data, etag } = scope.operations;
+        const next = dueReminders(
+          data,
+          room.reminders,
+          view.details.drafts,
+          new Date(checkedAt),
+        );
+        if (next)
+          await writeOperations(scope, next, etag).catch(() =>
+            console.log("Genesis preview reminder deferred"),
+          );
+      }
       await getCache().set(key, recordCheck(view, checkedAt, background), {
         ttl: 86400 * 4,
       });

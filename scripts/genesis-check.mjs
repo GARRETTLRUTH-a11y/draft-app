@@ -1,3 +1,5 @@
+import { readOperations } from "../lib/roomStore.ts";
+import { roomConsole } from "../lib/roomConsole.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
 import { careers } from "../lib/legacy.ts";
 import { legacyFeed } from "../lib/legacyFeed.ts";
@@ -63,6 +65,38 @@ async function check() {
   });
   const source = await connectDynasty(id, env.DYNASTY_API_KEY.trim());
   const snap = await snapshotFrom(source, true);
+  try {
+    const scope = {
+      room: row.season_data,
+      id: env.GENESIS_ROOM_ID,
+      league: id,
+    };
+    const state = await readOperations(scope);
+    const board = await loadBoard(admin, row.user_id, scope.room);
+    const { data: d } = roomConsole(scope.room, state.data, board, snap, id);
+    console.log(
+      "Genesis integration verified " +
+        JSON.stringify({
+          stage: d.label,
+          source: d.original.source,
+          coaches: d.coaches.length,
+          ready: d.ready,
+          ea: d.coaches.filter((c) => c.ea).length,
+          rta: d.coaches.filter((c) => c.rta).length,
+          both: d.coaches.filter((c) => c.ea && c.rta).length,
+          holds: d.holds,
+          offers: d.proposed.length,
+          lines: d.lines.length,
+          ledger: d.ledger.length,
+          roles: d.roleCount,
+          bot: !!d.bot.summary,
+          bytes: JSON.stringify(d).length,
+          version: state.data.version,
+        }),
+    );
+  } catch (e) {
+    console.log("Genesis integration unavailable", e.constructor.name);
+  }
   try {
     const archive = await historySource(source, snap.schedule, snap.standings);
     const room = row.season_data;

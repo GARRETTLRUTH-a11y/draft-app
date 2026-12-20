@@ -55,14 +55,14 @@ const half = (n: number) => Math.round(n * 2) / 2;
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
 // Regress short records toward .500 so a Week 0 win cannot dominate the line.
-export function prices(a: Team, h: Team, neutral = false) {
+export function prices(a: Team, h: Team, neutral = false, genesis?: number) {
   const form = (t: Team) => (t.wins + 2) / (t.wins + t.losses + 4);
   const ratings =
     (h.overall - a.overall) * 0.65 +
     (h.offense - a.defense - (a.offense - h.defense)) * 0.22;
   const record = (form(h) - form(a)) * 10;
   const venue = neutral ? 0 : 2.5;
-  const spread = half(clamp(ratings + record + venue, -35, 35)); // away handicap
+  const spread = genesis ?? half(clamp(ratings + record + venue, -35, 35)); // away handicap
   const total = half(
     clamp(
       54.5 + 0.55 * (a.offense + h.offense - a.defense - h.defense),

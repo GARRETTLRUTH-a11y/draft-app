@@ -50,6 +50,8 @@ async function check() {
           upsets: news.upsets.length,
           featured: !!news.highlight,
           omissions: news.skipped + news.excluded,
+          excluded: news.excluded,
+          issues: news.issues,
           conflicts: news.mismatches,
           cpuGames: snap.schedule.data.filter(
             (g) => g.kind === "cpu_vs_cpu" && g.played,

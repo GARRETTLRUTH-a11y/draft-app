@@ -277,8 +277,8 @@ export function Hub({
                     <Link className="gh-btn" href="/commissioner">
                       Control center <Icon name="arrow" />
                     </Link>
-                    <Link className="gh-api" href="/weekly-preview">
-                      Weekly review <Icon name="arrow" />
+                    <Link className="gh-api" href="/newsroom">
+                      Newsroom <Icon name="arrow" />
                     </Link>
                   </>
                 ) : (

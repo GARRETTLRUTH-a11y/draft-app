@@ -1155,3 +1155,25 @@
     font-size: clamp(10px, 3.18vw, 13px);
   }
 }
+@media (min-width: 681px) and (max-width: 900px) {
+  .gh .gh-preview-header nav {
+    gap: 1.6vw;
+  }
+  .gh .gh-preview-header nav a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 520px) {
+  .gh .gh-preview-header nav:has(a[href="/newsroom"]) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    gap: 0;
+    margin-top: 6px;
+  }
+  .gh .gh-preview-header nav:has(a[href="/newsroom"]) a {
+    font-size: 13px;
+    height: 38px;
+    justify-content: center;
+  }
+}

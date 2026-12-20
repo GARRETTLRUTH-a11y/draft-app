@@ -1,0 +1,437 @@
+.gh .nr {
+  margin-top: clamp(24px, 3vw, 42px);
+  font-variant-numeric: tabular-nums;
+}
+.nr .nr-bar,
+.nr-filters,
+.nr-tabs,
+.nr-seeds {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nr .nr-badge,
+.nr article strong,
+.nr-hero strong,
+.nr-head,
+.nr h3 {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--gold);
+}
+.nr .nr-badge {
+  border: 1px solid #6a5735;
+  border-radius: 5px;
+  padding: 4px 9px;
+  background: #231f17;
+}
+.nr .nr-hero {
+  background:
+    linear-gradient(90deg, #121317 0%, #121317df 42%, transparent 85%),
+    url("/genesis-field.webp") 77% 50% / cover;
+  padding: clamp(22px, 3vw, 42px);
+  margin: 16px 0 10px;
+}
+.nr .nr-hero h1 {
+  font-size: clamp(38px, 5vw, 66px);
+  max-width: 68%;
+  text-wrap: balance;
+}
+.nr .nr-seeds {
+  justify-content: flex-start;
+  gap: 8px;
+  font-weight: 650;
+}
+.nr .nr-seeds a {
+  color: #eee;
+}
+.nr .nr-seeds span {
+  color: var(--gold);
+}
+.nr p,
+.nr .nr-hero small {
+  font-size: 14px;
+  color: #bdbfc7;
+  margin: 7px 0;
+}
+.nr .nr-hero p {
+  max-width: 60%;
+  color: #e2e3e5;
+  font-size: 16px;
+}
+.nr .nr-hero small {
+  font-size: 13px;
+}
+.nr .nr-sync {
+  font-size: 13px;
+  color: var(--muted);
+}
+.nr .nr-sync button {
+  padding: 8px 0;
+}
+.nr a,
+.nr button {
+  color: var(--gold);
+  font-weight: 650;
+}
+.nr a:hover,
+.nr button:hover {
+  color: white;
+}
+.nr .nr-tabs {
+  margin-top: 14px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--border);
+  gap: clamp(16px, 3vw, 38px);
+}
+.nr-tabs button {
+  color: var(--muted);
+  padding: 12px 0;
+  border-bottom: 3px solid transparent;
+}
+.nr-tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.nr-filters {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.nr select {
+  background: #101114;
+  border: 1px solid #393c44;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #eee;
+  font-size: 13px;
+}
+.nr-line {
+  display: grid;
+  grid-template-columns: 5% 1fr repeat(4, 12%) 4%;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.nr-line > :nth-child(2) {
+  text-align: left;
+}
+.nr .nr-head {
+  color: #acafb8;
+  margin-top: 20px;
+  padding: 10px 0;
+}
+.nr summary {
+  list-style: none;
+  cursor: pointer;
+}
+.nr summary::-webkit-details-marker {
+  display: none;
+}
+.nr-rank {
+  border-top: 1px solid var(--border);
+}
+.nr-rank summary {
+  padding: 13px 0;
+}
+.nr-rank[open] summary,
+.nr-rank:hover summary {
+  background: #ffffff05;
+}
+.nr-rank summary > b {
+  font: 400 22px/1.2 var(--hub-display);
+}
+.nr-rank summary > b:nth-child(6),
+.nr-chevron {
+  color: var(--gold);
+}
+.nr-rank[open] .nr-chevron {
+  transform: rotate(45deg);
+}
+.nr-chevron {
+  font-size: 22px;
+}
+.nr-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nr-name small,
+.nr-game small {
+  color: #afb2bc;
+  font-size: 12px;
+}
+.nr-line b small {
+  display: inline-block;
+  margin-left: 6px;
+  font: 600 12px/1.3 var(--font-geist-sans);
+}
+.nr-down {
+  color: #ffa69c;
+}
+.nr-break,
+.nr article {
+  background: #0f1013;
+  padding: 20px;
+  border-radius: 12px;
+}
+.nr-break {
+  margin-bottom: 12px;
+}
+.nr-parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  font-size: 13px;
+  color: #bbbfc7;
+}
+.nr-parts b {
+  display: block;
+  color: white;
+  font-size: 16px;
+}
+.nr-parts meter {
+  width: 100%;
+  height: 12px;
+  display: block;
+}
+.nr-parts meter::-webkit-meter-optimum-value {
+  background: var(--gold);
+}
+.nr-parts meter::-webkit-meter-bar {
+  background: #33373d;
+  border: 0;
+}
+.nr-game {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px 1fr auto;
+  border-top: 1px solid var(--border);
+  padding: 9px 0;
+  gap: 6px;
+  font-size: 14px;
+}
+.nr-game small {
+  display: block;
+}
+.nr-break a {
+  display: inline-block;
+  margin-top: 9px;
+}
+.nr-formula {
+  border-top: 1px solid var(--border);
+  padding: 16px 0 4px;
+}
+.nr-formula summary {
+  color: var(--gold);
+  font-weight: 650;
+}
+.nr-formula summary:after {
+  content: " +";
+}
+.nr-formula[open] summary:after {
+  content: " −";
+}
+.nr-formula p {
+  max-width: 80ch;
+}
+.nr h3 {
+  margin: 25px 0 12px;
+  font-size: 13px;
+}
+.nr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 12px;
+}
+.nr article strong {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.nr article .nr-bar {
+  color: #acaeb9;
+}
+.nr article .nr-win {
+  color: white;
+  font-weight: 700;
+}
+.nr article b {
+  font-size: 18px;
+}
+.nr article h4 {
+  font-size: 18px;
+  font-weight: 700;
+  color: white;
+}
+.nr .nr-summary {
+  white-space: pre-line;
+  line-height: 1.8;
+  margin-bottom: 15px;
+}
+.nr-story {
+  margin-top: 15px;
+}
+.nr .nr-story .gw-draft {
+  margin-bottom: 0;
+  padding: 0;
+  font-size: 14px;
+}
+.nr .nr-notice {
+  position: fixed;
+  z-index: 3;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  background: #161514;
+  padding: 12px 18px;
+  width: max-content;
+  max-width: 90%;
+}
+@media (max-width: 840px) {
+  .nr-name small {
+    display: none;
+  }
+  .nr .nr-hero {
+    background-position: 65% center;
+  }
+  .nr .nr-hero h1 {
+    font-size: clamp(30px, 5vw, 42px);
+  }
+  .nr .nr-seeds {
+    font-size: 13px;
+  }
+  .nr .nr-hero p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  .nr .nr-hero {
+    background-image:
+      linear-gradient(100deg, #101114ef 8%, #101114d9 50%, #10111470),
+      url("/genesis-field.webp");
+    background-position: 74% center;
+  }
+  .nr .nr-hero h1,
+  .nr .nr-hero p {
+    max-width: 100%;
+  }
+  .nr .nr-hero h1 {
+    font-size: clamp(28px, 8.6vw, 42px);
+  }
+  .nr .nr-seeds {
+    gap: 2px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .nr-seeds span {
+    display: none;
+  }
+  .nr .gh-kicker {
+    font-size: 10px;
+    letter-spacing: 1px;
+    gap: 12px;
+  }
+  .nr .nr-badge {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+  .nr .nr-sync {
+    font-size: clamp(10px, 2.85vw, 13px);
+    gap: 3px;
+  }
+  .nr .nr-tabs {
+    gap: 4px;
+    justify-content: space-between;
+    font-size: clamp(11px, 3vw, 14px);
+    margin-top: 8px;
+  }
+  .nr section {
+    padding: 14px;
+    margin-top: 14px;
+  }
+  .nr p,
+  .nr section a,
+  .nr article button {
+    font-size: 13px;
+  }
+  .nr h2 {
+    font-size: 19px;
+  }
+  .nr-filters {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .nr select {
+    font-size: 12px;
+    min-width: 0;
+    width: 50%;
+    padding: 9px 5px;
+  }
+  .nr .nr-line {
+    grid-template-columns: 7% 1fr 12% 15% 14% 4%;
+    gap: 4px;
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .nr .nr-head {
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    margin-top: 8px;
+  }
+  .nr .gh-team {
+    font-size: inherit;
+    gap: 6px;
+    line-height: 1.25;
+  }
+  .nr .gh-team span {
+    height: 26px;
+    width: 26px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+  .nr-rank summary > b {
+    font-size: 16px;
+  }
+  .nr .nr-pvp {
+    display: none;
+  }
+  .nr .nr-line b small {
+    display: block;
+    font-size: 10px;
+    margin: 2px 0 0;
+  }
+  .nr-break,
+  .nr article {
+    padding: 14px;
+  }
+  .nr-parts {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .nr-game {
+    grid-template-columns: 24px 1fr auto;
+    font-size: 12px;
+  }
+  .nr-game small {
+    font-size: 11px;
+  }
+  .nr-chevron {
+    font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .nr .gh-team span {
+    display: none;
+  }
+  .nr .gh-kicker i {
+    display: none;
+  }
+  .nr .nr-line {
+    gap: 3px;
+  }
+}

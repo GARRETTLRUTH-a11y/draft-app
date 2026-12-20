@@ -73,6 +73,13 @@ function completed(
   excluded: Set<string>,
 ) {
   const finals: Final[] = [];
+  const issues = {
+    invalidScore: 0,
+    identity: 0,
+    conflictingScores: 0,
+    doubleBooked: 0,
+    involvedGenesis: 0,
+  };
   const seen = new Map<string, Game>(),
     conflicts = new Set<string>();
   const opponents = new Map<string, string>();
@@ -97,6 +104,10 @@ function completed(
       (prev &&
         (prev.away.score !== g.away.score || prev.home.score !== g.home.score))
     ) {
+      if (!validFinal({ away: g.away.score, home: g.home.score }))
+        issues.invalidScore++;
+      else if (prev) issues.conflictingScores++;
+      else issues.identity++;
       conflicts.add(pair);
       continue;
     }
@@ -108,6 +119,7 @@ function completed(
       const slot = w + "/" + s.team_key;
       const previous = opponents.get(slot);
       if (previous && previous !== pair) {
+        issues.doubleBooked++;
         conflicts.add(previous);
         conflicts.add(pair);
       }
@@ -128,7 +140,12 @@ function completed(
       upset: !!l.poll && (!w.poll || w.poll > l.poll),
     });
   }
-  return { finals, skipped: conflicts.size };
+  for (const key of conflicts) {
+    const [, , away, home] = key.split("-");
+    if (names.has(Number(away)) || names.has(Number(home)))
+      issues.involvedGenesis++;
+  }
+  return { finals, skipped: conflicts.size, issues };
 }
 function rank(schools: School[], all: Final[], through: number) {
   const byTeam = new Map<number, Final[]>();
@@ -253,7 +270,7 @@ export function buildNews(
       .filter((e) => e.status === "void" || e.status === "review")
       .map((e) => e.id),
   );
-  const { finals, skipped } = completed(snap, week, names, excluded);
+  const { finals, skipped, issues } = completed(snap, week, names, excluded);
   const games = finals
     .filter((g) => names.has(g.away.key) || names.has(g.home.key))
     .sort(
@@ -461,6 +478,7 @@ export function buildNews(
     games,
     upsets,
     skipped,
+    issues,
     excluded: excluded.size,
     mismatches,
   };

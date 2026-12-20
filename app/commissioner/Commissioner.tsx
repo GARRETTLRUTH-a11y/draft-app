@@ -131,6 +131,7 @@ function Console({
   }
   const w = d.weekly.data,
     r = d.recruiting.data,
+    n = d.newsroom.data,
     b = d.sportsbook.data;
   const pending = d.drafts.filter((a) => !reviewed.has(a.id));
   const active = d.pauses
@@ -360,6 +361,36 @@ function Console({
               <button className="cc-link" onClick={() => go("Discord drafts")}>
                 Open Discord drafts →
               </button>
+            </section>
+            <section>
+              <div className="gh-row">
+                <h2>Newsroom</h2>
+                <Link className="cc-link" href="/newsroom">
+                  Rankings →
+                </Link>
+              </div>
+              {n ? (
+                <>
+                  <p>
+                    #1 {n.leader} · {n.upsets} ranked upsets this season
+                  </p>
+                  {(!n.fresh || n.provisional) && (
+                    <p className="gw-warning">
+                      {!n.fresh
+                        ? "Waiting on a fresh sync."
+                        : "Provisional rankings. Check the team records."}
+                    </p>
+                  )}
+                  <button
+                    className="cc-link"
+                    onClick={() => go("Discord drafts", "Newsroom")}
+                  >
+                    Review newsroom drafts ({n.stories}) →
+                  </button>
+                </>
+              ) : (
+                <p role="alert">{d.newsroom.error}</p>
+              )}
             </section>
             <section>
               <div className="gh-row">

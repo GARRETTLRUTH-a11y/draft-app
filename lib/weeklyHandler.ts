@@ -1,4 +1,6 @@
 import { getCache } from "@vercel/functions";
+import { buildBook, bookKey } from "./bookSnapshot";
+import { announcements } from "./sportsbook";
 import { readSnapshot } from "@/lib/readDynasty";
 import { buildWeeklyPreview } from "@/lib/weeklyPreview";
 import { recordCheck, type Background } from "@/lib/weeklyHistory";
@@ -29,6 +31,21 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
             ttl: 86400 * 4,
           },
         );
+        try {
+          const book = buildBook(room, snapshot, league);
+          if (book.fresh) {
+            const drafts = announcements(book);
+            await getCache().set(bookKey(league, id, book.season), drafts, {
+              ttl: 86400 * 4,
+            });
+            console.log(
+              "Genesis sportsbook drafts refreshed",
+              drafts.messages.length,
+            );
+          }
+        } catch {
+          console.log("Genesis sportsbook drafts paused");
+        }
         console.log("Genesis scheduled review completed");
         return reply({ ok: true });
       }

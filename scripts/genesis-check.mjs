@@ -1,6 +1,8 @@
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
 import { isGenesisPreview } from "../lib/previewScope.ts";
+import { buildBook } from "../lib/bookSnapshot.ts";
+import { announcements } from "../lib/sportsbook.ts";
 import { buildTeams } from "../lib/teamDashboard.ts";
 import { readSnapshot } from "../lib/readDynasty.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
@@ -53,6 +55,27 @@ async function check() {
       "Genesis team check unavailable",
       e instanceof ReviewError ? e.message : "",
     );
+  }
+  try {
+    const book = buildBook(row.season_data, snap, id);
+    const games = book.events.filter((e) => e.week === book.week);
+    console.log(
+      "Genesis sportsbook verified " +
+        JSON.stringify({
+          season: book.season,
+          week: book.week,
+          teams: book.schools.length,
+          pvp: games.length,
+          priced: games.filter((e) => e.line).length,
+          kickoffs: games.filter((e) => e.kickoff).length,
+          finals: book.events.filter((e) => e.status === "final").length,
+          review: book.events.filter((e) => e.status === "review").length,
+          drafts: announcements(book).messages.length,
+          fresh: book.fresh,
+        }),
+    );
+  } catch {
+    console.log("Genesis sportsbook unavailable");
   }
   const { review, summary, details } = buildWeeklyPreview(
     row.season_data,

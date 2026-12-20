@@ -9,6 +9,7 @@ export function proxy(request: NextRequest) {
   if (path.startsWith("/api/")) {
     if (
       [
+        "/api/genesis/sportsbook",
         "/api/genesis/teams",
         "/api/genesis/recruiting",
         "/api/genesis/recruiting/scheduled",
@@ -24,6 +25,7 @@ export function proxy(request: NextRequest) {
     ![
       "/",
       "/weekly-preview",
+      "/sportsbook",
       "/teams",
       "/recruiting",
       "/dynasty-preview",

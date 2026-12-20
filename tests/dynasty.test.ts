@@ -554,3 +554,36 @@ test("Team read requires the preview branch and commissioner access", async () =
     process.env = saved;
   }
 });
+
+import { buildBook } from "../lib/bookSnapshot";
+test("Sportsbook matches only Genesis PvP, handles the Week 0 offset and suppresses conflicting finals", () => {
+  const f = teamFixture();
+  const first = f.schedule.data[0];
+  f.schedule.data = [first];
+  const kickoff = "2029-10-01T18:00:00Z";
+  f.room.genesisPicks = {
+    matchups: [
+      {
+        awayTeam: "Baylor",
+        homeTeam: "LSU",
+        seasonYear: 2029,
+        seasonWeek: 1,
+        scheduledKickoffAt: kickoff,
+        status: "open",
+        neutral: true,
+      } as import("../lib/season").GenesisPickMatchup,
+    ],
+  };
+  const build = () => buildBook(f.room, f, 4242, Date.parse(stamp));
+  const result = build();
+  assert.equal(result.events[0].kickoff, Date.parse(kickoff));
+  assert.equal(result.events[0].line?.venue, 0);
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /Member0|Coach 1|user_id|threadId/,
+  );
+  f.schedule.data.push({ ...first, played: true });
+  assert.equal(build().events[0].status, "review");
+  f.schedule.data = [{ ...first, kind: "user_vs_cpu" }];
+  assert.equal(build().events.length, 0);
+});

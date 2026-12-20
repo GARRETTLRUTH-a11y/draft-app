@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 export function useCommissionerFeed<Result>(
   endpoint:
-    "/api/genesis/preview" | "/api/genesis/recruiting" | "/api/genesis/teams",
+    | "/api/genesis/preview"
+    | "/api/genesis/recruiting"
+    | "/api/genesis/teams"
+    | "/api/genesis/sportsbook",
 ) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -47,6 +50,7 @@ export function useCommissionerFeed<Result>(
         return;
       }
       setResult(body);
+      return body as Result;
     } catch {
       if (!controller.signal.aborted) {
         setResult(null);

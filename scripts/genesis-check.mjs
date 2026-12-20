@@ -82,8 +82,29 @@ async function check() {
       };
       const state = await saveArchive(scope, snap, news);
       const data = await readArchive(scope);
+      const entries = data.weeks.filter((w) => w.season === news.season);
+      const verified =
+        entries.length === news.week + 1 &&
+        entries.every(
+          (w, index) =>
+            w.week === index && w.rows.length === news.rankings.length,
+        ) &&
+        entries
+          .at(-1)
+          ?.rows.every(
+            (r, i) =>
+              r.name === news.rankings[i].name &&
+              r.score === news.rankings[i].score,
+          );
       console.log(
-        "Genesis ranking archive " + state + " weeks=" + data.weeks.length,
+        "Genesis ranking archive " +
+          state +
+          " weeks=" +
+          entries.length +
+          " verified=" +
+          verified +
+          " rebuilt=" +
+          entries.filter((w) => w.rebuilt).length,
       );
     } catch (e) {
       console.log(
@@ -91,7 +112,7 @@ async function check() {
         e.constructor.name,
         e.message?.match(/(?:fetch blob: |status )(\d{3})/)?.[1],
         !!env.VERCEL_OIDC_TOKEN,
-        !!env.GENESIS_ARCHIVE_STORE_ID,
+        env.GENESIS_ARCHIVE_STORE_ID === env.GENESIS_HISTORY_STORE_ID,
       );
     }
     const items = recruiting

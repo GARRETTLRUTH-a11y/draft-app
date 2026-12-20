@@ -39,8 +39,16 @@ export function mergeWeeks(prior: Week[], current: Week[]) {
   return next;
 }
 function config(s: Scope) {
-  const storeId = process.env.GENESIS_ARCHIVE_STORE_ID;
-  if (!isGenesisPreview() || !storeId || !s.id || !s.league)
+  // Only this branch carries the expected ID. Use the project connection's
+  // short-lived OIDC credentials, never another store's read-write token.
+  const storeId = process.env.GENESIS_HISTORY_STORE_ID;
+  if (
+    !isGenesisPreview() ||
+    !storeId ||
+    storeId !== process.env.GENESIS_ARCHIVE_STORE_ID ||
+    !s.id ||
+    !s.league
+  )
     throw Error("Archive not configured");
   const hash = createHash("sha256")
     .update([s.league, s.id].join("/"))
@@ -50,9 +58,6 @@ function config(s: Scope) {
     options: {
       storeId,
       access: "private" as const,
-      ...(process.env.GENESIS_ARCHIVE_TOKEN
-        ? { token: process.env.GENESIS_ARCHIVE_TOKEN }
-        : {}),
     },
   };
 }

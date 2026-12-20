@@ -1,3 +1,4 @@
+import { PreviewHeader } from "@/components/hub/PreviewHeader";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Anton } from "next/font/google";
@@ -21,17 +22,7 @@ export default function Page() {
   const configured = !!process.env.DYNASTY_API_KEY?.trim();
   return (
     <div className={"gh " + display.variable}>
-      <header className="gh-top">
-        <div className="gh-wrap gh-row gw-head">
-          <Link className="gh-brand" href="/">
-            <i className="gh-trophy" aria-hidden="true" />
-            GENESIS
-          </Link>
-          <Link className="gh-api" href="/recruiting">
-            Recruiting center →
-          </Link>
-        </div>
-      </header>
+      <PreviewHeader active="/weekly-preview" />
       <main className="gh-wrap gw">
         <div className="gh-kicker">
           <i />

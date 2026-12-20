@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PreviewHeader } from "@/components/hub/PreviewHeader";
 import { notFound } from "next/navigation";
 import { Anton } from "next/font/google";
 import { isGenesisPreview } from "@/lib/previewScope";
@@ -20,17 +20,7 @@ export default function Recruiting() {
   if (!isGenesisPreview()) notFound();
   return (
     <div className={"gh " + display.variable}>
-      <header className="gh-top">
-        <div className="gh-wrap gh-row gw-head">
-          <Link className="gh-brand" href="/" aria-label="Genesis home">
-            <i className="gh-trophy" aria-hidden="true" />
-            GENESIS
-          </Link>
-          <Link className="gh-api" href="/weekly-preview">
-            Weekly review →
-          </Link>
-        </div>
-      </header>
+      <PreviewHeader active="/recruiting" />
       <main className="gh-wrap gw rc">
         <div className="gh-kicker">
           <i />

@@ -1,0 +1,442 @@
+.td {
+  margin: clamp(22px, 3vw, 36px) auto 60px;
+}
+.td-controls,
+.td-filter,
+.td-sub,
+.td-tabs,
+.td-totals,
+.td-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.td-controls .gh-kicker {
+  margin-right: auto;
+}
+.td select,
+.td input,
+.td-refresh {
+  border: 1px solid #41434a;
+  border-radius: 9px;
+  background: #1b1d22;
+  color: white;
+  padding: 0 13px;
+  height: 44px;
+  min-width: 0;
+  font-size: 14px;
+}
+.td select {
+  cursor: pointer;
+  color-scheme: dark;
+}
+.td-controls select {
+  font-weight: 700;
+  width: clamp(180px, 26vw, 272px);
+}
+.td-refresh {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+.td-refresh:disabled svg {
+  animation: turn 1.4s infinite linear;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.td-stamp {
+  margin: 4px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.td-hero {
+  background:
+    linear-gradient(90deg, #090a0cf5 4%, #090a0cb5 44%, #090a0c14 82%),
+    url("/genesis-field.webp") 74% 50% / cover;
+  border-radius: 18px;
+  padding: clamp(22px, 3vw, 38px);
+  border: 1px solid #514635;
+  overflow: hidden;
+}
+.td .td-hero h1 {
+  max-width: 78%;
+  font-size: clamp(42px, 5.6vw, 76px);
+  margin: 12px 0 6px;
+}
+.td-sub {
+  font-weight: 600;
+  color: #ddd;
+  gap: 18px;
+}
+.td-sub span {
+  font-weight: 550;
+  font-size: 13px;
+  border-left: 1px solid #5a5a5a;
+  padding-left: 18px;
+}
+.td dl {
+  display: flex;
+  gap: clamp(26px, 4.5vw, 60px);
+  margin-top: 24px;
+}
+.td dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+}
+.td dt,
+.td-game small,
+.td-match thead {
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: 1.15px;
+}
+.td dd,
+.td-totals b,
+.td .td-match h2 {
+  font:
+    400 30px/1.12 var(--hub-display),
+    Impact,
+    sans-serif;
+}
+.td dd {
+  color: var(--gold);
+}
+.td-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.td .td-match h2 {
+  font-size: clamp(30px, 3.5vw, 44px);
+  text-transform: uppercase;
+  margin: 13px 0 6px;
+}
+.td-match table {
+  margin: 16px 0 8px;
+  text-align: right;
+  font-size: 14px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.td-match th,
+.td-match td {
+  padding: 8px 0 8px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.td-match th:first-child {
+  text-align: left;
+  padding-left: 0;
+  width: 52%;
+}
+.td-best,
+.td .td-text,
+.td-game button:hover {
+  color: var(--gold);
+  font-weight: 700;
+}
+.td .td-text {
+  font-size: 13px;
+  display: inline-block;
+  padding: 8px 0;
+}
+.td .td-text:hover,
+.td-game button:hover {
+  text-decoration: underline;
+}
+.td .td-note,
+.td .td-help {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.td-game {
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 15px 0;
+  font-size: 14px;
+  gap: 9px;
+}
+.td-game button {
+  font-weight: 700;
+  text-align: left;
+}
+.td-game div small {
+  margin-left: 9px;
+  color: var(--gold);
+}
+.td-game b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.td-next > small,
+.td-next > b {
+  color: var(--gold);
+}
+.td-loss {
+  color: #ff9f97;
+}
+.td-schedule .gh-row {
+  margin-bottom: 12px;
+}
+.td-pill {
+  border-radius: 24px;
+  color: #ccc;
+  padding: 7px 12px;
+  border: 1px solid #45484c;
+  font-weight: 650;
+  font-size: 12px;
+}
+.td-pill:hover,
+.td-refresh:hover {
+  border-color: var(--gold);
+}
+.td-pill[aria-pressed="true"] {
+  color: #0e0e0e;
+  background: var(--gold);
+}
+.td-totals {
+  background: #0f1013;
+  border: 1px solid var(--border);
+  padding: 16px 0;
+  border-radius: 10px;
+  margin: 18px 0;
+  gap: 0;
+}
+.td-totals span {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: #c4c7cf;
+  border-right: 1px solid var(--border);
+}
+.td-totals span:last-child {
+  border: none;
+}
+.td-totals b {
+  display: block;
+  color: var(--gold);
+  font-size: 26px;
+  margin-bottom: 5px;
+}
+.td-tabs {
+  justify-content: space-between;
+  border-bottom: 1px solid #404147;
+}
+.td-tabs button {
+  border-bottom: 3px solid transparent;
+  padding: 11px 0;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.td-tabs button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.td-filter input {
+  flex: 1;
+}
+.td-filter input,
+.td-filter select {
+  background: #101114;
+}
+.td-count {
+  margin: 8px 0;
+  min-height: 34px;
+  color: var(--muted);
+}
+.td-player {
+  padding: 12px 0;
+  gap: 4px;
+  border-top: 1px solid #34363b;
+}
+.td-star {
+  width: 42px;
+  height: 44px;
+  color: #b2b5bc;
+  font-size: 24px;
+  flex-shrink: 0;
+  margin-left: -7px;
+}
+.td-star[aria-pressed="true"],
+.td-star:hover {
+  color: var(--gold);
+}
+.td-player details {
+  min-width: 0;
+  flex: 1;
+}
+.td-player summary {
+  cursor: pointer;
+  font-size: 14px;
+  list-style: none;
+  padding-right: 18px;
+  position: relative;
+}
+.td-player summary::-webkit-details-marker {
+  display: none;
+}
+.td-player summary:after {
+  content: "›";
+  position: absolute;
+  right: 0;
+  top: 4px;
+  font-size: 20px;
+  color: var(--muted);
+}
+.td-player details[open] summary:after {
+  transform: rotate(90deg);
+}
+.td-player summary span {
+  margin-left: 9px;
+  font-weight: 700;
+  color: var(--gold);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.td-player small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.td-player p {
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+.td-more {
+  width: 100%;
+}
+.td-jump {
+  display: none;
+}
+@media (max-width: 850px) {
+  .td-jump {
+    display: flex;
+    justify-content: space-evenly;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin: 14px 0 -6px;
+    color: var(--gold);
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .td-jump a {
+    padding: 12px 0;
+  }
+  .td-panels section {
+    scroll-margin-top: 12px;
+  }
+  .td-panels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .td-panels > div {
+    display: contents;
+  }
+  .td-panels section {
+    margin-bottom: 0;
+  }
+  .td .td-schedule {
+    order: 3;
+  }
+  .td input,
+  .td select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .td-controls {
+    flex-wrap: wrap;
+  }
+  .td-controls .gh-kicker {
+    width: 100%;
+  }
+  .td-controls select {
+    flex: 1;
+    width: 100px;
+  }
+  .td-stamp {
+    margin: 10px 0 14px;
+    font-size: 11px;
+  }
+  .td-hero {
+    padding: 20px 16px;
+    background-position: 78% 50%;
+    background-size: cover;
+    background-image:
+      linear-gradient(90deg, #090a0ce6 4%, #090a0c22 90%),
+      linear-gradient(0deg, #090a0cf5, transparent 68%),
+      url("/genesis-field.webp");
+  }
+  .td .td-hero h1 {
+    font-size: clamp(32px, 9vw, 45px);
+    max-width: 94%;
+    text-wrap: balance;
+  }
+  .td-hero .gh-kicker {
+    letter-spacing: 1.5px;
+    font-size: 10px;
+  }
+  .td-sub {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .td-sub span {
+    font-size: 11px;
+    padding-left: 10px;
+  }
+  .td dl {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .td dd {
+    font-size: 23px;
+  }
+  .td dt {
+    letter-spacing: 0;
+    font-size: clamp(8px, 2.2vw, 11px);
+  }
+  .td-game {
+    grid-template-columns: 44px 1fr auto;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .td-tabs {
+    gap: 5px;
+  }
+  .td-tabs button {
+    font-size: clamp(11px, 3.25vw, 14px);
+  }
+  .td-filter {
+    gap: 7px;
+  }
+  .td-filter select {
+    max-width: 42%;
+    padding: 0 4px;
+  }
+  .td-filter input {
+    padding: 0 7px;
+  }
+  .td-filter input::placeholder {
+    font-size: 12px;
+  }
+  .td-totals span {
+    font-size: 11px;
+  }
+  .td .gw-setup h1 {
+    font-size: 32px;
+    max-width: none;
+  }
+}

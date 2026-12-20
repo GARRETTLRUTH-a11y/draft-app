@@ -188,6 +188,7 @@ export function Hub({
                 {labels[i]}
               </a>
             ))}
+            {commissioner && <Link href="/teams">Teams</Link>}
             {commissioner && <Link href="/recruiting">Recruiting</Link>}
           </nav>
           {live ? (

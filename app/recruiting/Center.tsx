@@ -62,7 +62,10 @@ export function Center() {
 }
 function Dashboard({ data: d }: { data: CenterResult }) {
   const [tab, setTab] = useState<Tab>("Board");
-  const [school, setSchool] = useState("");
+  const [school, setSchool] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("school");
+    return requested && d.schools.includes(requested) ? requested : "";
+  });
   const [query, setQuery] = useState("");
   const [position, setPosition] = useState("");
   const [stars, setStars] = useState("");

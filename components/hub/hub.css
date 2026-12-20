@@ -1115,3 +1115,25 @@
     font-size: clamp(10px, 3.1vw, 12px);
   }
 }
+@media (max-width: 560px) {
+  .gh .gh-preview-header {
+    height: auto;
+    flex-direction: column;
+    align-items: start;
+    padding-top: 14px;
+    gap: 0;
+  }
+  .gh .gh-preview-header nav {
+    height: 46px;
+    width: 100%;
+    gap: 5px;
+  }
+  .gh .gh-preview-header nav a {
+    font-size: clamp(11px, 3.3vw, 13px);
+  }
+}
+@media (max-width: 425px) {
+  .gh-bar nav:has(a[href="/sportsbook"]) a {
+    font-size: clamp(10px, 3.07vw, 13px);
+  }
+}

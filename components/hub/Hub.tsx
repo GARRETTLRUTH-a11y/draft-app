@@ -142,9 +142,13 @@ export function Hub({
     },
     {
       name: "picks",
-      title: "Genesis Picks",
-      desc: "Betting lines, your picks and the leaderboard.",
-      status: open + " open " + (open === 1 ? "line" : "lines"),
+      title: commissioner ? "Sportsbook" : "Genesis Picks",
+      desc: commissioner
+        ? "PvP spreads, moneylines and totals."
+        : "Betting lines, your picks and the leaderboard.",
+      status: commissioner
+        ? "Dynasty preview"
+        : open + " open " + (open === 1 ? "line" : "lines"),
     },
   ] as const;
   const games = matches
@@ -183,9 +187,15 @@ export function Hub({
               <a
                 key={t}
                 aria-current={tab === t ? "page" : undefined}
-                href={t === "weekly" ? weeklyLink : "#" + t}
+                href={
+                  t === "picks" && commissioner
+                    ? "/sportsbook"
+                    : t === "weekly"
+                      ? weeklyLink
+                      : "#" + t
+                }
               >
-                {labels[i]}
+                {commissioner && t === "picks" ? "Sportsbook" : labels[i]}
               </a>
             ))}
             {commissioner && <Link href="/teams">Teams</Link>}
@@ -282,7 +292,13 @@ export function Hub({
               {cards.map((c) => (
                 <a
                   key={c.name}
-                  href={c.name === "weekly" ? weeklyLink : "#" + c.name}
+                  href={
+                    commissioner && c.name === "picks"
+                      ? "/sportsbook"
+                      : c.name === "weekly"
+                        ? weeklyLink
+                        : "#" + c.name
+                  }
                   className={"gh-card gh-" + c.name}
                 >
                   <div className="gh-row">
@@ -307,7 +323,7 @@ export function Hub({
                         />
                       </span>
                     )}
-                    {c.name === "picks" && viewer && (
+                    {c.name === "picks" && !commissioner && viewer && (
                       <span className="gh-amount">
                         ${genesisAvailableBankroll(room, viewer)} available
                       </span>
@@ -319,7 +335,8 @@ export function Hub({
             <div className="gh-row gh-section-heading">
               <h2>{week} matchups</h2>
               <a href="#picks">
-                View betting lines <Icon name="arrow" />
+                {commissioner ? "Sample picks" : "View betting lines"}{" "}
+                <Icon name="arrow" />
               </a>
             </div>
             <section aria-label="Weekly matchups" className="gh-board">

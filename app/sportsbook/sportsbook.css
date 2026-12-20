@@ -1,0 +1,478 @@
+.sb {
+  margin: clamp(18px, 3vw, 36px) auto 58px;
+  font-variant-numeric: tabular-nums;
+}
+.sb-hero {
+  border: 1px solid #453c2f;
+  border-radius: 18px 18px 0 0;
+  background:
+    linear-gradient(90deg, #090a0ce6, #090a0c08 75%),
+    url("/genesis-field.webp") 76% 52% / cover;
+  padding: clamp(24px, 3.6vw, 46px);
+}
+.sb .sb-hero h1 {
+  font-size: clamp(46px, 5.6vw, 78px);
+  margin: 10px 0;
+}
+.sb-meta,
+.sb-info,
+.sb-tabs,
+.sb-row,
+.sb-draft,
+.sb-presets {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sb-meta {
+  color: #dedee1;
+  font-size: 14px;
+}
+.sb-meta span {
+  background: var(--gold);
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+}
+.sb-wallet {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr 1fr;
+  align-items: center;
+  padding: 18px clamp(16px, 3vw, 38px);
+  border: 1px solid #3b3b3b;
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  background: #16181b;
+  gap: 20px;
+}
+.sb-wallet > div {
+  padding-left: clamp(18px, 3vw, 38px);
+  border-left: 1px solid #36383d;
+}
+.sb-wallet > div,
+.sb label,
+.sb-grid > small,
+.sb-caption,
+.sb-head strong {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.45px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sb-wallet b {
+  display: block;
+  font:
+    400 28px/1.2 var(--hub-display),
+    Impact,
+    sans-serif;
+  letter-spacing: 0.4px;
+  margin-top: 5px;
+}
+.sb-wallet > div:nth-child(2) b,
+.sb-link,
+.sb-info button,
+.sb-head strong {
+  color: var(--gold);
+}
+.sb-wallet > div:nth-child(3) b {
+  color: white;
+}
+.sb .sb-red {
+  color: #ff988e;
+}
+.sb select,
+.sb input {
+  display: block;
+  padding: 10px 12px;
+  background: #0e1013;
+  color: white;
+  letter-spacing: normal;
+  font:
+    600 15px/1.35 var(--font-geist-sans),
+    Arial,
+    sans-serif;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #414346;
+  border-radius: 9px;
+  margin-top: 6px;
+  text-transform: none;
+  color-scheme: dark;
+}
+.sb select {
+  cursor: pointer;
+}
+.sb-info {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 5px 0;
+}
+.sb-info button,
+.sb-link {
+  padding: 10px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.sb-info button:hover,
+.sb-link:hover {
+  text-decoration: underline;
+}
+.sb-tabs {
+  gap: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.sb-tabs button {
+  font-weight: 650;
+  color: var(--muted);
+  padding: 12px 0;
+  border-bottom: 3px solid transparent;
+}
+.sb-tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.sb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.sb .sb-card {
+  padding: 18px 22px 12px;
+}
+.sb-head {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.sb-head strong.gw-good {
+  color: #87e5b0;
+}
+.sb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 9px;
+}
+.sb-grid > small:not(:first-child) {
+  text-align: center;
+}
+.sb-side {
+  display: contents;
+}
+.sb-side button,
+.sb-presets button {
+  background: #25282d;
+  border: 1px solid #3a3d43;
+  border-radius: 9px;
+  color: #f6cd7d;
+  font-weight: 700;
+  padding: 7px 4px;
+  font-size: 15px;
+  min-height: 54px;
+}
+.sb-side button:not(:disabled):hover,
+.sb-presets button:not(:disabled):hover {
+  border-color: var(--gold);
+  background: #322d23;
+}
+.sb-side button[aria-pressed="true"]:not(:disabled) {
+  color: #101114;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.sb-side button small {
+  display: block;
+  color: white;
+}
+.sb-side > div > small {
+  display: block;
+  margin-left: 47px;
+  margin-top: -5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sb .sb-timer,
+.sb details p,
+.sb-rules p,
+.sb .sb-ticket p,
+.sb-discord > p,
+.sb-panel p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 9px;
+}
+.sb .sb-timer {
+  margin-top: 15px;
+}
+.sb summary {
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  color: #d1d2d9;
+  padding: 12px 0;
+}
+.sb summary:hover {
+  color: var(--gold);
+}
+.sb-card details,
+.sb-entry details {
+  border-top: 1px solid #33363c;
+  margin-top: 12px;
+}
+.sb .sb-finals {
+  margin: 8px 0 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 3px 20px;
+}
+.sb-panel {
+  position: sticky;
+  top: 0;
+  scroll-margin: 12px;
+}
+.sb .sb-panel section {
+  border-top: 3px solid var(--gold);
+  padding: 20px;
+}
+.sb-rules {
+  padding: 0 7px;
+  color: #ddd;
+}
+.sb .sb-message {
+  color: var(--gold);
+  border-left: 2px solid currentColor;
+  padding: 6px 12px;
+}
+.sb-entry {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.sb-entry .gh-kicker {
+  font-size: 11px;
+}
+.sb-entry h3 {
+  font-size: 21px;
+  font-weight: 750;
+  margin-top: 6px;
+}
+.sb-entry label {
+  display: block;
+  margin: 15px 0 9px;
+  flex: 1;
+  min-width: 0;
+}
+.sb-presets {
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.sb-presets button {
+  min-height: 38px;
+  flex: 1;
+  font-size: 13px;
+}
+.sb-entry .gh-row {
+  align-items: end;
+  color: #d5d5d8;
+  font-size: 14px;
+  margin: 5px 0;
+}
+.sb-entry .gh-btn {
+  width: 100%;
+  margin: 16px 0 0;
+}
+.sb-ticket,
+.sb-row,
+.sb-rank,
+.sb-draft {
+  border-top: 1px solid #34363a;
+  padding: 15px 0;
+  line-height: 1.45;
+  font-size: 14px;
+}
+.sb-row strong {
+  flex: 1;
+}
+.sb-row small {
+  color: var(--muted);
+}
+.sb .sb-ticket,
+.sb-discord .sb-draft {
+  margin-top: 14px;
+}
+.sb-ticket b {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 12px;
+}
+.sb-rank {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 6px;
+  text-align: right;
+}
+.sb-rank > :first-child {
+  text-align: left;
+}
+.sb .sb-current {
+  color: var(--gold);
+}
+.sb .sb-caption {
+  font-size: 11px;
+  margin-top: 20px;
+}
+.sb-draft {
+  justify-content: space-between;
+}
+.sb-draft p {
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.sb-draft button {
+  flex-shrink: 0;
+}
+.sb-discord h2 {
+  margin-top: 8px;
+}
+@media (max-width: 870px) {
+  .sb-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .sb-panel {
+    position: static;
+  }
+  .sb .sb-panel section {
+    margin-top: 4px;
+  }
+  .sb select,
+  .sb input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 640px) {
+  .sb-wallet {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 13px;
+    padding: 14px 16px;
+  }
+  .sb-wallet label {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .sb-wallet select {
+    margin: 0;
+    flex: 1;
+  }
+  .sb-wallet > div {
+    padding-left: 9px;
+  }
+  .sb-wallet > div:nth-child(2) {
+    padding-left: 0;
+    border: 0;
+  }
+  .sb-wallet b {
+    font-size: 23px;
+  }
+  .sb .sb-hero {
+    padding: 24px 16px;
+    background-position: 72% 50%;
+    background-image:
+      linear-gradient(90deg, #090a0cea, #090a0c54 88%),
+      url("/genesis-field.webp");
+  }
+  .sb .sb-hero h1 {
+    font-size: clamp(33px, 10vw, 50px);
+  }
+  .sb .sb-hero .gh-kicker {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+  }
+  .sb-meta {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .sb-tabs {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .sb-tabs button {
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
+  .sb .sb-card {
+    padding: 14px 12px 5px;
+  }
+  .sb-head,
+  .sb-info,
+  .sb-info button {
+    font-size: 11px;
+  }
+  .sb-info button {
+    white-space: nowrap;
+  }
+  .sb-grid {
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .sb-grid > small,
+  .sb-wallet > div,
+  .sb label,
+  .sb-head strong,
+  .sb .sb-caption {
+    font-size: 10px;
+    letter-spacing: 0.45px;
+  }
+  .sb-side button {
+    min-height: 48px;
+    font-size: clamp(11px, 3.15vw, 14px);
+    padding: 5px 1px;
+  }
+  .sb-side .gh-team {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .sb-side .gh-team span {
+    display: none;
+  }
+  .sb-side > div > small {
+    margin: 3px 0;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .sb-rank,
+  .sb-row,
+  .sb .sb-ticket p {
+    font-size: 12px;
+  }
+  .sb-draft {
+    display: block;
+  }
+  .sb .gw-setup h1 {
+    font-size: clamp(30px, 9vw, 45px);
+    max-width: none;
+  }
+}
+@media (max-width: 380px) {
+  .sb-grid > small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .sb-side button {
+    font-size: 10.5px;
+  }
+  .sb-meta {
+    font-size: 11px;
+  }
+  .sb .sb-caption {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+}

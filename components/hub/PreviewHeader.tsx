@@ -4,6 +4,7 @@ const sections = [
   ["/teams", "Teams"],
   ["/weekly-preview", "Weekly"],
   ["/recruiting", "Recruiting"],
+  ["/sportsbook", "Sportsbook"],
 ];
 export function PreviewHeader({ active }: { active: string }) {
   return (

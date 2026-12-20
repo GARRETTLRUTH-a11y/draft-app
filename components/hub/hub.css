@@ -1,0 +1,976 @@
+.gh {
+  --gold: #f3c665;
+  --bg: #0c0d0f;
+  --border: #2d3035;
+  --panel: #17191d;
+  --muted: #a6a9b1;
+  background: var(--bg);
+  color: #fafafa;
+  min-height: 100svh;
+  font:
+    15px/1.5 var(--font-geist-sans),
+    Arial,
+    sans-serif;
+  flex: 1;
+}
+.gh * {
+  box-sizing: border-box;
+}
+.gh [hidden] {
+  display: none !important;
+}
+.gh button:not(:disabled),
+.gh a {
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    transform 0.18s;
+}
+.gh :focus-visible {
+  outline: 3px solid #f7ca6b;
+  outline-offset: 3px;
+}
+.gh button:disabled {
+  opacity: 0.45;
+}
+.gh-wrap {
+  width: min(1160px, 92%);
+  margin: auto;
+}
+.gh-top {
+  background: #101114;
+  border-bottom: 1px solid #25272a;
+}
+.gh-bar,
+.gh-row,
+.gh-actions,
+.gh-reset,
+.gh-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gh-bar {
+  height: 76px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.gh-brand,
+.gh nav,
+.gh-mode,
+.gh-mode span,
+.gh-kicker,
+.gh-meta,
+.gh-meta span,
+.gh-status,
+.gh-buttons,
+.gh-team,
+.gh-result,
+.gh-line,
+.gh-section-heading a {
+  display: flex;
+  align-items: center;
+}
+.gh-brand {
+  gap: 11px;
+  width: fit-content;
+  font:
+    italic 26px/1 var(--hub-display),
+    Impact,
+    sans-serif;
+  letter-spacing: 1px;
+}
+.gh-brand svg {
+  width: 34px;
+  color: var(--gold);
+}
+.gh nav {
+  gap: 35px;
+  height: 100%;
+}
+.gh nav a {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  position: relative;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 14px;
+}
+.gh nav a[aria-current],
+.gh nav a:hover {
+  color: var(--gold);
+}
+.gh nav a[aria-current]:after {
+  content: "";
+  height: 3px;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: var(--gold);
+}
+.gh-mode,
+.gh-bar > .gh-subtle {
+  justify-self: end;
+}
+.gh-mode {
+  gap: 13px;
+}
+.gh-mode span {
+  font-weight: 600;
+  font-size: 12px;
+  gap: 8px;
+  border: 1px solid #393a3e;
+  color: #d3d5dc;
+  border-radius: 30px;
+  padding: 6px 12px;
+}
+.gh-mode span:before,
+.gh-status i {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: var(--gold);
+}
+.gh-mode button {
+  color: var(--muted);
+  padding: 6px;
+}
+.gh-mode button:hover {
+  color: white;
+}
+.gh-mode svg {
+  width: 18px;
+}
+.gh-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 28px 0 20px;
+  border-radius: 19px;
+  border: 1px solid #343434;
+  display: flex;
+  align-items: center;
+  min-height: clamp(296px, 27vw, 346px);
+  padding: 38px 4.35%;
+  background: black;
+}
+.gh-hero img {
+  object-fit: cover;
+  object-position: 72% 53%;
+  z-index: -2;
+}
+.gh-hero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #06070891, transparent 75%);
+  z-index: -1;
+}
+.gh-kicker,
+.gh-label,
+.gh-head {
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 750;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gh-kicker {
+  color: var(--gold);
+  gap: 17px;
+  letter-spacing: 2.5px;
+  font-size: 12px;
+}
+.gh-kicker i {
+  display: inline-block;
+  width: 5px;
+  height: 15px;
+  transform: skew(-22deg);
+  box-shadow:
+    8px 0 currentColor,
+    16px 0 currentColor;
+  background: currentColor;
+  margin-right: 10px;
+}
+.gh h1 {
+  font:
+    400 clamp(47px, 6vw, 80px)/1.12 var(--hub-display),
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  transform: skew(-7deg);
+  margin: 14px 0 13px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.gh h1 em {
+  color: var(--gold);
+  font-style: normal;
+}
+.gh h1.long {
+  font-size: clamp(34px, 4.7vw, 64px);
+  max-width: 16ch;
+}
+.gh-hero-text {
+  max-width: 66%;
+}
+.gh-meta {
+  gap: 15px;
+  color: #e1e2e5;
+  font-size: 15px;
+  font-weight: 500;
+}
+.gh-meta span {
+  gap: 7px;
+}
+.gh-meta svg {
+  width: 18px;
+}
+.gh-meta b {
+  background: #858586;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.gh-btn,
+.gh-ghost,
+.gh-odd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 700;
+  color: #101010;
+  background: var(--gold);
+  border-radius: 9px;
+  min-height: 43px;
+  padding: 10px 18px;
+}
+.gh-btn:hover,
+.gh-ghost[aria-pressed="true"],
+.gh-odd[aria-pressed="true"] {
+  background: #ffda89;
+  color: #121212;
+}
+.gh-hero .gh-btn {
+  margin-top: 27px;
+}
+.gh-btn svg {
+  width: 18px;
+}
+.gh-cards,
+.gh-wallet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.gh-card,
+.gh-board,
+.gh-panel,
+.gh-reset {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  min-width: 0;
+}
+.gh-card,
+.gh-panel {
+  padding: 24px;
+}
+.gh-card {
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(130deg, var(--tile), transparent 46%), var(--panel);
+}
+.gh-draft {
+  --accent: #91b9ff;
+  --tile: #233147;
+}
+.gh-weekly {
+  --accent: var(--gold);
+  --tile: #3a3121;
+}
+.gh-picks {
+  --accent: #75dfae;
+  --tile: #1c372e;
+}
+.gh-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+}
+.gh-card .gh-row > svg {
+  width: 21px;
+  color: #a5a7ae;
+  transform: rotate(-45deg);
+}
+.gh-card:hover .gh-row > svg {
+  color: var(--accent);
+}
+.gh-symbol {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--tile);
+  color: var(--accent);
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
+}
+.gh-symbol svg {
+  width: 25px;
+  height: 25px;
+}
+.gh h2 {
+  font-weight: 720;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+}
+.gh-card h2 {
+  margin: 17px 0 7px;
+}
+.gh-card p,
+.gh-panel p,
+.gh-note,
+.gh-subtle,
+.gh-empty,
+.gh-page-heading p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.gh-card p {
+  margin: 0 0 22px;
+  max-width: 34ch;
+}
+.gh-status {
+  gap: 9px;
+  line-height: 20px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+  margin-top: auto;
+  border-top: 1px solid #ffffff14;
+  padding-top: 15px;
+}
+.gh-status i {
+  background: currentColor;
+}
+.gh-amount,
+.gh-meter {
+  margin-left: auto;
+}
+.gh-amount {
+  color: #c7c9ce;
+  font-size: 12px;
+  font-weight: 500;
+}
+.gh-meter {
+  width: 36%;
+  height: 5px;
+  background: #36383e;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.gh-meter span {
+  display: block;
+  border-radius: inherit;
+  height: 100%;
+  background: var(--accent);
+}
+.gh-section-heading {
+  margin: 36px 0 16px;
+}
+.gh-section-heading a {
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 14px;
+  gap: 8px;
+}
+.gh-section-heading svg,
+.gh-result svg {
+  width: 17px;
+}
+.gh-board {
+  overflow: hidden;
+}
+.gh-board > * + * {
+  border-top: 1px solid var(--border);
+}
+.gh-game,
+.gh-draft-row,
+.gh-rank {
+  display: grid;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 24px;
+}
+.gh-game {
+  grid-template-columns: 1.45fr 1fr 0.65fr;
+}
+.gh-game:hover {
+  background: #ffffff06;
+}
+.gh-pair {
+  display: grid;
+  grid-template-columns: 1fr 35px 1fr;
+  align-items: center;
+}
+.gh-team {
+  font-weight: 650;
+  gap: 11px;
+  overflow-wrap: anywhere;
+}
+.gh-team span {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  font:
+    400 15px var(--hub-display),
+    Impact,
+    sans-serif;
+  text-shadow: 0 1px 3px #0008;
+  box-shadow: inset 0 0 0 1px #fff2;
+}
+.gh-pair small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.gh-line,
+.gh-result {
+  color: #d2d4da;
+  font-size: 13px;
+  gap: 16px;
+  justify-content: end;
+}
+.gh-result span,
+.gh-green {
+  color: #77dcaf;
+}
+.gh-result b {
+  color: white;
+  font-size: 15px;
+}
+.gh-featured {
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 650;
+}
+.gh-result svg {
+  color: #85888f;
+}
+.gh-footer {
+  padding: 25px 0;
+  margin-top: 37px;
+  border-top: 1px solid var(--border);
+  color: #90939b;
+  font-size: 12px;
+}
+.gh-footer strong {
+  letter-spacing: 1.8px;
+}
+.gh-reset,
+.gh-actions,
+.gh-buttons {
+  flex-wrap: wrap;
+}
+.gh-reset {
+  padding: 16px 20px;
+  margin-top: 18px;
+}
+.gh-reset button:first-child {
+  margin-right: 20px;
+}
+.gh-page-heading {
+  padding: 42px 0 25px;
+}
+.gh-page-heading h1 {
+  font-size: clamp(40px, 5vw, 60px);
+}
+.gh-page-heading p {
+  font-size: 16px;
+}
+.gh-buttons {
+  gap: 9px;
+}
+.gh-ghost,
+.gh-odd,
+.gh-input {
+  background: #1c1e22;
+  color: #eef0f4;
+  border: 1px solid #383b41;
+}
+.gh-ghost:hover,
+.gh-odd:hover {
+  border-color: var(--gold);
+}
+.gh-input {
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 10px 14px;
+  min-width: 0;
+  width: 300px;
+  max-width: 100%;
+  font-size: 16px;
+}
+.gh-actions {
+  margin: 20px 0;
+}
+.gh-draft-row {
+  grid-template-columns: 9% 1fr 1fr 1fr;
+}
+.gh-rank {
+  grid-template-columns: 9% 1fr 0.7fr 0.7fr;
+}
+.gh-draft-row > span:first-child,
+.gh-draft-row > span:last-child,
+.gh-rank > span {
+  color: var(--muted);
+}
+.gh-rank strong {
+  color: var(--gold);
+}
+.gh-draft-row > *,
+.gh-rank > * {
+  overflow-wrap: anywhere;
+}
+.gh-head {
+  background: #111316;
+}
+.gh-wallet b {
+  display: block;
+  margin-top: 7px;
+  font-weight: 700;
+  font-size: 30px;
+}
+.gh-wallet > div:first-child b {
+  color: #77dcaf;
+}
+.gh-lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.gh-side {
+  border-bottom: 1px solid var(--border);
+  padding: 14px 0;
+}
+.gh-side strong {
+  margin-left: auto;
+}
+.gh-panel p,
+.gh-note {
+  margin-top: 17px;
+}
+.gh-panel .gh-slip {
+  color: var(--gold);
+}
+.gh-odd {
+  min-width: 77px;
+  font-size: 16px;
+}
+.gh-held {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.gh-market form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.gh-market label {
+  flex: 1;
+  font-size: 13px;
+  color: #bcbfc6;
+}
+.gh-market input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.gh-mock {
+  margin-bottom: 18px;
+}
+.gh-mock p {
+  margin: 12px 0 18px;
+}
+.gh-empty {
+  padding: 35px;
+  text-align: center;
+}
+.gh-week {
+  --color-slate-900: #181a1e;
+  --color-slate-950: #0c0d0f;
+  --color-cyan-300: var(--gold);
+  --color-cyan-400: #efbe58;
+  --color-cyan-200: #ffda91;
+  --color-slate-400: #adb1ba;
+}
+.gh-week h2 {
+  font-size: 20px;
+}
+@media (max-width: 970px) {
+  .gh-wrap {
+    width: 94%;
+  }
+  .gh-hero {
+    min-height: 278px;
+  }
+  .gh-card,
+  .gh-panel {
+    padding: 18px;
+  }
+  .gh-cards,
+  .gh-wallet {
+    gap: 12px;
+  }
+  .gh-game {
+    grid-template-columns: 1.6fr 0.74fr 0.7fr;
+  }
+  .gh-featured {
+    display: none;
+  }
+  .gh-amount {
+    font-size: 11px;
+  }
+  .gh-status {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .gh nav {
+    gap: 24px;
+  }
+  .gh-brand {
+    font-size: 22px;
+  }
+  .gh-hero-text {
+    max-width: 70%;
+  }
+}
+@media (max-width: 760px) {
+  .gh-wrap {
+    width: 91%;
+  }
+  .gh-bar {
+    height: auto;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding-top: 14px;
+  }
+  .gh-brand {
+    font-size: 21px;
+    gap: 8px;
+  }
+  .gh-brand svg {
+    width: 28px;
+  }
+  .gh-mode span {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+  .gh nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-between;
+    height: 52px;
+    gap: 10px;
+  }
+  .gh nav a {
+    font-size: 14px;
+  }
+  .gh-hero {
+    min-height: 237px;
+    margin: 17px 0 14px;
+    padding: 24px 19px;
+    border-radius: 15px;
+  }
+  .gh h1 {
+    font-size: clamp(36px, 9vw, 52px);
+    max-width: 10ch;
+    line-height: 1.04;
+    margin: 13px 0 11px;
+  }
+  .gh h1.long {
+    font-size: 34px;
+    max-width: 10ch;
+  }
+  .gh-hero-text {
+    max-width: 100%;
+  }
+  .gh-kicker {
+    font-size: 10px;
+    letter-spacing: 1.8px;
+    gap: 14px;
+  }
+  .gh-kicker i {
+    height: 12px;
+    width: 4px;
+    box-shadow:
+      6px 0 currentColor,
+      12px 0 currentColor;
+    margin-right: 6px;
+  }
+  .gh-meta {
+    font-size: 12px;
+    gap: 9px;
+    text-shadow: 0 1px 3px black;
+  }
+  .gh-meta svg {
+    width: 15px;
+  }
+  .gh-meta span {
+    gap: 5px;
+  }
+  .gh-hero .gh-btn {
+    margin-top: 15px;
+    min-height: 40px;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .gh-cards,
+  .gh-lines {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .gh-card {
+    display: grid;
+    grid-template-columns: 45px 1fr 18px;
+    column-gap: 14px;
+    row-gap: 6px;
+    align-items: center;
+    padding: 18px;
+    border-radius: 14px;
+  }
+  .gh-card .gh-row {
+    display: contents;
+  }
+  .gh-symbol {
+    grid-area: 1/1/3/2;
+  }
+  .gh-card .gh-row > svg {
+    grid-area: 1/3/3/4;
+    width: 18px;
+  }
+  .gh-card p {
+    display: none;
+  }
+  .gh-card h2 {
+    margin: 0;
+    font-size: 20px;
+    grid-area: 1/2/2/3;
+  }
+  .gh-status {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    grid-area: 2/2/3/3;
+    line-height: 16px;
+    flex-wrap: wrap;
+  }
+  .gh-amount {
+    margin-left: 2px;
+  }
+  .gh-amount:before {
+    content: "· ";
+  }
+  .gh-meter {
+    margin: 0 0 0 6px;
+    width: 30%;
+  }
+  .gh-section-heading {
+    margin: 26px 0 13px;
+  }
+  .gh-section-heading h2 {
+    font-size: 19px;
+  }
+  .gh-section-heading a {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .gh-game {
+    grid-template-columns: 1fr auto;
+    padding: 15px;
+    gap: 7px 12px;
+  }
+  .gh-pair {
+    grid-row: 1/3;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .gh-pair small {
+    display: none;
+  }
+  .gh-team {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .gh-team span {
+    width: 29px;
+    height: 29px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .gh-line,
+  .gh-result {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .gh-result b {
+    font-size: 13px;
+  }
+  .gh-result svg {
+    display: none;
+  }
+  .gh-page-heading {
+    padding: 28px 0 14px;
+  }
+  .gh-page-heading h1 {
+    max-width: 100%;
+    font-size: 39px;
+  }
+  .gh-actions {
+    gap: 14px;
+    margin: 16px 0;
+  }
+  .gh-input {
+    width: 100%;
+  }
+  .gh-draft-row,
+  .gh-rank {
+    grid-template-columns: 28px 1fr 1.4fr;
+    padding: 12px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .gh-draft-row > span:last-child {
+    display: none;
+  }
+  .gh-rank {
+    grid-template-columns: 21px 1fr 65px 70px;
+  }
+  .gh-rank > *:nth-child(n + 3) {
+    text-align: right;
+  }
+  .gh-head,
+  .gh-label {
+    font-size: 10px;
+    letter-spacing: 0.7px;
+  }
+  .gh-wallet {
+    gap: 7px;
+  }
+  .gh-wallet .gh-panel {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .gh-wallet b {
+    font-size: 23px;
+    margin-top: 3px;
+  }
+  .gh-buttons {
+    gap: 6px;
+  }
+  .gh-ghost {
+    font-size: 13px;
+    min-height: 42px;
+    padding: 9px;
+  }
+  .gh-footer {
+    font-size: 11px;
+  }
+  .gh-footer strong {
+    font-size: 10px;
+  }
+  .gh-mock h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 385px) {
+  .gh-meta {
+    gap: 6px;
+    font-size: 11px;
+  }
+  .gh-card {
+    padding: 15px 13px;
+    column-gap: 10px;
+  }
+  .gh-status {
+    font-size: 11px;
+  }
+  .gh-section-heading h2 {
+    font-size: 16px;
+  }
+  .gh-section-heading a {
+    font-size: 11px;
+  }
+  .gh-ghost {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .gh-hero img {
+    height: 86% !important;
+    object-position: 94% 50% !important;
+    transform: translateX(4%);
+    mask-image: linear-gradient(180deg, #000 69%, transparent 100%);
+  }
+  .gh-hero:after {
+    background:
+      linear-gradient(
+        90deg,
+        #080a0cf2,
+        rgba(8, 10, 12, 0.74) 36%,
+        transparent 68%
+      ),
+      linear-gradient(0deg, #111215 2%, transparent 48%);
+  }
+  .gh-mock .gh-row {
+    flex-wrap: wrap;
+  }
+  .gh-card.gh-picks .gh-amount {
+    white-space: nowrap;
+  }
+  .gh-hero-text {
+    position: relative;
+  }
+  .gh-hero .gh-meta span:last-child,
+  .gh-hero .gh-meta b:last-of-type {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .gh-hero img {
+    height: 78% !important;
+    transform: translateX(7%);
+  }
+  .gh-hero .gh-kicker {
+    font-size: 9px;
+  }
+  .gh-hero .gh-btn {
+    font-size: 12px;
+  }
+  .gh-card.gh-picks .gh-amount {
+    font-size: 10px;
+    margin: 0;
+  }
+  .gh-card.gh-picks .gh-status {
+    gap: 4px;
+    font-size: 10px;
+  }
+}

@@ -748,6 +748,20 @@ export default function SeasonRoomPage() {
 
   // Non-owners are always in "player" mode. The host toggles between the two.
   const showCommissionerControls = isOwner && adminView === "commissioner";
+  useEffect(() => {
+    if (!showCommissionerControls || isLoading) return;
+    function revealMatchups() {
+      if (window.location.hash !== "#matchup-form") return;
+      const controls = document.querySelector<HTMLDetailsElement>("#genesis-controls");
+      if (controls) {
+        controls.open = true;
+        controls.scrollIntoView({ block: "start" });
+      }
+    }
+    revealMatchups();
+    window.addEventListener("hashchange", revealMatchups);
+    return () => window.removeEventListener("hashchange", revealMatchups);
+  }, [showCommissionerControls, isLoading]);
 
   useEffect(() => {
     if (
@@ -2007,6 +2021,8 @@ export default function SeasonRoomPage() {
     setAdditionalPvpGames(rest.map(game => ({
       id: crypto.randomUUID(), awayTeam: game.away, homeTeam: game.home, separator: "@", stageLabel: "",
     })));
+    const controls = document.querySelector<HTMLDetailsElement>("#genesis-controls");
+    if (controls) controls.open = true;
     document.getElementById("matchup-form")?.scrollIntoView({block:"start"});
   }
 
@@ -3338,6 +3354,9 @@ export default function SeasonRoomPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+              <Link href={`/season/room/${season.id}/hub`} className="rounded-2xl bg-amber-300 px-5 py-3 text-center font-bold text-slate-950">
+                League dashboard
+              </Link>
               <button
                 onClick={() => loadRoomSeason()}
                 className="rounded-2xl bg-white/10 px-5 py-3 text-center font-bold text-white transition hover:bg-white/15"
@@ -3458,14 +3477,13 @@ export default function SeasonRoomPage() {
         )}
 
         {showCommissionerControls && (
-          <section className="rounded-3xl border-2 border-cyan-400/30 bg-cyan-500/[0.05] p-6">
-            <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-cyan-300">
-              🏈 PvP Channels
-              <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-cyan-200">
-                Only you can see this
-              </span>
-            </div>
-
+          <details id="genesis-controls" className="rounded-3xl border border-cyan-400/30 bg-cyan-500/[0.05] p-6">
+            <summary className="cursor-pointer font-bold text-cyan-200">
+              Manage PvP threads and betting lines · {activeGenesisMatchups.length} games
+            </summary>
+            <Link href={`/season/room/${season.id}/hub#picks`} className="my-4 inline-block font-bold text-amber-200">
+              Open Genesis Picks →
+            </Link>
             <h2 id="matchup-form" className="text-xl font-black">Create Weekly Matchup Threads</h2>
             <p className="mt-2 text-sm text-slate-400">
               Add one or more PvP games for the week. The shared stage/year remains the default,
@@ -4482,7 +4500,7 @@ export default function SeasonRoomPage() {
                 )}
               </div>
             )}
-          </section>
+          </details>
         )}
 
         {showCommissionerControls && (

@@ -1,16 +1,16 @@
 # Genesis room preview
 
-Visit `/dynasty-preview` on the preview deployment. It uses invented local examples, works without sign-in and never calls Supabase, Dynasty or Discord. The demo is disabled on Vercel production. No schema change is required.
+Open `/` on the preview deployment. Use `/#draft`, `/#weekly` and `/#picks` for individual sections. The earlier `/dynasty-preview` address opens Weekly. It uses invented local examples, works without sign-in and never calls Supabase, Dynasty or Discord. The demo is disabled on Vercel production. No schema change is required.
 
 ## Integration settings
 
-The server reads three variables. Keep these out of Git and client bundles.
+Configure these three variables on the server. Keep the API key out of Git and client bundles.
 
 - `GENESIS_ROOM_ID` is the UUID after /season/room/ for the one authorized room.
 - `GENESIS_LEAGUE_ID` is the numeric Dynasty league ID.
 - `DYNASTY_API_KEY` is the league's private read key.
 
-The regular room remains unchanged without the room binding. The bound preview room redirects to the sample. The new save endpoint rejects preview writes. Test live reads in a staging environment with separate credentials and a test room before enabling writes.
+The production homepage keeps the league directory when no room is configured. For a configured room it checks member access before loading its dashboard. Each season has a dashboard at `/season/room/[seasonId]/hub`. The draft links to existing rooms, Weekly opens the original season page, and Genesis Picks reads the same play-money ledger as the Discord bot. Real league picks remain in Discord. The bound preview room redirects to the sample. The new save endpoint rejects preview writes. Test live reads in a staging environment with separate credentials and a test room before enabling writes.
 
 ## Commissioner workflow
 
@@ -21,4 +21,4 @@ The regular room remains unchanged without the room binding. The bound preview r
 
 ## Checks
 
-Run `npm ci`, `npx --yes tsx --test tests/dynasty.test.ts`, `npx tsc --noEmit` and `npm run build` using test Supabase configuration. The tests use fixtures only.
+Run `npm ci`, `npx --yes tsx --test tests/*.test.ts`, `npx tsc --noEmit` and `npm run build` using test Supabase configuration. The tests use fixtures only.

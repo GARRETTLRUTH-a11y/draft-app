@@ -129,6 +129,11 @@ export function LeagueWorkspace({ leagueId }: { leagueId: string }) {
             </section>
 
             <section>
+              {linkedSeasonId && (
+                <Link href={`/season/room/${linkedSeasonId}/hub`} className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-amber-300/30 bg-amber-300/10 p-6 font-bold text-amber-100">
+                  <span>League dashboard · Draft, weekly check-ins &amp; Genesis Picks</span><span aria-hidden>→</span>
+                </Link>
+              )}
               <div className="grid gap-6 lg:grid-cols-2">
                 <article className="relative overflow-hidden rounded-[2rem] border border-cyan-400/25 bg-gradient-to-br from-cyan-400/[0.12] via-slate-900 to-slate-900 p-6 shadow-2xl sm:p-8">
                   <div className="absolute right-5 top-3 text-[7rem] font-black leading-none text-cyan-300/[0.055]" aria-hidden>

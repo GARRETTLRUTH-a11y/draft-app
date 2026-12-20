@@ -8,9 +8,12 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) {
     if (
-      ["/api/genesis/preview", "/api/genesis/preview/scheduled"].includes(
-        path,
-      ) &&
+      [
+        "/api/genesis/recruiting",
+        "/api/genesis/recruiting/scheduled",
+        "/api/genesis/preview",
+        "/api/genesis/preview/scheduled",
+      ].includes(path) &&
       request.method === "GET"
     )
       return NextResponse.next();
@@ -20,6 +23,7 @@ export function proxy(request: NextRequest) {
     ![
       "/",
       "/weekly-preview",
+      "/recruiting",
       "/dynasty-preview",
       "/login",
       "/icon",

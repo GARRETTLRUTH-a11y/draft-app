@@ -24,6 +24,9 @@ async function check() {
     .eq("id", env.GENESIS_ROOM_ID)
     .maybeSingle();
   if (!row?.season_data) return console.log("Genesis preview room unavailable");
+  await recruitingCheck(id, row.season_data).catch(() =>
+    console.log("Genesis recruiting unavailable"),
+  );
   const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim());
   const { review, summary, details } = buildWeeklyPreview(
     row.season_data,
@@ -90,40 +93,34 @@ check().catch((e) =>
 );
 
 import { recruitingFeeds } from "../lib/readRecruiting.ts";
-async function recruitingCheck() {
-  if (!isGenesisPreview() || !env.DYNASTY_API_KEY) return;
-  const { league, feeds } = await recruitingFeeds(
-    Number(env.GENESIS_LEAGUE_ID),
-    env.DYNASTY_API_KEY.trim(),
+import { buildCenter } from "../lib/recruiting.ts";
+async function recruitingCheck(id, room) {
+  const snapshot = await recruitingFeeds(id, env.DYNASTY_API_KEY.trim());
+  const view = buildCenter(snapshot, room, id);
+  console.log(
+    "Genesis recruiting verified " +
+      JSON.stringify({
+        rows: view.rows.length,
+        ranks: view.ranks.length,
+        genesis: view.ranks.filter((x) => x.genesis).length,
+        commits: view.commitCount,
+        battles: view.battles,
+        news: view.news.length,
+        fresh: view.fresh,
+        bytes: Buffer.byteLength(JSON.stringify(view)),
+        five: view.rows.filter((p) => p.stars === 5).length,
+      }),
   );
-  for (const [i, feed] of feeds.entries()) {
-    if (feed.status === "rejected") {
-      console.log(
-        "Genesis recruiting feed",
-        i,
-        "unavailable",
-        Number(feed.reason?.status),
-      );
-      continue;
-    }
-    const r = feed.value;
-    console.log(
-      "Genesis recruiting " +
-        JSON.stringify({
-          i,
-          rows: r.data.length,
-          period: r.period?.id === league.data.current_period.id,
-          year: r.period?.season ?? r.season,
-          version: r.data_version === league.data_version,
-          bytes: JSON.stringify(r.data).length,
-          transfers: r.data.filter((x) => x.transfer).length,
-          current: r.data.filter(
-            (x) => x.period_id === league.data.current_period.id,
-          ).length,
-          committed: r.data.filter((x) => x.committed).length,
-          top: r.data.filter((x) => x.top_schools?.some((t) => t.name)).length,
-        }),
-    );
-  }
+  const key = { name: "genesis-preview-recruiting" };
+  const job = await Schedules.get(key);
+  if (
+    job.source !== "static" ||
+    job.target.type !== "path" ||
+    job.target.path !== "/api/genesis/recruiting/scheduled" ||
+    job.target.requestMethod !== "GET" ||
+    job.expression.type !== "cron" ||
+    job.expression.cron !== "12,42 * * * *"
+  )
+    return console.log("Genesis recruiting schedule mismatch");
+  console.log("Genesis recruiting schedule " + job.state);
 }
-recruitingCheck().catch(() => console.log("Genesis recruiting unavailable"));

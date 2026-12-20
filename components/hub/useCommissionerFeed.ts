@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 export function useCommissionerFeed<Result>(
   endpoint:
     | "/api/genesis/newsroom"
+    | "/api/genesis/history"
     | "/api/genesis/commissioner"
     | "/api/genesis/preview"
     | "/api/genesis/recruiting"

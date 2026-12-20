@@ -1,3 +1,5 @@
+import { leagueHistory } from "../lib/leagueHistory.ts";
+import { records, rivalries, conferences } from "../lib/records.ts";
 import { saveArchive, readArchive } from "../lib/rankArchive.ts";
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
@@ -40,7 +42,7 @@ async function check() {
   try {
     const archive = await historySource(source, snap.schedule, snap.standings);
     const room = row.season_data;
-    const old = room.genesisHistory?.games || [];
+
     const count = (a, key) =>
       Object.fromEntries(
         [...new Set(a.map(key))].map((k) => [
@@ -48,42 +50,23 @@ async function check() {
           a.filter((i) => key(i) === k).length,
         ]),
       );
+    const history = leagueHistory(room, snap, archive, id);
+    const games = history.games;
     console.log(
-      "Genesis history coverage " +
+      "Genesis history verified " +
         JSON.stringify({
-          seasons: archive.seasons.map((s) => [
-            s.year,
-            s.schedule.data.filter((g) => g.played && g.kind !== "cpu_vs_cpu")
-              .length,
-            !!s.standings,
-          ]),
-          periods: count(archive.periods, (p) => p.season),
-          missing: archive.missing,
-          titles:
-            archive.honors &&
-            count(
-              archive.honors.filter((h) => h.opponent),
-              (h) => h.season,
-            ),
-          awards: archive.honors?.filter((h) => h.kind === "award").length,
-          room: count(old, (g) => Number(g.seasonYear) || 0),
-          kind: count(old, (g) =>
-            ["pvp", "cpu"].includes(g.gameType) ? g.gameType : "unknown",
-          ),
-          stage: old.filter((g) => g.stage).length,
-          weeks: old.filter(
-            (g) => g.seasonYear && /^(week|wk)\s*\d+/i.test(g.stage),
-          ).length,
-          one: old.filter((g) => g.seasonYear && !!g.playerA !== !!g.playerB)
-            .length,
-          namedTitles: archive.honors?.filter((h) => h.opponent && h.team.user)
-            .length,
-          coached: old.filter((g) => g.playerA && g.playerB).length,
-          achievements: room.genesisHistory?.postseasonAchievements?.length,
-          picks: count(
-            room.genesisPicks?.matchups || [],
-            (m) => Number(m.seasonYear) || 0,
-          ),
+          years: count(games, (g) => g.year),
+          pvp: games.filter((g) => g.pvp).length,
+          current: games.filter((g) => g.year === history.season).length,
+          coaches: records(games, "Coaches").length,
+          schools: records(games, "Schools").length,
+          series: rivalries(games, "Coaches").length,
+          conferences: conferences(games).rows.length,
+          titles: history.titles.length,
+          national: history.titles.filter((t) => t.national).length,
+          awards: history.awards.length,
+          skipped: history.skipped,
+          bytes: JSON.stringify(history).length,
         }),
     );
   } catch {
@@ -106,6 +89,8 @@ async function check() {
       console.log(
         "Genesis ranking archive unavailable",
         e.constructor.name,
+        e.message?.match(/(?:fetch blob: |status )(\d{3})/)?.[1],
+        !!env.VERCEL_OIDC_TOKEN,
         !!env.GENESIS_ARCHIVE_STORE_ID,
       );
     }

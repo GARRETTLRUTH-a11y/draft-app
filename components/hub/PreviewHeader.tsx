@@ -3,6 +3,7 @@ import Link from "next/link";
 const sections = [
   ["/commissioner", "Control"],
   ["/newsroom", "Newsroom"],
+  ["/history", "History"],
   ["/teams", "Teams"],
   ["/weekly-preview", "Weekly"],
   ["/recruiting", "Recruiting"],

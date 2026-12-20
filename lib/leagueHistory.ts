@@ -326,23 +326,30 @@ export function leagueHistory(
       [prior.b, y],
     ]) {
       if (!p.human) continue;
-      if (p.coach && q.coach && p.coach !== q.coach) conflicts.add(key);
-      else p.coach ??= q.coach;
+      if (p.coach && q.coach && p.coach !== q.coach) {
+        if (prior.source === "Room") conflicts.add(key);
+        else if (prior.source === "Championship") p.coach = null;
+      } else p.coach ??= q.coach;
     }
     skipped.duplicate++;
   }
+  // A school or a coach cannot play two different opponents in one week.
   const occupied = new Map<string, string>();
   for (const [id, g] of verified) {
-    if (conflicts.has(id)) continue;
     for (const t of [g.a, g.b]) {
       if (!t.human) continue;
-      const slot = [g.year, g.order, teamKey(t.team)].join("/");
-      const other = occupied.get(slot);
-      if (other) {
-        if (verified.get(other)?.source === "Room") conflicts.add(other);
-        if (g.source === "Room") conflicts.add(id);
+      for (const subject of [
+        "school/" + teamKey(t.team),
+        ...(t.coach ? ["coach/" + t.coach] : []),
+      ]) {
+        const slot = [g.year, g.order, subject].join("/");
+        const other = occupied.get(slot);
+        if (other && other !== id) {
+          if (verified.get(other)?.source === "Room") conflicts.add(other);
+          if (g.source === "Room") conflicts.add(id);
+        }
+        occupied.set(slot, id);
       }
-      occupied.set(slot, id);
     }
   }
   skipped.conflicting += conflicts.size;

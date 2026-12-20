@@ -897,3 +897,171 @@ test("Newsroom only accepts authenticated preview reads", async () => {
     process.env = env;
   }
 });
+
+import { leagueHistory } from "../lib/leagueHistory";
+import { records, rivalries, conferences } from "../lib/records";
+import { mergeWeeks } from "../lib/rankArchive";
+import { rankingWeeks } from "../lib/newsroom";
+import { GET as historyGet } from "../app/api/genesis/history/route";
+import type { HistorySource } from "../lib/historySource";
+
+function historical() {
+  const { f } = newsFixture();
+  const past = {
+    id: "old",
+    sourceChannelId: "hidden-source",
+    sourceMessageId: "hidden-id",
+    teamA: "Colorado",
+    teamB: "LSU",
+    scoreA: 24,
+    scoreB: 17,
+    gameType: "pvp" as const,
+    playerA: "Coach 0",
+    playerB: "Coach 1",
+    stage: "Week 1",
+    seasonYear: 2028,
+  };
+  f.room.genesisHistory = {
+    games: [past],
+    lastSyncedAt: stamp,
+    messagesScanned: 1,
+    sourceCounts: {},
+  };
+  f.standings.data[1].conference = "SEC";
+  f.standings.data[0].conference = "Big 12";
+  const src: HistorySource = {
+    seasons: [{ year: 2029, schedule: f.schedule, standings: f.standings }],
+    periods: [],
+    missing: [],
+    honors: [],
+  };
+  return {
+    f,
+    past,
+    src,
+    old: f.room.genesisHistory.games,
+    go: () => leagueHistory(f.room, f, src, 4242),
+  };
+}
+test("Career records follow coaches across schools, keep rematches and exclude duplicate or undated finals", () => {
+  const { past, old, go } = historical();
+  old.push(
+    {
+      ...past,
+      teamA: "LSU",
+      teamB: "Colorado",
+      scoreA: 17,
+      scoreB: 24,
+      playerA: "Coach 1",
+      playerB: "Coach 0",
+    },
+    { ...past, stage: "Week 8", scoreA: 10 },
+    { ...past, seasonYear: undefined },
+    { ...past, seasonYear: 2029 },
+  );
+  const h = go();
+  assert.equal(h.games.length, 5);
+  assert.equal(h.skipped.undated, 1);
+  assert.equal(h.skipped.duplicate, 1);
+  const r = records(h.games, "Coaches").find((r) => r.name === "Coach 0")!;
+  assert.deepEqual(r.teams, ["Colorado", "Baylor"]);
+  assert.deepEqual(
+    [r.wins, r.losses, r.pvpWins, r.best, r.run],
+    [2, 2, 2, 1, -1],
+  );
+  assert.equal(rivalries(h.games, "Coaches")[0].games.length, 3);
+  assert.equal(rivalries(h.games, "Schools").length, 2);
+  assert.doesNotMatch(
+    JSON.stringify(h),
+    /hidden-id|hidden-source|user_id|sourceMessageId/,
+  );
+});
+test("Voids, conflicting scores and impossible same-week fixtures stay out of the books", () => {
+  const { f, old, past, go } = historical();
+  old.push(
+    { ...past, scoreA: 31 },
+    { ...past, stage: "Week 2" },
+    { ...past, stage: "Week 2", teamB: "Houston" },
+    { ...past, stage: "Week 3" },
+  );
+  f.room.genesisPicks = {
+    matchups: [
+      {
+        seasonYear: 2028,
+        seasonWeek: 4,
+        awayTeam: "LSU",
+        homeTeam: "Colorado",
+        status: "voided",
+      },
+    ],
+  } as SeasonData["genesisPicks"];
+  const d = go();
+  assert.equal(d.games.filter((g) => g.year === 2028).length, 0);
+  assert.equal(d.skipped.voided, 1);
+});
+test("Conference table excludes unknown historical affiliations, CPU games and intra-conference games", () => {
+  const { go } = historical();
+  const h = go();
+  const c = conferences(h.games);
+  assert.equal(c.counted, 1);
+  assert.equal(c.missing, 1);
+  assert.equal(c.rows[0].name, "Big 12");
+  assert.equal(c.rows[0].diff, 10);
+  assert.equal(c.rows[1].losses, 1);
+});
+test("Use official title games once and never manufacture a past coach or count pre-dynasty titles", () => {
+  const { src, old, past, go } = historical();
+  const title = {
+    season: 2028,
+    kind: "national_championship",
+    title: "National Championships",
+    conference: "",
+    team: { name: "Colorado", score: 24, team_key: 1, user: "hidden-user" },
+    opponent: { name: "LSU", score: 17, team_key: 2, user: "hidden-other" },
+  };
+  src.honors = [title, { ...title, season: 2025 }, title];
+  old.push({
+    ...past,
+    stage: "CFP National Championship",
+    playerA: undefined,
+    playerB: undefined,
+  });
+  const h = go();
+  assert.equal(h.titles.length, 1);
+  const finals = h.games.filter((g) => g.order === 20);
+  assert.equal(finals.length, 1);
+  assert.equal(finals[0].a.coach, null);
+  assert.doesNotMatch(JSON.stringify(h), /hidden-user|hidden-other/);
+});
+test("Weekly archive preserves closed weeks and reconciles late finals without accepting stale snapshots", () => {
+  const { f } = newsFixture();
+  const weeks = rankingWeeks(f.room, f, 4242);
+  assert.deepEqual(
+    weeks.map((w) => w.rebuilt),
+    [true, true, false],
+  );
+  const changed = weeks.map((w) => ({
+    ...w,
+    version: w.version + 1,
+    rows: w.rows.map((t) => ({ ...t, wins: t.wins + 1 })),
+  }));
+  const latest = mergeWeeks(weeks, [...changed, { ...changed[2], week: 3 }]);
+  assert.deepEqual(latest[0], weeks[0]);
+  assert.deepEqual(latest[2], changed[2]);
+  assert.equal(mergeWeeks(latest, weeks), latest);
+  assert.equal(mergeWeeks(latest, latest), latest);
+});
+test("History is restricted to preview owner reads", async () => {
+  const env = { ...process.env };
+  const url = "https://example.invalid/api/genesis/history";
+  try {
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await historyGet(new Request(url))).status, 404);
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = "preview/genesis-dynasty-sync";
+    assert.equal((await historyGet(new Request(url))).status, 401);
+    assert.equal(proxy(new NextRequest(url, { method: "POST" })).status, 403);
+  } finally {
+    process.env = env;
+  }
+});

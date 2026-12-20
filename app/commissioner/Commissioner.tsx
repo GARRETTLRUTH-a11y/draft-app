@@ -394,6 +394,18 @@ function Console({
             </section>
             <section>
               <div className="gh-row">
+                <h2>League history</h2>
+                <Link className="cc-link" href="/history">
+                  Record books →
+                </Link>
+              </div>
+              <p>
+                Coach records, head-to-head results, championship seasons and
+                weekly rankings.
+              </p>
+            </section>
+            <section>
+              <div className="gh-row">
                 <h2>Recruiting</h2>
                 <Link className="cc-link" href="/recruiting">
                   Open board →

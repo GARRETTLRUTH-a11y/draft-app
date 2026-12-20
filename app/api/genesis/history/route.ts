@@ -2,16 +2,22 @@ import { reply, withPreviewRoom } from "@/lib/previewRoom";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
 import { historySource } from "@/lib/historySource";
 import { leagueHistory } from "@/lib/leagueHistory";
-import { readArchive, mergeWeeks } from "@/lib/rankArchive";
+import {
+  readArchive,
+  mergeWeeks,
+  pendingWeeks,
+  includePending,
+} from "@/lib/rankArchive";
 import { rankingWeeks } from "@/lib/newsroom";
 export async function GET(request: Request) {
   return withPreviewRoom(request, false, async (scope) => {
     const { league, room, apiKey } = scope;
     const source = await connectDynasty(league, apiKey);
     const snap = await snapshotFrom(source, true);
-    const [data, archive] = await Promise.all([
+    const [data, archive, queued] = await Promise.all([
       historySource(source, snap.schedule, snap.standings),
       readArchive(scope).catch(() => null),
+      pendingWeeks(scope).catch(() => []),
     ]);
     const history = leagueHistory(room, snap, data, league);
     const saved = archive?.weeks ?? [];
@@ -21,7 +27,7 @@ export async function GET(request: Request) {
         : [];
     return reply({
       ...history,
-      weeks: mergeWeeks(saved, current),
+      weeks: mergeWeeks(includePending(saved, queued), current),
       archived: saved.map((w) => [w.season, w.week, w.version].join("/")),
       storage: !!archive,
     });

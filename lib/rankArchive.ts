@@ -1,3 +1,4 @@
+import { getCache } from "@vercel/functions";
 import { get, put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { isGenesisPreview } from "./previewScope";
@@ -46,7 +47,13 @@ function config(s: Scope) {
     .digest("hex");
   return {
     path: "genesis-preview/v1/" + hash + ".json",
-    options: { storeId, access: "private" as const },
+    options: {
+      storeId,
+      access: "private" as const,
+      ...(process.env.GENESIS_ARCHIVE_TOKEN
+        ? { token: process.env.GENESIS_ARCHIVE_TOKEN }
+        : {}),
+    },
   };
 }
 export async function readArchive(scope: Scope) {
@@ -69,6 +76,25 @@ export async function readArchive(scope: Scope) {
     throw Error("Invalid archive");
   return { weeks: parsed.weeks, etag: r.blob.etag };
 }
+// The preview queue is recoverable while the store is being connected.
+// It is never reported to the commissioner as a durable save.
+export async function pendingWeeks(scope: Scope) {
+  const key = "pending-" + config(scope).path;
+  const pending = await getCache()
+    .get(key)
+    .catch(() => null);
+  return Array.isArray(pending) ? (pending as Week[]) : [];
+}
+export function includePending(saved: Week[], pending: Week[]) {
+  let next = saved;
+  for (const year of new Set(pending.map((w) => w.season))) {
+    next = mergeWeeks(
+      next,
+      pending.filter((w) => w.season === year),
+    );
+  }
+  return next;
+}
 export async function saveArchive(
   scope: Scope,
   snap: Awaited<ReturnType<typeof readSnapshot>>,
@@ -77,22 +103,30 @@ export async function saveArchive(
   if (!news.fresh || news.mismatches || news.issues.involvedGenesis)
     return "held";
   const { path, options } = config(scope);
-  const { weeks, etag } = await readArchive(scope);
-  const next = mergeWeeks(
-    weeks,
-    rankingWeeks(scope.room, snap, scope.league, news.checkedAt),
-  );
-  if (next === weeks) return "unchanged";
-  await put(
-    path,
-    JSON.stringify({ schema: 1, weeks: next } satisfies FileData),
-    {
-      ...options,
-      contentType: "application/json",
-      addRandomSuffix: false,
-      allowOverwrite: !!etag,
-      ifMatch: etag,
-    },
-  );
-  return "saved";
+  const queued = await pendingWeeks(scope);
+  const nextWeek = rankingWeeks(scope.room, snap, scope.league, news.checkedAt);
+  try {
+    const { weeks, etag } = await readArchive(scope);
+    const next = mergeWeeks(includePending(weeks, queued), nextWeek);
+    if (next === weeks) return "unchanged";
+    await put(
+      path,
+      JSON.stringify({ schema: 1, weeks: next } satisfies FileData),
+      {
+        ...options,
+        contentType: "application/json",
+        addRandomSuffix: false,
+        allowOverwrite: !!etag,
+        ifMatch: etag,
+      },
+    );
+    return "saved";
+  } catch (e) {
+    const next = mergeWeeks(queued, nextWeek);
+    if (next !== queued)
+      await getCache()
+        .set("pending-" + path, next, { ttl: 86400 * 30 })
+        .catch(() => {});
+    throw e;
+  }
 }

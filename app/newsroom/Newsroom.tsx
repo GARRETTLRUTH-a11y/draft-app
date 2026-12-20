@@ -219,7 +219,10 @@ function Board({ d }: { d: NewsFeed }) {
           </select>
         </div>
       </div>
-      <p>Select a school for its score breakdown and results.</p>
+      <p>
+        Select a school for its score breakdown and results.{" "}
+        <Link href="/history#rankings">Past rankings →</Link>
+      </p>
       <div className="nr-line nr-head" aria-hidden="true">
         <span>#</span>
         <span>School</span>

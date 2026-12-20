@@ -251,6 +251,13 @@ export function buildWeeklyPreview(
       waiting: !r.note && !r.roomReady && r.eaReady === false,
     };
   });
+  const uncertain = coaches.filter((c) => c.game === "No confirmed game");
+  if (uncertain.length)
+    review.warnings.push(
+      "No confirmed game or bye for " +
+        uncertain.map((c) => c.team || "unassigned team").join(", ") +
+        ".",
+    );
   const summary = weeklyReport(review);
   const waiting = coaches.filter((r) => r.waiting);
   const mappedCount = mapped.length;
@@ -276,7 +283,7 @@ export function buildWeeklyPreview(
     active === 0 &&
     !summary.holds &&
     projected === coaches.length &&
-    coaches.every((r) => r.game !== "No confirmed game");
+    !uncertain.length;
   const advance = view.advanceWindow
     ? plain(formatAdvanceWindow(view.advanceWindow))
     : "";
@@ -288,19 +295,37 @@ export function buildWeeklyPreview(
   const caution = verified
     ? ""
     : "Some results or team matches need commissioner review.";
+  const asOf =
+    "Dynasty snapshot · <t:" +
+    Math.floor(Date.parse(review.week.syncedAt) / 1000) +
+    ":R>";
   const drafts = {
+    recap: recap.length
+      ? message([
+          "**Genesis Dynasty · " +
+            year +
+            " · Week " +
+            (ea - 1) +
+            " confirmed finals**",
+          ...bullets(recap),
+          asOf,
+        ])
+      : "",
     reminder: message([
       "**" + name + "**",
       projected +
         " of " +
         coaches.length +
-        (ahead ? " ready in EA" : " ready across EA and RTA"),
+        (ahead ? " ready for this week" : " ready across EA and RTA"),
       advance ? "Advance window · " + advance : "",
       waiting.length
         ? "Waiting on " + waiting.map((r) => plain(r.team)).join(", ")
         : "",
       summary.holds
-        ? summary.holds + " coach status checks for the commissioner"
+        ? summary.holds +
+          (summary.holds === 1
+            ? " coach needs commissioner review"
+            : " coaches need commissioner review")
         : "",
       caution,
       active
@@ -309,6 +334,7 @@ export function buildWeeklyPreview(
           ? "All check-ins and scheduled games are complete."
           : "",
       ...bullets(remaining),
+      asOf,
     ]),
     announcement: message([
       "**Genesis Dynasty · " + year + "**",
@@ -326,6 +352,7 @@ export function buildWeeklyPreview(
     results: message([
       "**" + name + " · Results**",
       ...bullets(games.filter((g) => g.final)),
+      asOf,
       caution,
     ]),
   };

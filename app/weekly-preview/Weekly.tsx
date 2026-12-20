@@ -194,6 +194,7 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
     reminder: "Reminder",
     announcement: "Advance",
     results: "Results",
+    recap: "Week " + (week.stage - 2) + " recap",
   };
   return (
     <>
@@ -290,22 +291,26 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
             <div className="gh-kicker">Discord · Draft only</div>
             <h2>League messages</h2>
             <div className="gw-toggle">
-              {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => (
-                <button
-                  key={k}
-                  disabled={k === "results" && !summary.finals}
-                  aria-pressed={draft === k}
-                  onClick={() => {
-                    setDraft(k);
-                    setFailed(false);
-                    setCopied("");
-                  }}
-                >
-                  {tabs[k]}
-                </button>
-              ))}
+              {(Object.keys(tabs) as (keyof typeof tabs)[])
+                .filter((k) => k !== "recap" || d.recap.length > 0)
+                .map((k) => (
+                  <button
+                    key={k}
+                    disabled={k === "results" && !summary.finals}
+                    aria-pressed={draft === k}
+                    onClick={() => {
+                      setDraft(k);
+                      setFailed(false);
+                      setCopied("");
+                    }}
+                  >
+                    {tabs[k]}
+                  </button>
+                ))}
             </div>
-            <div className="gw-draft">{text}</div>
+            <div className="gw-draft">
+              {text.replace(/<t:\d+:R>/g, elapsed + " ago")}
+            </div>
             <button
               className="gh-btn"
               disabled={

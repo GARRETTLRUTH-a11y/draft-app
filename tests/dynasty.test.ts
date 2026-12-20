@@ -384,6 +384,9 @@ test("new week projection starts clean, retains the old room, and separates prev
   assert.equal(next.summary.additions, 3);
   assert.equal(next.details.advance, "");
   assert.equal(next.details.recap[0].final, "22–21");
+  assert.match(next.details.drafts.recap, /Week 0 confirmed finals/);
+  assert.match(next.details.drafts.recap, /22–21/);
+  assert.match(next.details.drafts.reminder, /<t:\d+:R>/);
   assert.equal(next.details.games.length, 1);
   assert.match(next.details.drafts.announcement, /Week 1 is open/);
   assert.match(next.details.drafts.announcement, /California at LSU/);

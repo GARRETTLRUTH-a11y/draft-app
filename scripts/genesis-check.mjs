@@ -1,4 +1,4 @@
-import { readOperations } from "../lib/roomStore.ts";
+import { readOperations, writeOperations } from "../lib/roomStore.ts";
 import { roomConsole } from "../lib/roomConsole.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
 import { careers } from "../lib/legacy.ts";
@@ -72,8 +72,19 @@ async function check() {
       league: id,
     };
     const state = await readOperations(scope);
+    // Provision the empty preview register once. No test actions are persisted.
+    if (!state.etag) await writeOperations(scope, state.data, null);
     const board = await loadBoard(admin, row.user_id, scope.room);
-    const { data: d } = roomConsole(scope.room, state.data, board, snap, id);
+    const run = (patch) => roomConsole(scope.room, patch, board, snap, id);
+    const current = run(state.data);
+    const d = current.data;
+    const pending = d.coaches.find((c) => !c.rta && !c.issue && !c.ea);
+    const checked = pending
+      ? run(current.apply({ action: "discordReady", player: pending.id }))
+      : current;
+    const test = checked.data.next
+      ? run(checked.apply({ action: "advance", confirm: true }))
+      : null;
     console.log(
       "Genesis integration verified " +
         JSON.stringify({
@@ -92,6 +103,11 @@ async function check() {
           bot: !!d.bot.summary,
           bytes: JSON.stringify(d).length,
           version: state.data.version,
+          storage: true,
+          combinedTest: pending ? checked.data.ready === d.ready + 1 : null,
+          rolloverTest: test
+            ? test.data.ready === 0 && test.data.stage === d.stage + 1
+            : null,
         }),
     );
   } catch (e) {

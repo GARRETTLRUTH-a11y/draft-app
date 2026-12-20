@@ -1,14 +1,14 @@
 import Link from "next/link";
 
 const sections = [
+  ["/", "Room"],
   ["/commissioner", "Control"],
   ["/newsroom", "Newsroom"],
   ["/history", "History"],
   ["/legacy", "Legacy"],
   ["/teams", "Teams"],
-  ["/weekly-preview", "Weekly"],
   ["/recruiting", "Recruiting"],
-  ["/sportsbook", "Sportsbook"],
+  ["/sportsbook", "Markets"],
 ];
 export function PreviewHeader({ active }: { active: string }) {
   return (

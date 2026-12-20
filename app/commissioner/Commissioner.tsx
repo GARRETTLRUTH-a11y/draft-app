@@ -252,6 +252,9 @@ function Console({
           <section className="cc-week">
             <div className="gh-row">
               <h2>Advance checklist</h2>
+              <Link className="cc-link" href="/#weekly">
+                Manage check-ins and advance →
+              </Link>
               <Link className="cc-link" href="/weekly-preview">
                 Weekly review →
               </Link>
@@ -445,6 +448,9 @@ function Console({
             <section>
               <div className="gh-row">
                 <h2>Sportsbook</h2>
+                <Link className="cc-link" href="/#lines">
+                  Generate &amp; confirm lines →
+                </Link>
                 <Link className="cc-link" href="/sportsbook">
                   Open lines →
                 </Link>
@@ -549,6 +555,9 @@ function Console({
           <div className="cc-job">
             <div>
               <h3>Discord posting</h3>
+              <Link className="cc-link" href="/#discord">
+                Open bot controls →
+              </Link>
               <p>Only unsent drafts are available in this preview.</p>
             </div>
             <b className="cc-off">Locked off</b>

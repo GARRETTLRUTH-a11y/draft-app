@@ -343,7 +343,9 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
                 <b className={r.note || r.waiting ? "gw-warning" : "gw-good"}>
                   {r.note ||
                     (r.roomReady
-                      ? "Room ready"
+                      ? r.eaReady
+                        ? "RTA + EA ready"
+                        : "RTA ready"
                       : r.eligible
                         ? "EA ready"
                         : "Waiting")}

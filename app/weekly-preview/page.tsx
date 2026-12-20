@@ -26,7 +26,7 @@ export default function Page() {
       <main className="gh-wrap gw">
         <div className="gh-kicker">
           <i />
-          Commissioner · Read only
+          Commissioner · Combined readiness
         </div>
         <h1>
           Weekly <em>review</em>
@@ -35,6 +35,9 @@ export default function Page() {
           Compare Dynasty with Ready to Advance. Nothing here changes the room,
           sends Discord messages or settles picks.
         </p>
+        <Link className="gh-btn" href="/#weekly">
+          Check in, manage extensions &amp; advance →
+        </Link>
         {configured ? (
           <Weekly />
         ) : (
@@ -56,7 +59,7 @@ export default function Page() {
               Open Vercel settings →
             </a>
             <Link className="gh-api" href="/#weekly">
-              Try sample data →
+              Open Genesis →
             </Link>
           </section>
         )}

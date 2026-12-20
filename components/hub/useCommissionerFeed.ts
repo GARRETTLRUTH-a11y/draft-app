@@ -96,5 +96,17 @@ export function useCommissionerFeed<Result>(
     };
   }, [refresh]);
 
-  return { result, busy, login, error, refresh };
+  return {
+    result,
+    busy,
+    login,
+    error,
+    refresh,
+    replace: (next: Result) => {
+      active.current?.abort();
+      active.current = null;
+      setBusy(false);
+      setResult(next);
+    },
+  };
 }

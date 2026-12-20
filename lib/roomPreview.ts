@@ -15,10 +15,14 @@ export type Patch = {
   season: number;
   stage: number;
   board?: Board;
+  stagedRoom?: Patch;
+  showStaged?: boolean;
   marks: { id: number; name: string; team: string; via: "RTA" | "Discord" }[];
   extensions: ExtensionRequest[];
+  cleared?: string[];
   window?: AdvanceWindow | null;
   reminders?: ReminderSchedule[];
+  bankrollStartedAt?: string;
   games: GenesisPickMatchup[];
   messages: { name: string; text: string; time: string }[];
 };
@@ -35,7 +39,14 @@ export function blank(season: number, stage: number): Patch {
 }
 export function startWeek(p: Patch, stage: number): Patch {
   if (stage === p.stage) return p;
-  return { ...p, stage, marks: [], extensions: [], window: undefined };
+  return {
+    ...p,
+    stage,
+    marks: [],
+    extensions: [],
+    cleared: [],
+    window: undefined,
+  };
 }
 export function sameMatch(
   m: GenesisPickMatchup,
@@ -84,7 +95,9 @@ export function overlay(base: SeasonData, p: Patch) {
       extensionRequests: [
         ...p.extensions,
         ...room.extensionRequests.filter(
-          (e) => !p.extensions.some((s) => s.id === e.id),
+          (e) =>
+            !p.cleared?.includes(e.id) &&
+            !p.extensions.some((s) => s.id === e.id),
         ),
       ],
     };
@@ -121,7 +134,12 @@ export function overlay(base: SeasonData, p: Patch) {
     }
     room = {
       ...room,
-      genesisPicks: { ...room.genesisPicks, matchups: matches },
+      genesisPicks: {
+        ...room.genesisPicks,
+        bankrollStartedAt:
+          room.genesisPicks?.bankrollStartedAt ?? p.bankrollStartedAt,
+        matchups: matches,
+      },
     };
     for (const g of p.games)
       if (

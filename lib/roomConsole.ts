@@ -81,7 +81,72 @@ function previewBoard(
     return [];
   }
 }
+// A completed draft can exercise the full next-season flow. The current
+// season and its scheduled feeds always stay on the original room.
 export function roomConsole(
+  base: SeasonData,
+  stored: Patch,
+  original: Board,
+  snap: Snapshot | null,
+  league: number,
+  now = Date.now(),
+) {
+  const next =
+    stored.showStaged && stored.board?.sealed
+      ? handoff(stored.board, base.seasonYear)
+      : null;
+  const active = next
+    ? {
+        ...(stored.stagedRoom ?? blank(next.seasonYear, 0)),
+        version: stored.version,
+        board: stored.board,
+      }
+    : stored;
+  const current = workspace(
+    next ?? base,
+    active,
+    original,
+    next ? null : snap,
+    league,
+    now,
+  );
+  const data = {
+    ...current.data,
+    workingDraft: !!stored.board,
+    staging: !!next,
+    baseLabel: base.periodLabel || formatWeekLabel(base.currentWeek),
+  };
+  function apply(input: Input): Patch {
+    if (input.action === "switchSeason") {
+      requireThat(stored.board?.sealed);
+      return { ...stored, version: stored.version + 1, showStaged: !next };
+    }
+    if (next) {
+      requireThat(
+        ![
+          "draftReset",
+          "newDraft",
+          "unseal",
+          "stageRoster",
+          "schedule",
+          "toggle",
+        ].includes(input.action),
+        "Return to the current season first.",
+      );
+      const stagedRoom = current.apply(input);
+      delete stagedRoom.board;
+      return { ...stored, version: stored.version + 1, stagedRoom };
+    }
+    const result = current.apply(input);
+    if (
+      ["draftReset", "newDraft", "unseal", "stageRoster"].includes(input.action)
+    )
+      delete result.stagedRoom;
+    return result;
+  }
+  return { data, apply, quote: current.quote };
+}
+function workspace(
   base: SeasonData,
   stored: Patch,
   original: Board,
@@ -239,7 +304,7 @@ export function roomConsole(
       : null;
     const closed =
       !current(m) ||
-      !!(event?.status === "review") ||
+      (!view && !m.id.startsWith("preview-")) ||
       !!(kickoff && !(Date.parse(kickoff) > now)) ||
       !!(event && event.status !== "scheduled") ||
       !!games.find(
@@ -304,6 +369,9 @@ export function roomConsole(
     warnings: view?.review.warnings ?? [],
     next: SEASON_STAGE_LABELS[stage + 1],
     bot,
+    unmapped: room.players
+      .filter((p) => !p.team || !room.discordTeamRoleIds?.[p.team])
+      .map((p) => p.team || p.name),
     roleCount: room.players.filter(
       (p) => p.team && room.discordTeamRoleIds?.[p.team],
     ).length,
@@ -346,6 +414,9 @@ export function roomConsole(
     const { action, player, value = "" } = input;
     requireThat(
       typeof action === "string" &&
+        (input.reason === undefined || typeof input.reason === "string") &&
+        (input.away === undefined || typeof input.away === "string") &&
+        (input.home === undefined || typeof input.home === "string") &&
         typeof value === "string" &&
         value.length < 250,
     );
@@ -422,6 +493,7 @@ export function roomConsole(
         return {
           ...change,
           stage: base.currentWeek,
+          cleared: [],
           marks: [],
           extensions: [],
           window: undefined,
@@ -509,7 +581,7 @@ export function roomConsole(
           action !== "request" && old
             ? old
             : {
-                id: randomUUID(),
+                id: old?.id ?? randomUUID(),
                 playerId: coach.id,
                 week: stage,
                 requestedUntilDate: value,
@@ -517,7 +589,9 @@ export function roomConsole(
                 requestedAt: iso,
                 status: "pending" as const,
               };
-        change.extensions = change.extensions.filter((e) => e.id !== ext.id);
+        change.extensions = change.extensions.filter(
+          (e) => e.playerId !== coach.id,
+        );
         change.extensions.push({
           ...ext,
           status:
@@ -530,6 +604,13 @@ export function roomConsole(
           grantedUntil:
             action === "grant" ? new Date(value).toISOString() : undefined,
         });
+        if (action === "resolve") {
+          // Clear the hold without sending a misleading denial.
+          change.cleared = [...(change.cleared ?? []), ext.id];
+          change.extensions = change.extensions.filter((e) => e.id !== ext.id);
+        }
+        if (action === "request" && old)
+          change.cleared = change.cleared?.filter((id) => id !== old.id);
         post("Extension · " + action, coach.team + " · " + label + " " + value);
         break;
       }
@@ -657,16 +738,24 @@ export function roomConsole(
           wager: input.stake,
           discordUserId: user?.discordUserId ?? "test-" + coach!.id,
           discordUsername: user?.discordUsername ?? "Test · " + coach!.name,
-          team: user ? undefined : coach?.team,
+          team: user
+            ? all
+                .flatMap((m) => Object.values(m.picks))
+                .filter((p) => p.discordUserId === user.discordUserId && p.team)
+                .sort((a, b) => b.pickedAt.localeCompare(a.pickedAt))[0]?.team
+            : coach?.team,
           pickedAt: iso,
         });
         if (!result.ok) throw new ReviewError(result.error);
-        update(result.matchup);
+        const saved = result.seasonData.genesisPicks!;
+        change.bankrollStartedAt = saved.bankrollStartedAt;
+        const placed = saved.matchups.find((m) => m.id === match.id)!;
+        update(placed);
         post(
           "Pick recorded",
           match.threadName +
             " · " +
-            Object.keys(result.matchup.picks).length +
+            Object.keys(placed.picks).length +
             " tickets",
         );
         break;
@@ -700,7 +789,11 @@ export function roomConsole(
               )
             : settleGenesisMatchupByScore(room, match.id, a!, h!, iso);
         if ("error" in result) throw new ReviewError(result.error);
-        update(result.matchup);
+        update(
+          result.seasonData.genesisPicks!.matchups.find(
+            (g) => g.id === match.id,
+          )!,
+        );
         post(
           "Result",
           match.threadName +

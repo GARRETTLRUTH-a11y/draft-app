@@ -378,10 +378,9 @@ function Board({
                     <details>
                       <summary>How this line was set</summary>
                       <p>
-                        Home edge in points · Ratings {signed(g.line.ratings)},
-                        record {signed(g.line.record)}, home field{" "}
-                        {signed(g.line.venue)}. Rounded to the nearest half
-                        point after combining. Neutral venues get no home edge.
+                        Spreads use the original Genesis model with current
+                        ratings, historical results and home field. Confirmed
+                        room lines take priority.
                       </p>
                       <p>
                         The total compares both offenses with the opposing

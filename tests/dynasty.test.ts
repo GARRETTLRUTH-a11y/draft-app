@@ -1242,3 +1242,202 @@ test("Legacy APIs and Hall storage are restricted to preview and require authent
     process.env = env;
   }
 });
+
+import { roomConsole } from "../lib/roomConsole";
+import { blank, overlay } from "../lib/roomPreview";
+import { importBoard, draftMove, handoff } from "../lib/roomDraft";
+import { dueReminders } from "../lib/roomReminders";
+import { GET as getRoom, PUT as putRoom } from "../app/api/genesis/room/route";
+
+function operations() {
+  const f = teamFixture();
+  const original = importBoard(f.room);
+  const now = Date.parse(stamp);
+  const run = (p = blank(2029, 1), time = now) =>
+    roomConsole(f.room, p, original, f, 4242, time);
+  return { f, original, run, now };
+}
+test("Combined EA and RTA check-ins count once, use current signals and stay isolated", () => {
+  const { f, run, now } = operations();
+  const before = structuredClone(f.room);
+  const start = run();
+  assert.equal(start.data.ready, 3);
+  assert.ok(start.data.coaches[0].ea);
+  assert.equal(start.data.coaches[1].ea, false);
+  assert.equal(start.data.coaches[1].ready, true);
+  assert.equal(start.data.coaches[2].issue, "Extension");
+  assert.equal(start.data.coaches[2].ready, false);
+  const mark = start.apply({ action: "discordReady", player: 1 });
+  const checked = run(mark);
+  assert.equal(checked.data.ready, 3);
+  assert.equal(checked.data.coaches[0].rta, true);
+  assert.equal(checked.data.coaches[0].source, "Discord");
+  assert.throws(() => checked.apply({ action: "ready", player: 1 }));
+  assert.equal(run(mark, now + 90000000).data.ready, 2);
+  assert.equal(run(undefined, now + 90000000).data.ready, 1);
+  assert.deepEqual(f.room, before);
+  assert.doesNotMatch(
+    JSON.stringify(checked.data),
+    /PC-SYNC-01|Member0|user_id|discordTeamRoleIds|example|discordUserId/,
+  );
+});
+test("Advance closes old tickets, clears holds and marks and never drags old EA readiness into a new week", () => {
+  const { run, f } = operations();
+  const lines = run().apply({ action: "openAll" });
+  const room = run(lines);
+  assert.ok(room.data.lines.length);
+  assert.throws(() => room.apply({ action: "advance" }));
+  const next = room.apply({
+    action: "advance",
+    confirm: true,
+    value: "Friday at 8 PM",
+  });
+  const advanced = run(next);
+  assert.equal(advanced.data.stage, 2);
+  assert.equal(advanced.data.ready, 0);
+  assert.equal(advanced.data.coaches[2].ext, null);
+  assert.equal(advanced.data.lines[0].status, "locked");
+  assert.equal(advanced.data.window, "Friday at 8 PM");
+  assert.equal(f.room.currentWeek, 1);
+  assert.ok(advanced.data.messages.some((m) => m.name === "Week advance"));
+  assert.equal(
+    run(advanced.apply({ action: "ready", player: 3 })).data.ready,
+    1,
+  );
+});
+test("Original lines, Discord wagers, shared book and payout calculations use the same confirmed spread", () => {
+  const { run, f, now } = operations();
+  const start = run();
+  const p = start.apply({
+    action: "open",
+    away: "Baylor",
+    home: "LSU",
+    line: -3.5,
+  });
+  const open = run(p);
+  const game = open.data.lines[0].key;
+  assert.equal(open.data.lines[0].display, "Baylor -3.5");
+  assert.equal(
+    buildBook(overlay(f.room, p), f, 4242, now).events.find(
+      (e) => e.away.name === "Baylor",
+    )?.line?.spread,
+    -3.5,
+  );
+  assert.throws(() =>
+    open.apply({ action: "open", away: "LSU", home: "Baylor" }),
+  );
+  const bet = {
+    action: "pick",
+    game,
+    player: 1,
+    side: "away" as const,
+    stake: 25,
+  };
+  assert.throws(() => open.apply({ ...bet, stake: 99999 }));
+  const wager = open.apply(bet);
+  assert.equal(run(wager).data.ledger[0].available, 475);
+  assert.throws(() => run(wager).apply(bet));
+  const lock = run(wager).apply({
+    action: "kickoff",
+    game,
+    value: new Date(now + 10000).toISOString(),
+  });
+  assert.throws(() => run(lock, now + 11000).apply({ ...bet, player: 2 }));
+  const grade = run(lock).apply({
+    action: "final",
+    game,
+    scoreA: 30,
+    scoreH: 20,
+  });
+  assert.equal(run(grade).data.lines[0].winner, "away");
+  assert.ok(run(grade).data.ledger[0].available >= 525);
+  assert.equal(run(grade).data.ledger[0].settled, 1);
+  assert.throws(() => run(grade).apply({ action: "void", game }));
+  assert.equal(
+    run(run(wager).apply({ action: "void", game })).data.ledger[0].available,
+    500,
+  );
+  assert.equal(f.room.genesisPicks, undefined);
+});
+test("Season handoff preserves original draft, rejects duplicates and resets preseason", () => {
+  const { f, original } = operations();
+  const before = structuredClone(original);
+  let b = draftMove(original, f.room, "newDraft", "60");
+  b = draftMove(b, f.room, "lottery", "");
+  b = draftMove(b, f.room, "pause", "");
+  b = draftMove(b, f.room, "select", "Baylor");
+  assert.throws(() => draftMove(b, f.room, "select", "Baylor"));
+  assert.throws(() => handoff(b, 2029));
+  for (const t of ["LSU", "SMU", "Houston", "Arkansas"])
+    b = draftMove(b, f.room, "select", t);
+  const room = handoff(b, 2029);
+  assert.equal(room.players[0].team, "Baylor");
+  assert.equal(room.currentWeek, 0);
+  assert.equal(room.seasonYear, 2030);
+  assert.deepEqual(original, before);
+});
+test("ET scheduled reminders generate an unsent outbox entry only once", () => {
+  const { run } = operations();
+  const scheduled = run().apply({ action: "schedule", value: "08:00" });
+  const next = dueReminders(
+    scheduled,
+    scheduled.reminders!,
+    run(scheduled).data.bot,
+    new Date(stamp),
+  )!;
+  assert.equal(next.messages.length, 1);
+  assert.equal(
+    dueReminders(next, next.reminders!, run(next).data.bot, new Date(stamp)),
+    null,
+  );
+});
+test("Room preview rejects unauthenticated reads and writes and is disabled outside preview", async () => {
+  const url = "https://example.invalid/api/genesis/room";
+  const old = { ...process.env };
+  try {
+    for (const mode of ["production", "preview"]) {
+      process.env.VERCEL_ENV = mode;
+      process.env.VERCEL_GIT_COMMIT_REF = "preview/genesis-dynasty-sync";
+      for (const handler of [getRoom, putRoom])
+        assert.equal(
+          (await handler(new Request(url))).status,
+          mode === "preview" ? 401 : 404,
+        );
+    }
+  } finally {
+    process.env = old;
+  }
+});
+test("Drafted season supports RTA, Discord and advancement while the original season stays available", () => {
+  const { run } = operations();
+  const initial = run();
+  const staged = initial.apply({ action: "stageRoster" });
+  const switched = run(staged).apply({ action: "switchSeason" });
+  const p = run(switched);
+  assert.equal(p.data.season, 2030);
+  assert.equal(p.data.ready, 0);
+  assert.equal(p.data.staging, true);
+  const check = p.apply({ action: "discordReady", player: 1 });
+  assert.equal(run(check).data.ready, 1);
+  const back = run(check).apply({ action: "switchSeason" });
+  assert.equal(run(back).data.ready, initial.data.ready);
+  assert.equal(run(back).data.season, 2029);
+  const again = run(back).apply({ action: "switchSeason" });
+  assert.equal(run(again).data.ready, 1);
+  const advanced = run(again).apply({ action: "advance", confirm: true });
+  assert.equal(run(advanced).data.label, "Week 0");
+  assert.equal(run(advanced).data.ready, 0);
+});
+test("Resolving a hold restores the eligible EA signal without inventing an RTA check-in", () => {
+  const { run, now } = operations();
+  const grant = run().apply({
+    action: "grant",
+    player: 3,
+    value: new Date(now + 3600000).toISOString(),
+  });
+  const resolved = run(grant).apply({ action: "resolve", player: 3 });
+  const c = run(resolved).data.coaches[2];
+  assert.equal(c.ext, null);
+  assert.equal(c.ready, true);
+  assert.equal(c.rta, false);
+});

@@ -1,3 +1,4 @@
+import { Home as IntegratedRoom } from "@/components/room/Home";
 import { isGenesisPreview } from "@/lib/previewScope";
 import LeagueDirectoryHome from "@/components/LeagueDirectoryHome";
 import { Hub } from "@/components/hub/Hub";
@@ -10,8 +11,9 @@ export const metadata = {
 };
 
 export default function Home() {
+  if (isGenesisPreview()) return <IntegratedRoom />;
   if (process.env.VERCEL_ENV !== "production")
-    return <Hub commissioner={isGenesisPreview()} initialRoom={initial} />;
+    return <Hub initialRoom={initial} />;
   const id = process.env.GENESIS_ROOM_ID?.trim();
   return id ? <MemberHub /> : <LeagueDirectoryHome />;
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Anton } from "next/font/google";
 import { isGenesisPreview } from "@/lib/previewScope";
@@ -23,6 +24,13 @@ export default function Page() {
     <div className={"gh " + display.variable}>
       <PreviewHeader active="/sportsbook" />
       <main className="gh-wrap gw sb">
+        <Link href="/#lines" className="gh-btn">
+          Genesis lines &amp; shared bankroll →
+        </Link>
+        <p>
+          Additional markets below use a separate practice balance on this
+          device.
+        </p>
         <Sportsbook />
       </main>
     </div>

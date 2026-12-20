@@ -27,8 +27,8 @@ export default function Page() {
             <i className="gh-trophy" aria-hidden="true" />
             GENESIS
           </Link>
-          <Link className="gh-api" href="/">
-            ← League hub
+          <Link className="gh-api" href="/recruiting">
+            Recruiting center →
           </Link>
         </div>
       </header>

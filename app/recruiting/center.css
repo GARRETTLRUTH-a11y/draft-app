@@ -1,0 +1,309 @@
+.rc {
+  max-width: 1060px;
+}
+.rc .rc-top {
+  margin: 15px 0;
+}
+.rc .rc-hero {
+  background:
+    linear-gradient(90deg, #0c0d10 0%, #101115e8 47%, #10111570 88%),
+    linear-gradient(0deg, #0e0f11ba, transparent),
+    url("/genesis-field.webp") 78% 50% / cover;
+  border-color: #53472d;
+  padding: clamp(18px, 3vw, 34px);
+}
+.rc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+  max-width: 760px;
+}
+.rc-stats button {
+  color: #e4e4e7;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 550;
+}
+.rc-stats strong {
+  font: 400 clamp(30px, 4.5vw, 46px)/1.3 var(--hub-display);
+  display: block;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+.rc-stats button:hover strong {
+  color: white;
+}
+.rc-tabs,
+.rc-title,
+.rc-pages,
+.rc-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.rc-tabs {
+  margin-top: 24px;
+  gap: 28px;
+  justify-content: flex-start;
+  border-bottom: 1px solid #36383d;
+  scroll-margin-top: 18px;
+}
+.rc-tabs button {
+  color: #bbbcc6;
+  font-weight: 650;
+  border-bottom: 3px solid transparent;
+  padding: 12px 4px;
+  font-size: 16px;
+}
+.rc-tabs button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.rc-tabs button:hover {
+  color: white;
+}
+.rc .rc-list > p,
+.rc-title span,
+.rc-discord p {
+  font-size: 14px;
+}
+.rc-reset {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 36px;
+}
+.rc .rc-list,
+.rc-discord section {
+  min-width: 0;
+}
+.rc-filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(2, 1fr);
+  gap: 9px;
+  margin: 20px 0 16px;
+}
+.rc input,
+.rc select {
+  color-scheme: dark;
+  border: 1px solid #3b3d43;
+  border-radius: 8px;
+  background: #101115;
+  padding: 10px;
+  min-width: 0;
+  font-size: 14px;
+  height: 45px;
+}
+.rc-range {
+  font-size: 12px;
+  color: #bdc0c8;
+  letter-spacing: 0.04em;
+  margin: 16px 0;
+}
+.rc summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, 0.8fr) 12px;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 6px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.rc summary:hover,
+.rc details[open] {
+  background: #1d2025;
+}
+.rc summary::-webkit-details-marker {
+  display: none;
+}
+.rc summary:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-right: 2px solid #a6a9b1;
+  border-bottom: 2px solid #a6a9b1;
+  justify-self: center;
+}
+.rc details[open] summary:after {
+  transform: rotate(225deg);
+}
+.rc small {
+  display: block;
+  color: #b8bbc3;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.rc .rc-rank {
+  font: 400 20px/1.3 var(--hub-display);
+  color: #c6c7cb;
+  letter-spacing: 0.4px;
+}
+.rc .rc-end {
+  text-align: right;
+}
+.rc-end b {
+  font-size: 14px;
+}
+.rc-pos {
+  display: inline-block;
+  background: #33353c;
+  font-size: 11px;
+  border-radius: 4px;
+  color: #f4f4f4;
+  padding: 1px 5px;
+  font-weight: 650;
+  margin-left: 4px;
+}
+.rc-stars {
+  color: var(--gold);
+}
+.rc-expanded {
+  padding: 0 18px 16px 84px;
+  font-size: 14px;
+}
+.rc h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rc-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rc-chips span {
+  font-size: 13px;
+  padding: 4px 8px;
+  background: #2a2e34;
+  border-radius: 5px;
+  color: #d5d7df;
+}
+.rc-chips span.rc-team {
+  color: var(--gold);
+  background: #3d3420;
+}
+.rc-pages {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  font-size: 14px;
+  color: #b8bbc3;
+}
+.rc-pages button {
+  background: #2a2d32;
+  padding: 10px 16px;
+  color: white;
+  border-radius: 8px;
+}
+.rc-tools {
+  flex-wrap: wrap;
+}
+.rc-discord {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 18px;
+}
+.rc-discord h2 {
+  margin: 4px 0 9px;
+}
+.rc-discord .rc-sync {
+  color: #91dcbb;
+  margin: 12px 0;
+}
+.rc-discord .rc-draft {
+  margin: 14px 0;
+  padding: 16px 16px 9px;
+  border-radius: 7px;
+  background: #101215;
+  border-left: 3px solid var(--gold);
+  line-height: 1.6;
+}
+.rc-draft b {
+  display: block;
+  margin-bottom: 4px;
+}
+.rc-draft b:not(:first-child) {
+  margin-top: 9px;
+}
+.rc-draft p {
+  color: #d9dbe4;
+}
+.rc-draft > div {
+  user-select: all;
+}
+.rc-empty {
+  padding: 22px 0 10px;
+  color: #b6bac5;
+}
+@media (max-width: 760px) {
+  .rc h1 {
+    font-size: clamp(31px, 8.5vw, 52px);
+  }
+  .rc-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .rc .rc-hero {
+    background-position: 84% 50%;
+  }
+  .rc-tabs {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .rc-tabs button {
+    font-size: clamp(13px, 3.6vw, 15px);
+    padding: 12px 1px;
+  }
+  .rc-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rc-filters input {
+    grid-column: 1/-1;
+  }
+  .rc input,
+  .rc select {
+    font-size: 16px;
+    padding: 6px;
+  }
+  .rc .rc-hero .gh-kicker {
+    font-size: 10px;
+  }
+  .rc-stats button {
+    font-size: 13px;
+  }
+  .rc summary {
+    font-size: 14px;
+    grid-template-columns: 41px minmax(0, 1fr) minmax(0, 0.82fr) 9px;
+    gap: 9px;
+    padding: 13px 0;
+  }
+  .rc .rc-rank {
+    font-size: 16px;
+  }
+  .rc small {
+    font-size: 12px;
+  }
+  .rc-end b {
+    font-size: 13px;
+  }
+  .rc-expanded {
+    padding: 4px 8px 17px;
+  }
+  .rc-discord {
+    display: block;
+  }
+  .rc-tools {
+    margin-bottom: 12px;
+    gap: 3px;
+  }
+  .rc h2 {
+    font-size: 19px;
+  }
+  .rc-title span {
+    font-size: 12px;
+  }
+}

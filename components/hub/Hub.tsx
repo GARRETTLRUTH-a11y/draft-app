@@ -188,6 +188,7 @@ export function Hub({
                 {labels[i]}
               </a>
             ))}
+            {commissioner && <Link href="/recruiting">Recruiting</Link>}
           </nav>
           {live ? (
             <Link className="gh-subtle" href="/league">
@@ -265,9 +266,9 @@ export function Hub({
                     <Link className="gh-btn" href="/weekly-preview">
                       Weekly review <Icon name="arrow" />
                     </Link>
-                    <a className="gh-api" href={weeklyLink}>
-                      Try sample <Icon name="arrow" />
-                    </a>
+                    <Link className="gh-api" href="/recruiting">
+                      Recruiting <Icon name="arrow" />
+                    </Link>
                   </>
                 ) : (
                   <a className="gh-btn" href={weeklyLink}>

@@ -1060,3 +1060,19 @@
     transform: translateX(14%);
   }
 }
+@media (min-width: 761px) and (max-width: 925px) {
+  .gh nav:has(a[href="/recruiting"]) {
+    gap: 15px;
+  }
+  .gh nav:has(a[href="/recruiting"]) a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 425px) {
+  .gh nav:has(a[href="/recruiting"]) {
+    gap: 4px;
+  }
+  .gh nav:has(a[href="/recruiting"]) a {
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
+}

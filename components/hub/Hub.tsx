@@ -260,13 +260,19 @@ export function Hub({
                     {room.players.length} coaches
                   </span>
                 </div>
-                <a className="gh-btn" href={weeklyLink}>
-                  Weekly check-in <Icon name="arrow" />
-                </a>
-                {commissioner && (
-                  <Link className="gh-api" href="/weekly-preview">
-                    Dynasty API <Icon name="arrow" />
-                  </Link>
+                {commissioner ? (
+                  <>
+                    <Link className="gh-btn" href="/weekly-preview">
+                      Weekly review <Icon name="arrow" />
+                    </Link>
+                    <a className="gh-api" href={weeklyLink}>
+                      Try sample <Icon name="arrow" />
+                    </a>
+                  </>
+                ) : (
+                  <a className="gh-btn" href={weeklyLink}>
+                    Weekly check-in <Icon name="arrow" />
+                  </a>
                 )}
               </div>
             </section>

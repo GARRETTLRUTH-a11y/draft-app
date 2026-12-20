@@ -138,3 +138,108 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+.gw-poll {
+  border-top: 1px solid var(--border);
+  margin: 24px 0 16px;
+  padding-top: 16px;
+}
+.gw-poll p,
+.gw-feed p {
+  font-size: 13px;
+}
+.gw section.gw-board {
+  background:
+    linear-gradient(90deg, #0e1015 0%, #101217d9 55%, transparent),
+    linear-gradient(0deg, #101215 0%, transparent 88%),
+    url("/genesis-field.webp") center 50% / cover;
+  border-color: #574831;
+  padding: clamp(20px, 3vw, 38px);
+}
+.gw .gw-board h2 {
+  font: 400 clamp(32px, 4.2vw, 57px)/1.2 var(--hub-display);
+  text-transform: uppercase;
+  margin: 10px 0;
+}
+.gw .gw-board p {
+  color: #ddd;
+  max-width: 58ch;
+}
+.gw .gw-board .gw-counts {
+  margin: 14px 0 0;
+  max-width: 760px;
+}
+.gw-meter {
+  height: 5px;
+  border-radius: 4px;
+  background: #343537;
+  max-width: 760px;
+  margin-top: 22px;
+  overflow: hidden;
+}
+.gw-meter > div {
+  height: 100%;
+  background: var(--gold);
+}
+.gw-feed p + p {
+  margin-top: 4px;
+}
+.gw .gw-toggle {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.gw-toggle button {
+  border-radius: 8px;
+  font-size: 13px;
+  color: #ddd;
+  background: #24272b;
+  padding: 9px 11px;
+  font-weight: 600;
+}
+.gw-toggle button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #3b3425;
+  box-shadow: inset 0 0 0 1px #a78645;
+}
+.gw-toggle button:hover:not(:disabled) {
+  color: white;
+}
+.gw-discord h2 {
+  margin-top: 7px;
+}
+.gw-discord .gh-btn {
+  margin-bottom: 4px;
+}
+.gw-item > :last-child {
+  flex-shrink: 0;
+  max-width: 48%;
+}
+.gw-rating {
+  font-variant-numeric: tabular-nums;
+}
+.gw .gw-empty {
+  padding: 16px 0;
+}
+.gw-item .gw-good,
+.gw .gw-good {
+  color: #8ae6ae;
+}
+@media (max-width: 760px) {
+  .gw section.gw-board {
+    background:
+      linear-gradient(90deg, #0b0d11f2, #0c0e12a1),
+      linear-gradient(0deg, #101215 0%, transparent 90%),
+      url("/genesis-field.webp") 83% center/cover;
+  }
+  .gw-toggle button {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .gw-counts strong {
+    font-size: 30px;
+  }
+  .gw .gw-board .gw-counts {
+    gap: 10px;
+  }
+}

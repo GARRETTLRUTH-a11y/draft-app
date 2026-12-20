@@ -41,8 +41,8 @@ export default function Page() {
           Weekly <em>review</em>
         </h1>
         <p>
-          Compare the latest Dynasty sync with Ready to Advance. Nothing here
-          changes the room, sends Discord messages or settles picks.
+          Compare Dynasty with Ready to Advance. Nothing here changes the room,
+          sends Discord messages or settles picks.
         </p>
         {configured ? (
           <Weekly />

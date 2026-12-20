@@ -360,3 +360,123 @@ test("preview isolates the commissioner, schedule and legacy paths and reads onl
     process.env = original;
   }
 });
+
+import { buildWeeklyPreview } from "../lib/weeklyPreview";
+import { recordCheck } from "../lib/weeklyHistory";
+
+const project = (f: ReturnType<typeof fixture>) =>
+  buildWeeklyPreview(f.room, f, 4242, Date.parse(stamp));
+test("new week projection starts clean, retains the old room, and separates previous finals", () => {
+  const f = fixture();
+  f.room.advanceWindow = { date: "2029-10-01", startHour: 18, endHour: 20 };
+  f.room.readyPlayerIdsByWeek[2] = [2, 5];
+  f.room.extensionRequests.push({ ...f.room.extensionRequests[0], week: 2 });
+  const original = structuredClone(f.room);
+  f.league.data.season_text =
+    f.league.data.current_period!.season_text =
+    f.members.period.season_text =
+      "2029 Wk 1";
+  const next = project(f);
+  assert.equal(next.details.ahead, 1);
+  assert.equal(next.details.roomLabel, "Week 0");
+  assert.equal(next.review.week.label, "Week 1");
+  assert.equal(next.summary.ready, 0);
+  assert.equal(next.summary.additions, 3);
+  assert.equal(next.details.advance, "");
+  assert.equal(next.details.recap[0].final, "22–21");
+  assert.equal(next.details.games.length, 1);
+  assert.match(next.details.drafts.announcement, /Week 1 is open/);
+  assert.match(next.details.drafts.announcement, /California at LSU/);
+  assert.doesNotMatch(next.details.drafts.reminder, /22–21|Advance window/);
+  assert.deepEqual(f.room, original);
+  assert.throws(f.review);
+});
+test("CPU games, completed games and readiness stay independent, duplicate games collapse", () => {
+  const f = fixture();
+  const cpu = { team: "Temple", user_id: -1, score: 13, team_key: 230 };
+  const base = f.schedule.data[4];
+  f.schedule.data = [
+    f.schedule.data[0],
+    f.schedule.data[1],
+    { ...base, home: cpu },
+    { ...base, home: cpu },
+  ];
+  f.members.data[3].ready_to_advance = false;
+  const v = project(f);
+  assert.equal(v.details.remaining, 2);
+  assert.equal(v.details.games.length, 3);
+  assert.equal(v.details.verified, true);
+  assert.equal(v.review.week.games.length, 2);
+  assert.equal(v.summary.finals, 1);
+  assert.equal(v.summary.waiting, 1);
+  assert.match(v.details.drafts.reminder, /Waiting on California/);
+  assert.doesNotMatch(v.details.drafts.reminder, /22–21/);
+  assert.match(v.details.drafts.results, /22–21/);
+  assert.match(v.details.drafts.reminder, /Houston at Temple/);
+  assert.doesNotMatch(v.details.drafts.announcement, /Temple/);
+  assert.equal(v.details.changed, 1);
+  f.schedule.data[2].played = true;
+  assert.equal(project(f).details.verified, false);
+});
+test("tracker-only games disappear, ambiguous opponents and broken scores require review", () => {
+  const f = fixture();
+  const tracking = f.schedule.data[2];
+  f.schedule.data = [
+    {
+      ...tracking,
+      kind: "user_vs_cpu",
+      away: { team: "CPU", team_key: 300, user_id: -1, score: 0 },
+    },
+  ];
+  assert.equal(project(f).details.unresolved, 0);
+  assert.equal(project(f).details.games.length, 0);
+  f.schedule.data = [tracking];
+  assert.equal(project(f).details.unresolved, 1);
+  assert.equal(project(f).details.verified, false);
+  f.schedule.data = [
+    {
+      ...tracking,
+      home: { ...tracking.away, team: "LSU", team_key: 101, user_id: 1 },
+      played: true,
+    },
+  ];
+  assert.equal(project(f).details.issues[0].reason, "Check score");
+});
+test("older snapshots, postseason, wrong labels and stale data never produce advances", () => {
+  const f = fixture();
+  f.room.currentWeek = 2;
+  assert.throws(() => project(f), /behind/);
+  f.room.currentWeek = 1;
+  f.room.periodLabel = "Recruiting";
+  assert.throws(() => project(f), /mapping/);
+  f.room.periodLabel = null;
+  f.league.data.season_text = "College Football Playoff";
+  assert.throws(() => project(f), /mapping/);
+  f.league.data.season_text = "2029 Wk 0";
+  f.league.data.last_sync_at = "2029-09-01";
+  assert.throws(() => project(f), /24 hours/);
+});
+test("background polling records aggregate changes once, isolating weeks and never storing identities", () => {
+  const f = fixture();
+  const a = recordCheck(project(f), stamp, null);
+  f.members.data[0].ready_to_advance = false;
+  const b = recordCheck(project(f), "2029-10-01T12:30:00Z", a);
+  assert.equal(b.prior?.ready, 3);
+  assert.equal(b.latest.ready, 2);
+  assert.deepEqual(recordCheck(project(f), stamp, b), b);
+  f.league.data.season_text =
+    f.league.data.current_period!.season_text =
+    f.members.period.season_text =
+      "2029 Wk 1";
+  const c = recordCheck(project(f), "2029-10-01T13:00:00Z", b);
+  assert.equal(c.transition?.from, 1);
+  assert.equal(c.prior, undefined);
+  assert.deepEqual(
+    recordCheck(project(f), "2029-10-01T13:30:00Z", c).transition,
+    c.transition,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(c),
+    /Baylor|Coach|discord|token|team|user_id/i,
+  );
+});

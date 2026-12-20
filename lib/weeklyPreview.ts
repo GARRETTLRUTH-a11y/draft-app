@@ -113,7 +113,21 @@ export function buildWeeklyPreview(
         weekNumber(g.displayed_week, year) === week &&
         g.kind !== "cpu_vs_cpu",
     );
+    const tracker = (s: GameSide) =>
+      members.data.some(
+        (m) =>
+          m.team_key === s.team_key &&
+          m.user_id === s.user_id &&
+          m.user_name.trim().toLowerCase() === "pc-sync-01",
+      );
     for (const g of games) {
+      if (
+        g.kind === "user_vs_cpu" &&
+        ((tracker(g.away) && g.home.user_id === -1) ||
+          (tracker(g.home) && g.away.user_id === -1)) &&
+        ![g.away, g.home].some((side) => rowsByTeam.has(teamKey(side.team)))
+      )
+        continue;
       const a = match(g.away),
         h = match(g.home);
       const kind =
@@ -217,10 +231,13 @@ export function buildWeeklyPreview(
       player.defenseRating,
     ];
     const changed = !!r.ratings?.some((value, i) => value !== old[i]);
+    const person = people.find((m) => teamKey(m.team_name) === teamKey(r.team));
     const bye =
       !game &&
       r.eaReady !== null &&
-      /^(bye|bye week|open date)$/i.test(r.result.trim());
+      [person?.opponent, person?.game_result].some((s) =>
+        /^(bye|bye week|open date)$/i.test(s?.trim() ?? ""),
+      );
     return {
       ...r,
       changed,
@@ -255,7 +272,11 @@ export function buildWeeklyPreview(
     );
   const active = remaining.length;
   const readyToReview =
-    verified && active === 0 && !summary.holds && projected === coaches.length;
+    verified &&
+    active === 0 &&
+    !summary.holds &&
+    projected === coaches.length &&
+    coaches.every((r) => r.game !== "No confirmed game");
   const advance = view.advanceWindow
     ? plain(formatAdvanceWindow(view.advanceWindow))
     : "";

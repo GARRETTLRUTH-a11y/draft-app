@@ -1,6 +1,7 @@
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
 import { isGenesisPreview } from "../lib/previewScope.ts";
+import { buildTeams } from "../lib/teamDashboard.ts";
 import { readSnapshot } from "../lib/readDynasty.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
 import { ReviewError } from "../lib/dynasty.ts";
@@ -27,7 +28,32 @@ async function check() {
   await recruitingCheck(id, row.season_data).catch(() =>
     console.log("Genesis recruiting unavailable"),
   );
-  const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim());
+  const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim(), true);
+  try {
+    const dashboard = buildTeams(row.season_data, snap, id);
+    const { teams } = dashboard;
+    console.log(
+      "Genesis teams verified " +
+        JSON.stringify({
+          count: teams.length,
+          records: teams.filter((t) => t.record).length,
+          readyKnown: teams.filter((t) => t.ready !== null).length,
+          schedules: teams.filter((t) => t.games.length).length,
+          minGames: Math.min(...teams.map((t) => t.games.length)),
+          upcoming: teams.filter((t) => t.nextId !== null).length,
+          missingScores: teams
+            .flatMap((t) => t.games)
+            .filter((g) => g.played && !g.score).length,
+          skipped: teams.reduce((n, t) => n + t.skipped, 0),
+          fresh: dashboard.fresh,
+        }),
+    );
+  } catch (e) {
+    console.log(
+      "Genesis team check unavailable",
+      e instanceof ReviewError ? e.message : "",
+    );
+  }
   const { review, summary, details } = buildWeeklyPreview(
     row.season_data,
     snap,

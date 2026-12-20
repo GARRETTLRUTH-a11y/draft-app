@@ -483,3 +483,74 @@ test("background polling records aggregate changes once, isolating weeks and nev
     /Baylor|Coach|discord|token|team|user_id/i,
   );
 });
+
+import { buildTeams } from "../lib/teamDashboard";
+import { GET as teamsGet } from "../app/api/genesis/teams/route";
+function teamFixture() {
+  const snap = fixture();
+  const original = snap.standings.data[0];
+  snap.standings.data = snap.members.data.map((m) => ({
+    ...original,
+    name: m.team_name,
+    team_key: m.team_key,
+  }));
+  const build = () => buildTeams(snap.room, snap, 4242, Date.parse(stamp));
+  return { ...snap, build };
+}
+test("Team dashboards match aliases, show Week 0, orient scores, and omit private coach fields", () => {
+  const { build, schedule } = teamFixture();
+  schedule.data.push(schedule.data[0]);
+  const data = build();
+  assert.equal(data.teams.length, 5);
+  const team = data.teams.find((t) => t.name === "California")!;
+  assert.equal(team.games[0].opponent, "Florida State");
+  assert.deepEqual(team.games[0].score, { won: false, us: 21, them: 22 });
+  assert.equal(team.nextId, 4);
+  const baylor = data.teams.find((t) => t.name === "Baylor")!;
+  assert.equal(baylor.ready, true);
+  assert.equal(baylor.nextId, 1);
+  assert.equal(baylor.games[0].home, false);
+  assert.equal(baylor.games.filter((g) => g.id === 1).length, 1);
+  assert.equal(baylor.games[0].score, null);
+  assert.doesNotMatch(
+    JSON.stringify(data),
+    /Member0|Coach 1|PC-SYNC|user_id|team_key/,
+  );
+});
+test("Dashboards skip old unplayed games and invalid scores and flag stale snapshots", () => {
+  const { build, schedule, league } = teamFixture();
+  league.data.current_period!.season_text = "2029 Wk 1";
+  league.data.last_sync_status = "failed";
+  schedule.data[1].away.score = 21;
+  const data = build();
+  assert.equal(data.fresh, false);
+  assert.equal(data.teams.find((t) => t.name === "Baylor")?.nextId, null);
+  assert.equal(
+    data.teams.find((t) => t.name === "California")?.games[0].score,
+    null,
+  );
+});
+test("Team match and season boundaries prevent mixing snapshots", () => {
+  const { build, standings, room } = teamFixture();
+  standings.data_version++;
+  assert.throws(build, /incomplete/);
+  standings.data_version--;
+  room.seasonYear++;
+  assert.throws(build, /incomplete/);
+  room.seasonYear--;
+  standings.data[0].name = "LSU";
+  assert.throws(build, /team match/);
+});
+test("Team read requires the preview branch and commissioner access", async () => {
+  const saved = { ...process.env };
+  try {
+    const r = new Request("https://example.test/api/genesis/teams");
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await teamsGet(r)).status, 404);
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = "preview/genesis-dynasty-sync";
+    assert.equal((await teamsGet(r)).status, 401);
+  } finally {
+    process.env = saved;
+  }
+});

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 export function useCommissionerFeed<Result>(
-  endpoint: "/api/genesis/preview" | "/api/genesis/recruiting",
+  endpoint:
+    "/api/genesis/preview" | "/api/genesis/recruiting" | "/api/genesis/teams",
 ) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");

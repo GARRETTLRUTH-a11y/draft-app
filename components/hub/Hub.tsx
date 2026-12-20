@@ -274,11 +274,11 @@ export function Hub({
                 </div>
                 {commissioner ? (
                   <>
-                    <Link className="gh-btn" href="/weekly-preview">
-                      Weekly review <Icon name="arrow" />
+                    <Link className="gh-btn" href="/commissioner">
+                      Control center <Icon name="arrow" />
                     </Link>
-                    <Link className="gh-api" href="/recruiting">
-                      Recruiting <Icon name="arrow" />
+                    <Link className="gh-api" href="/weekly-preview">
+                      Weekly review <Icon name="arrow" />
                     </Link>
                   </>
                 ) : (

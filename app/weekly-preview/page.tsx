@@ -1,17 +1,12 @@
 import { PreviewHeader } from "@/components/hub/PreviewHeader";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Anton } from "next/font/google";
 import { isGenesisPreview } from "@/lib/previewScope";
 import { Weekly } from "./Weekly";
 import "@/components/hub/hub.css";
 import "./weekly.css";
 
-const display = Anton({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--hub-display",
-});
+import "@/components/hub/genesis.css";
 export const metadata = {
   title: "Weekly review | Genesis Dynasty",
   robots: { index: false, follow: false },
@@ -21,7 +16,7 @@ export default function Page() {
   if (!isGenesisPreview()) notFound();
   const configured = !!process.env.DYNASTY_API_KEY?.trim();
   return (
-    <div className={"gh " + display.variable}>
+    <div className="gh genesis">
       <PreviewHeader active="/weekly-preview" />
       <main className="gh-wrap gw">
         <div className="gh-kicker">

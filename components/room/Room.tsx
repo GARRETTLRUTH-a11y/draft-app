@@ -160,7 +160,7 @@ export function Room() {
   const props = { d, run };
   return (
     <div className="ops">
-      <Banner d={d} />
+      <Banner d={d} tab={tab} />
       <div className="op-row op-sync">
         <span>
           {d.syncedAt ? "EA synced " + when(d.syncedAt) : "RTA only"} · Live
@@ -289,15 +289,36 @@ export function Room() {
     </div>
   );
 }
-function Banner({ d }: { d?: Data }) {
+function Banner({ d, tab = "weekly" }: { d?: Data; tab?: Tab }) {
+  const titles = {
+    draft: ["Draft", "room"],
+    lines: ["Genesis", "lines"],
+    discord: ["Discord", "bot"],
+    weekly: [d?.season, d?.label],
+  };
   return (
-    <header className="op-banner">
+    <header className={"op-banner op-" + tab + (d ? "" : " op-gate")}>
       <div className="gh-kicker">
         <i />
-        Genesis Dynasty · Preview
+        {d && tab !== "weekly"
+          ? d.season + " · " + d.label
+          : "Genesis Dynasty"}{" "}
+        · Preview
       </div>
-      <h1>
-        {d ? d.season : "League"} <em>{d ? d.label : "Hub"}</em>
+      <h1
+        className={
+          d && tab === "weekly" && d.label.length > 9 ? "op-long" : undefined
+        }
+      >
+        {d ? (
+          <>
+            {titles[tab][0]} <em>{titles[tab][1]}</em>
+          </>
+        ) : (
+          <>
+            League <em>Hub</em>
+          </>
+        )}
       </h1>
       {d ? (
         <>
@@ -309,7 +330,8 @@ function Banner({ d }: { d?: Data }) {
               Ready
             </div>
             <div>
-              <b>{d.remaining ?? "—"}</b>Games left
+              <b>{d.remaining ?? "—"}</b>
+              {d.remaining === 1 ? "Game left" : "Games left"}
             </div>
             <div>
               <b>{d.holds}</b>Review
@@ -421,9 +443,9 @@ function Weekly({ d, run }: Props) {
                   d.ready +
                   " unchecked · " +
                   d.holds +
-                  " holds · " +
+                  (d.holds === 1 ? " hold · " : " holds · ") +
                   (d.remaining ?? "Unknown") +
-                  " games left"}
+                  (d.remaining === 1 ? " game left" : " games left")}
             </p>
             {!!d.unconfirmed && (
               <p>
@@ -481,9 +503,9 @@ function Weekly({ d, run }: Props) {
                             d.ready +
                             " unchecked, " +
                             d.holds +
-                            " holds and " +
+                            (d.holds === 1 ? " hold and " : " holds and ") +
                             (d.remaining ?? "unknown") +
-                            " games outstanding. ") +
+                            (d.remaining === 1 ? " game outstanding. " : " games outstanding. ")) +
                         "This locks old picks, clears check-ins and extensions, and drafts a Discord announcement. EA and the live room stay unchanged.",
                     )
                   }

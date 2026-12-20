@@ -1,0 +1,535 @@
+@import "./block.css";
+
+/* Shared identity for the private Genesis routes. */
+.genesis {
+  --hub-display: "Genesis Block", var(--font-geist-sans), sans-serif;
+  --gold: #ebc568;
+  --panel: #141518;
+  --border: #303134;
+  --muted: #b5b5bb;
+  --metal: linear-gradient(108deg, #e1b451, #f5d583 44%, #ce9f43);
+  --edge: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+}
+.gh.genesis {
+  background:
+    radial-gradient(ellipse at 55% 0%, #201e193d, transparent 68%) top / 100%
+      720px no-repeat,
+    #090a0c;
+  color: #f6f6f4;
+}
+.genesis .gh-top {
+  background: linear-gradient(90deg, #100f0da1, #10111333), #0d0e10;
+  border-top: 3px solid #ba943f;
+  border-image: linear-gradient(
+      90deg,
+      #98712b,
+      #edce7a 35%,
+      #b48939 66%,
+      #f3d587
+    )
+    1 0 0;
+  box-shadow: 0 1px #ffffff13;
+}
+.genesis .gh-preview-header {
+  height: 86px;
+}
+.genesis .gh-preview-header .gh-brand {
+  padding: 0;
+}
+.genesis .genesis-logo {
+  display: block;
+  width: 144px;
+  aspect-ratio: 2.45;
+  flex-shrink: 0;
+  background: url("/genesis-wordmark.webp") 51% 41% / 129% auto no-repeat;
+  mix-blend-mode: screen;
+}
+.genesis .gh-preview-header nav a {
+  font-weight: 650;
+  color: #bdbec4;
+}
+.genesis .gh-preview-header nav a[aria-current],
+.genesis .gh-preview-header nav a:hover {
+  color: var(--gold);
+}
+.genesis .gh-preview-header nav a[aria-current]:after {
+  background: var(--metal);
+  height: 3px;
+}
+.genesis h1,
+.genesis .ops h1,
+.genesis .ops .op-metrics b,
+.genesis .ops h2,
+.genesis .gw h2,
+.genesis .ops .op-tabs a {
+  font-family: var(--hub-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  font-style: normal;
+  font-synthesis: none;
+  transform: none;
+  letter-spacing: 0;
+  text-wrap: balance;
+  word-break: normal;
+}
+.genesis :is(h1, h2) em {
+  font-style: normal;
+  color: var(--gold);
+}
+.genesis .ops h2,
+.genesis .gw h2 {
+  font-size: clamp(19px, 1.8vw, 24px);
+  line-height: 1.16;
+  letter-spacing: 0.01em;
+}
+.genesis .gh-kicker {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+}
+.genesis .gh-kicker i {
+  transform: skew(-22deg);
+  width: 4px;
+  height: 12px;
+  box-shadow:
+    7px 0 currentColor,
+    14px 0 currentColor;
+}
+.genesis .gw h1,
+.genesis .gw .gw-setup h1,
+.genesis
+  .gw
+  :is(.sb-hero, .cc-hero, .lg-hero, .hb-hero, .td-hero, .nr-hero)
+  h1 {
+  font-size: clamp(32px, 5vw, 64px);
+  line-height: 1.02;
+  margin: 18px 0;
+  text-shadow: 0 2px 14px #0005;
+}
+.genesis .gw .nr-hero h1,
+.genesis .gw .td-hero h1 {
+  font-size: clamp(29px, 4vw, 52px);
+  max-width: 75%;
+}
+.genesis .gw .gw-setup h1 {
+  max-width: 75%;
+}
+.genesis .ops .op-banner,
+.genesis
+  .gw
+  :is(.cc-hero, .sb-hero, .nr-hero, .hb-hero, .lg-hero, .td-hero, .gw-setup) {
+  border-radius: 0;
+  border: 0;
+  clip-path: var(--edge);
+  box-shadow:
+    inset 0 1px #ffffff28,
+    inset 0 -3px #c19943;
+}
+.genesis .ops .op-banner {
+  background-position: 73% center;
+  padding: clamp(26px, 3.8vw, 48px);
+}
+.genesis .ops .op-banner:before {
+  background: linear-gradient(90deg, #040506ed, #04050655 52%, transparent 76%);
+}
+.genesis .op-banner:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ffeab83d 0 1px,
+    transparent 1px 2.5%
+  );
+  pointer-events: none;
+}
+.genesis .ops .op-banner h1 {
+  font-size: clamp(40px, 6.7vw, 88px);
+  margin: 18px 0 22px;
+  line-height: 1;
+  max-width: 70%;
+}
+.genesis .ops .op-banner .op-long {
+  font-size: clamp(28px, 4.3vw, 55px);
+}
+.genesis .ops .op-metrics {
+  gap: 0;
+  font-weight: 550;
+  color: #d8d9da;
+}
+.genesis .ops .op-metrics div {
+  padding-inline: clamp(16px, 2.3vw, 32px);
+  border-left: 1px solid #fff3;
+}
+.genesis .ops .op-metrics div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.genesis .ops .op-metrics b {
+  font-size: clamp(25px, 3.1vw, 40px);
+}
+.genesis .ops progress {
+  margin-top: 12px;
+  height: 5px;
+  border-radius: 0;
+  width: min(356px, 60%);
+}
+.genesis .ops progress::-webkit-progress-value {
+  background: var(--metal);
+}
+.genesis .ops .op-tabs {
+  background: #151619;
+  border-radius: 0;
+  border: none;
+  clip-path: var(--edge);
+  height: 56px;
+  box-shadow: inset 0 -1px #ffffff24;
+}
+.genesis .ops .op-tabs a {
+  font-size: clamp(15px, 1.6vw, 20px);
+  letter-spacing: 0.035em;
+  color: #c9cacf;
+}
+.genesis .ops .op-tabs a + a {
+  border-left: 1px solid #303237;
+}
+.genesis .ops .op-tabs a:hover {
+  color: #fff;
+  background-color: #232326;
+}
+.genesis .ops .op-tabs a[aria-current] {
+  background: var(--metal);
+  color: #15130d;
+}
+.genesis .ops .op-tabs a[aria-current]:after {
+  display: none;
+}
+.genesis .ops .op-tabs a:focus-visible {
+  outline-offset: -4px;
+  outline-color: white;
+}
+.genesis .ops section,
+.genesis .ops dialog,
+.genesis .gw section:not([class*="hero"]):not(.gw-setup) {
+  border-radius: 8px;
+  background-color: var(--panel);
+}
+.genesis .ops section,
+.genesis .ops dialog {
+  background:
+    linear-gradient(115deg, #ffffff04, transparent 420px), var(--panel);
+  border-color: #292b2f;
+  border-top-color: #444347;
+}
+.genesis .ops section > h2:first-child,
+.genesis .ops section > .op-row:first-child > h2,
+.genesis .ops section > .gh-kicker + h2 {
+  padding-left: 12px;
+  border-left: 4px solid #d5ac52;
+}
+.genesis .ops .op-inset,
+.genesis .ops pre,
+.genesis .ops .op-alert {
+  border-radius: 5px;
+}
+.genesis .ops .op-inset {
+  background: #0d0e11;
+}
+.genesis .ops .op-chips span {
+  border-radius: 4px;
+  background: #242629;
+  border-bottom: 2px solid #53555a;
+}
+.genesis .ops .op-chips span:last-child {
+  border-color: #c59b44;
+}
+.genesis .ops .op-primary,
+.genesis .gh-btn {
+  background: var(--metal);
+  color: #121212;
+  font-weight: 750;
+  border-radius: 4px;
+}
+.genesis .ops .op-primary:hover,
+.genesis .gh-btn:hover {
+  color: #111;
+  background: #ffda89;
+}
+.genesis .ops .op-banner.op-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: clamp(268px, 31vw, 386px);
+}
+.genesis .ops .op-gate p {
+  font-weight: 600;
+  color: #efeeea;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+.genesis .ops .op-gate + section {
+  margin-top: 20px;
+}
+.genesis .ops .op-gate + section p {
+  max-width: 64ch;
+  margin: 14px 0 20px;
+}
+.genesis .ops .op-gate + section a {
+  margin: 0;
+}
+.genesis .ops .op-gate + section h2 {
+  font-size: clamp(22px, 2.4vw, 32px);
+}
+.genesis .ops .op-gate + section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.genesis .op-gate + section:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/genesis-trophy.webp") right 36% / auto 112% no-repeat;
+  mask-image: linear-gradient(90deg, transparent 51%, #000 75%);
+  z-index: -1;
+}
+.genesis .op-gate + section > * {
+  max-width: 65%;
+}
+.genesis .ops .op-gate + section p {
+  max-width: min(64ch, 65%);
+}
+.genesis
+  .gw
+  :is(.hb-numbers, .cc-stats, .sb-stats, .rc-stats, .td-hero)
+  :is(b, dd) {
+  font-family: var(--hub-display);
+  font-weight: 400;
+}
+.genesis .gw .lg-row strong,
+.genesis .gw .lg-summary strong {
+  font-size: 19px;
+}
+.genesis .gw .lg-award h4 {
+  font-size: 21px;
+}
+.genesis .gw .lg-identity i {
+  font-size: 13px;
+}
+.genesis .gw .hb-numbers b {
+  font-size: clamp(22px, 2.7vw, 32px);
+}
+.genesis .gw .gw-setup {
+  background-position: 75% center;
+}
+.genesis .gw .gw-setup h2 {
+  font-size: clamp(24px, 3.5vw, 40px);
+}
+.genesis-login {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 20px;
+  background:
+    linear-gradient(#07080b58, #050608ee 85%),
+    url("/genesis-field.webp") 75% center/cover fixed;
+}
+.genesis-login .genesis-logo {
+  width: min(260px, 68vw);
+  margin-bottom: 25px;
+}
+.genesis-login main,
+.genesis-login main section {
+  min-height: 0;
+  max-width: 470px;
+  width: 100%;
+  padding: 0;
+  background: none;
+}
+.genesis-login main section > div {
+  border-radius: 8px;
+  background: #111216f5;
+  border-top: 3px solid #dcaf50;
+  padding: clamp(20px, 5vw, 34px);
+}
+.genesis-login h1 {
+  font-size: clamp(26px, 6vw, 38px);
+  line-height: 1.06;
+}
+.genesis-login :is(button, a, input) {
+  border-radius: 5px;
+}
+.genesis-login .text-cyan-300 {
+  color: var(--gold);
+}
+.genesis-login .bg-cyan-400 {
+  background: var(--metal);
+}
+.genesis-login .text-slate-400 {
+  color: #b8bac3;
+}
+.genesis-login input {
+  background: #070809;
+}
+.genesis-login input:focus {
+  border-color: var(--gold);
+}
+.genesis-login .grid {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 761px) and (max-width: 920px) {
+  .genesis .gh-preview-header .genesis-logo {
+    width: 112px;
+  }
+  .gh.genesis .gh-preview-header nav:has(a[href="/legacy"]) a {
+    font-size: 11.5px;
+  }
+  .gh.genesis .gh-preview-header nav:has(a[href="/legacy"]) {
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .genesis .gh-preview-header .genesis-logo {
+    width: 108px;
+  }
+  .genesis .gh-preview-header:has(nav) {
+    height: auto;
+    align-items: center;
+    gap: 4px;
+  }
+  .genesis .gh-preview-header .gh-brand {
+    align-self: center;
+  }
+  .genesis .ops .op-banner {
+    padding: 23px 19px 24px;
+    background-position: 75% 50%;
+  }
+  .genesis .ops .op-banner h1 {
+    font-size: clamp(31px, 7vw, 48px);
+    margin: 12px 0 18px;
+  }
+  .genesis .ops .op-banner .op-long {
+    font-size: clamp(22px, 5.4vw, 34px);
+  }
+  .genesis .gh-kicker {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+  .genesis .ops .op-banner.op-gate {
+    min-height: 215px;
+  }
+  .genesis .ops .op-gate p {
+    font-size: 12px;
+  }
+  .genesis .ops .op-gate + section p {
+    max-width: 100%;
+  }
+  .genesis .ops .op-gate + section:before {
+    opacity: 0.23;
+    mask-image: linear-gradient(90deg, transparent 37%, black);
+    background-position: calc(100% + 110px) center;
+  }
+  .genesis .op-gate + section > * {
+    max-width: 100%;
+  }
+  .genesis .ops .op-tabs {
+    height: 48px;
+  }
+  .genesis .ops .op-metrics div {
+    padding-inline: 14px;
+  }
+  .genesis .gw h1,
+  .genesis .gw .gw-setup h1,
+  .genesis
+    .gw
+    :is(.sb-hero, .cc-hero, .lg-hero, .hb-hero, .td-hero, .nr-hero)
+    h1 {
+    font-size: clamp(25px, 5.8vw, 40px);
+    max-width: 80%;
+  }
+  .genesis .gw .lg-row strong,
+  .genesis .gw .lg-summary strong {
+    font-size: 15px;
+  }
+  .genesis .gw .lg-identity i {
+    font-size: 12px;
+  }
+  .genesis .gw .hb-numbers b {
+    font-size: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .genesis .ops {
+    padding-top: 14px;
+  }
+  .genesis .ops .op-metrics div {
+    padding-inline: 10px;
+  }
+  .genesis .ops .op-metrics b {
+    font-size: 21px;
+  }
+  .genesis .ops .op-tabs a {
+    font-size: clamp(12px, 3.3vw, 16px);
+    letter-spacing: 0;
+  }
+  .genesis .ops .op-tabs {
+    height: 44px;
+  }
+  .genesis .ops .op-banner {
+    padding: 20px 15px;
+  }
+  .genesis .ops .op-banner h1 {
+    font-size: clamp(26px, 7.2vw, 35px);
+  }
+  .genesis .ops .op-banner .op-long {
+    font-size: 21px;
+  }
+  .genesis .ops .op-banner.op-gate {
+    min-height: 180px;
+  }
+  .genesis .ops .op-gate p {
+    max-width: 60%;
+    line-height: 1.6;
+  }
+  .genesis .gh-kicker {
+    font-size: 9px;
+  }
+  .genesis .ops .op-banner:before {
+    background: linear-gradient(
+      90deg,
+      #050607ed,
+      #0a0a0aa1 52%,
+      transparent 90%
+    );
+  }
+  .genesis .ops .op-gate + section h2 {
+    font-size: 20px;
+  }
+  .genesis .ops .op-gate + section:before {
+    background-position: calc(100% + 145px) center;
+  }
+  .genesis .ops .op-metrics {
+    font-size: 11px;
+  }
+  .genesis .ops h2 {
+    font-size: 18px;
+  }
+  .genesis .ops .op-banner h1 {
+    max-width: 78%;
+  }
+  .genesis .gw .lg-hero h1,
+  .genesis .gw .td-hero h1 {
+    max-width: 65%;
+  }
+}

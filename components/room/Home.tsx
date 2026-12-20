@@ -1,16 +1,11 @@
-import { Anton } from "next/font/google";
 import { PreviewHeader } from "@/components/hub/PreviewHeader";
 import { Room } from "./Room";
 import "@/components/hub/hub.css";
 import "./room.css";
-const display = Anton({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--hub-display",
-});
+import "@/components/hub/genesis.css";
 export function Home() {
   return (
-    <div className={"gh " + display.variable}>
+    <div className="gh genesis">
       <PreviewHeader active="/" />
       <main className="gh-wrap">
         <Room />

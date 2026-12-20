@@ -14,9 +14,8 @@ export function PreviewHeader({ active }: { active: string }) {
   return (
     <header className="gh-top">
       <div className="gh-wrap gh-row gh-preview-header">
-        <Link className="gh-brand" href="/" aria-label="Genesis home">
-          <i className="gh-trophy" aria-hidden="true" />
-          GENESIS
+        <Link className="gh-brand" href="/" aria-label="Genesis Dynasty home">
+          <span className="genesis-logo" aria-hidden="true" />
         </Link>
         <nav aria-label="Commissioner preview">
           {sections.map(([url, label]) => (

@@ -6,7 +6,8 @@ import { isGenesisPreview } from "../lib/previewScope.ts";
 import { buildBook } from "../lib/bookSnapshot.ts";
 import { announcements } from "../lib/sportsbook.ts";
 import { buildTeams } from "../lib/teamDashboard.ts";
-import { readSnapshot } from "../lib/readDynasty.ts";
+import { historySource } from "../lib/historySource.ts";
+import { connectDynasty, snapshotFrom } from "../lib/readDynasty.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
 import { ReviewError } from "../lib/dynasty.ts";
 import { createClient } from "@supabase/supabase-js";
@@ -33,7 +34,53 @@ async function check() {
     console.log("Genesis recruiting unavailable");
     return null;
   });
-  const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim(), true);
+  const source = await connectDynasty(id, env.DYNASTY_API_KEY.trim());
+  const snap = await snapshotFrom(source, true);
+  try {
+    const archive = await historySource(source, snap.schedule, snap.standings);
+    const room = row.season_data;
+    const old = room.genesisHistory?.games || [];
+    const count = (a, key) =>
+      Object.fromEntries(
+        [...new Set(a.map(key))].map((k) => [
+          k,
+          a.filter((i) => key(i) === k).length,
+        ]),
+      );
+    console.log(
+      "Genesis history coverage " +
+        JSON.stringify({
+          seasons: archive.seasons.map((s) => [
+            s.year,
+            s.schedule.data.filter((g) => g.played && g.kind !== "cpu_vs_cpu")
+              .length,
+            !!s.standings,
+          ]),
+          periods: count(archive.periods, (p) => p.season),
+          missing: archive.missing,
+          titles:
+            archive.honors &&
+            count(
+              archive.honors.filter((h) => h.opponent),
+              (h) => h.season,
+            ),
+          awards: archive.honors?.filter((h) => h.kind === "award").length,
+          room: count(old, (g) => Number(g.seasonYear) || 0),
+          kind: count(old, (g) =>
+            ["pvp", "cpu"].includes(g.gameType) ? g.gameType : "unknown",
+          ),
+          stage: old.filter((g) => g.stage).length,
+          coached: old.filter((g) => g.playerA && g.playerB).length,
+          achievements: room.genesisHistory?.postseasonAchievements?.length,
+          picks: count(
+            room.genesisPicks?.matchups || [],
+            (m) => Number(m.seasonYear) || 0,
+          ),
+        }),
+    );
+  } catch {
+    console.log("Genesis history data unavailable");
+  }
   try {
     const news = buildNews(row.season_data, snap, id);
     const items = recruiting

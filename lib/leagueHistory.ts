@@ -22,7 +22,7 @@ function order(s: string, year: number) {
   if (/national champ|^natty$/i.test(s)) return 20;
   return null;
 }
-function coachName(value?: string) {
+export function coachName(value?: string) {
   const n = clean(value);
   return !n ||
     /^(?:cpu|unknown|n\/?a|none|null|pc-sync-01|user|vacant|\d{12,})$|[<>@]/i.test(

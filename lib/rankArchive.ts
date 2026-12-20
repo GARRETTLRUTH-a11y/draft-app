@@ -38,7 +38,7 @@ export function mergeWeeks(prior: Week[], current: Week[]) {
   }
   return next;
 }
-function config(s: Scope) {
+export function previewArchiveConfig(s: Pick<Scope, "id" | "league">) {
   // Only this branch carries the expected ID. Use the project connection's
   // short-lived OIDC credentials, never another store's read-write token.
   const storeId = process.env.GENESIS_HISTORY_STORE_ID;
@@ -62,7 +62,7 @@ function config(s: Scope) {
   };
 }
 export async function readArchive(scope: Scope) {
-  const { path, options } = config(scope);
+  const { path, options } = previewArchiveConfig(scope);
   const r = await get(path, { ...options, useCache: false });
   if (!r) return { weeks: [] as Week[], etag: undefined };
   if (r.statusCode !== 200 || r.blob.size > 4000000)
@@ -84,7 +84,7 @@ export async function readArchive(scope: Scope) {
 // The preview queue is recoverable while the store is being connected.
 // It is never reported to the commissioner as a durable save.
 export async function pendingWeeks(scope: Scope) {
-  const key = "pending-" + config(scope).path;
+  const key = "pending-" + previewArchiveConfig(scope).path;
   const pending = await getCache()
     .get(key)
     .catch(() => null);
@@ -107,7 +107,7 @@ export async function saveArchive(
 ) {
   if (!news.fresh || news.mismatches || news.issues.involvedGenesis)
     return "held";
-  const { path, options } = config(scope);
+  const { path, options } = previewArchiveConfig(scope);
   const queued = await pendingWeeks(scope);
   const nextWeek = rankingWeeks(scope.room, snap, scope.league, news.checkedAt);
   try {

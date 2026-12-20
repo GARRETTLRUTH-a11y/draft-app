@@ -7,9 +7,9 @@ export function proxy(request: NextRequest) {
   if (!isGenesisPreview()) return NextResponse.next();
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) {
-    // Only the owner can change temporary preview flags. No room writes.
+    // Owner changes are isolated to preview controls and the private Hall register.
     if (
-      path === "/api/genesis/commissioner" &&
+      ["/api/genesis/commissioner", "/api/genesis/legacy"].includes(path) &&
       ["GET", "PUT"].includes(request.method)
     )
       return NextResponse.next();
@@ -34,6 +34,7 @@ export function proxy(request: NextRequest) {
       "/",
       "/newsroom",
       "/history",
+      "/legacy",
       "/commissioner",
       "/weekly-preview",
       "/sportsbook",

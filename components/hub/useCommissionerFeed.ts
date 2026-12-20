@@ -5,6 +5,7 @@ export function useCommissionerFeed<Result>(
   endpoint:
     | "/api/genesis/newsroom"
     | "/api/genesis/history"
+    | "/api/genesis/legacy"
     | "/api/genesis/commissioner"
     | "/api/genesis/preview"
     | "/api/genesis/recruiting"

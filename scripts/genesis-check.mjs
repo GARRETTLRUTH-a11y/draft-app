@@ -1,3 +1,6 @@
+import { careers } from "../lib/legacy.ts";
+import { legacyFeed } from "../lib/legacyFeed.ts";
+import { readHall, saveHall } from "../lib/hallStore.ts";
 import { leagueHistory } from "../lib/leagueHistory.ts";
 import { records, rivalries, conferences } from "../lib/records.ts";
 import { saveArchive, readArchive } from "../lib/rankArchive.ts";
@@ -51,6 +54,36 @@ async function check() {
         ]),
       );
     const history = leagueHistory(room, snap, archive, id);
+    try {
+      const scope = { id: env.GENESIS_ROOM_ID, league: id };
+      const state = await readHall(scope);
+      // Initialize only an empty, missing register. Never alter commissioner decisions in a build.
+      const saved = state.etag
+        ? state.data
+        : await saveHall(scope, state.data, null);
+      const feed = legacyFeed(room, history, archive, snap.members.data, saved);
+      const ranked = careers(feed);
+      console.log(
+        "Genesis legacy verified " +
+          JSON.stringify({
+            profiles: ranked.length,
+            active: ranked.filter((c) => c.current).length,
+            registered: !!saved,
+            year: feed.season,
+            matchups: rivalries(feed.games, "Coaches").length,
+            trophies: feed.trophies.length,
+            assigned: feed.trophies.filter((t) => t.coach).length,
+            basis: count(feed.trophies, (t) => t.basis),
+            cabinets: ranked.filter((c) => c.honors.length).length,
+            credits: ranked.reduce((s, c) => s + c.honors.length, 0),
+            withSeasons: ranked.filter((c) => c.seasons.length > 1).length,
+            hall: saved.hall.length,
+            bytes: JSON.stringify(feed).length,
+          }),
+      );
+    } catch (e) {
+      console.log("Genesis legacy unavailable", e.constructor.name);
+    }
     const games = history.games;
     console.log(
       "Genesis history verified " +

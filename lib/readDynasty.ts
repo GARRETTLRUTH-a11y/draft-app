@@ -24,7 +24,15 @@ export async function readSnapshot(
   apiKey: string,
   includeCpuGames = false,
 ) {
-  const { api, league } = await connectDynasty(expectedLeague, apiKey);
+  return snapshotFrom(
+    await connectDynasty(expectedLeague, apiKey),
+    includeCpuGames,
+  );
+}
+export async function snapshotFrom(
+  { api, league }: Awaited<ReturnType<typeof connectDynasty>>,
+  includeCpuGames = false,
+) {
   const [members, schedule, standings] = await Promise.all([
     api.listMembers({ period: "current" }),
     api.listSchedule({

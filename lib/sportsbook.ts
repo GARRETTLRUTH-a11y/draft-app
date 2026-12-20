@@ -31,6 +31,8 @@ export type Event = {
   line: ReturnType<typeof prices> | null;
 };
 export type Book = {
+  picksPause?: number;
+  draftPause?: number;
   season: number;
   week: number | null;
   checkedAt: number;
@@ -147,6 +149,7 @@ export function cutoff(e: Event, l: Ledger) {
 export function status(b: Book, e: Event, l: Ledger, now: number) {
   if (e.status !== "scheduled") return e.status;
   if (
+    (b.picksPause ?? 0) > now ||
     !b.fresh ||
     !b.syncedAt ||
     now - Date.parse(b.syncedAt) > 86400000 ||

@@ -460,10 +460,16 @@ function Discord({ data: d }: { data: CenterResult }) {
       <section>
         <div className="gh-kicker">Preview · Sending off</div>
         <h2>Discord updates</h2>
+        {!!d.alertPause && (
+          <p className="gw-warning">
+            Scheduled tracking paused until{" "}
+            {when(new Date(d.alertPause).toISOString())}.
+          </p>
+        )}
         <p>
-          Checks every 30 minutes for commitments, flips, decommitments,
-          transfers and signings involving Genesis schools. Updates appear after
-          Dynasty syncs.
+          When enabled, checks every 30 minutes for commitments, flips,
+          decommitments, transfers and signings involving Genesis schools.
+          Updates appear after Dynasty syncs.
         </p>
         <p className={delayed ? "gw-warning" : "rc-sync"}>
           {d.poll

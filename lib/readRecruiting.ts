@@ -2,7 +2,12 @@ import { connectDynasty } from "./readDynasty";
 import { ReviewError } from "./dynasty";
 
 export async function recruitingFeeds(id: number, key: string) {
-  const { league, api } = await connectDynasty(id, key);
+  return recruitingFrom(await connectDynasty(id, key));
+}
+export async function recruitingFrom({
+  api,
+  league,
+}: Awaited<ReturnType<typeof connectDynasty>>) {
   const period = league.data.current_period;
   if (!period) throw new ReviewError("No recruiting period is available.");
   const feeds = await Promise.allSettled([

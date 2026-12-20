@@ -1,5 +1,6 @@
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
+import { commissionerOverview } from "../lib/commissioner.ts";
 import { isGenesisPreview } from "../lib/previewScope.ts";
 import { buildBook } from "../lib/bookSnapshot.ts";
 import { announcements } from "../lib/sportsbook.ts";
@@ -27,10 +28,33 @@ async function check() {
     .eq("id", env.GENESIS_ROOM_ID)
     .maybeSingle();
   if (!row?.season_data) return console.log("Genesis preview room unavailable");
-  await recruitingCheck(id, row.season_data).catch(() =>
-    console.log("Genesis recruiting unavailable"),
-  );
+  const recruiting = await recruitingCheck(id, row.season_data).catch(() => {
+    console.log("Genesis recruiting unavailable");
+    return null;
+  });
   const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim(), true);
+  try {
+    const overview = commissionerOverview(
+      row.season_data,
+      id,
+      snap,
+      recruiting,
+      { pauses: null, weekly: null, sportsbook: null, recruiting: null },
+    );
+    console.log(
+      "Genesis commissioner verified " +
+        JSON.stringify({
+          weekly: !!overview.weekly.data,
+          recruiting: !!overview.recruiting.data,
+          sportsbook: !!overview.sportsbook.data,
+          drafts: overview.drafts.length,
+          size: Buffer.byteLength(JSON.stringify(overview)),
+          canReview: overview.weekly.data?.canReview,
+        }),
+    );
+  } catch {
+    console.log("Genesis commissioner unavailable");
+  }
   try {
     const dashboard = buildTeams(row.season_data, snap, id);
     const { teams } = dashboard;
@@ -172,4 +196,5 @@ async function recruitingCheck(id, room) {
   )
     return console.log("Genesis recruiting schedule mismatch");
   console.log("Genesis recruiting schedule " + job.state);
+  return snapshot;
 }

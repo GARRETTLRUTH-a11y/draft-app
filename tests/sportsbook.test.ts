@@ -166,3 +166,20 @@ test("Sportsbook is read-only, preview scoped and requires sign-in", async () =>
     process.env = saved;
   }
 });
+test("Temporary pick pauses reject new tickets without blocking automatic grading", () => {
+  const paused = { ...book, picksPause: now + 30000 };
+  assert.throws(
+    () => place(paused, emptyLedger(), "g", "Baylor", pick, 1, now),
+    /unavailable/,
+  );
+  assert.equal(status(paused, game, ledger, now + 30001), "open");
+  const final: Event = {
+    ...game,
+    status: "final",
+    score: { away: 24, home: 26 },
+  };
+  assert.equal(
+    account({ ...paused, events: [final] }, ledger, "Baylor").available,
+    800,
+  );
+});

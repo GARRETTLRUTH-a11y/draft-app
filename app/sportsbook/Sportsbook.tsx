@@ -264,6 +264,12 @@ function Board({
           hours.
         </p>
       )}
+      {!!b.picksPause && (
+        <p role="alert">
+          Commissioner paused new preview picks until {stamp(b.picksPause)}.
+          Existing tickets still grade.
+        </p>
+      )}
       <div className="sb-tabs">
         {tabs.map((t) => (
           <button
@@ -760,8 +766,12 @@ function Discord({ book: b, now }: { book: Feed; now: number }) {
       <div className="gh-kicker">Preview · Sending off</div>
       <h2>Discord drafts</h2>
       <p>
-        Weekly lines and recent finals refresh every 30 minutes. Local test
-        timers stay private.
+        {b.draftPause
+          ? "Scheduled drafts paused until " +
+            stamp(b.draftPause) +
+            ". Current drafts shown."
+          : "Weekly lines and recent finals refresh every 30 minutes."}{" "}
+        Local test timers stay private.
       </p>
       <p>
         {saved

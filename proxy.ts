@@ -7,6 +7,12 @@ export function proxy(request: NextRequest) {
   if (!isGenesisPreview()) return NextResponse.next();
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) {
+    // Only the owner can change temporary preview flags. No room writes.
+    if (
+      path === "/api/genesis/commissioner" &&
+      ["GET", "PUT"].includes(request.method)
+    )
+      return NextResponse.next();
     if (
       [
         "/api/genesis/sportsbook",
@@ -24,6 +30,7 @@ export function proxy(request: NextRequest) {
   if (
     ![
       "/",
+      "/commissioner",
       "/weekly-preview",
       "/sportsbook",
       "/teams",

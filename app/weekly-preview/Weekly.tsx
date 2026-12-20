@@ -5,7 +5,11 @@ import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
 import type { WeeklyView, Fixture } from "@/lib/weeklyPreview";
 import type { Background } from "@/lib/weeklyHistory";
 
-type Result = WeeklyView & { checkedAt: string; background: Background | null };
+type Result = WeeklyView & {
+  weeklyPause?: number;
+  checkedAt: string;
+  background: Background | null;
+};
 function timestamp(date: string) {
   return new Date(date).toLocaleString("en-US", {
     month: "short",
@@ -50,6 +54,13 @@ export function Weekly() {
           Refresh
         </button>
       </div>
+      {!!result?.weeklyPause && (
+        <p className="gw-warning">
+          Scheduled reviews paused until{" "}
+          {timestamp(new Date(result.weeklyPause).toISOString())}. Manual checks
+          remain available.
+        </p>
+      )}
       {error && <section role="alert">{error}</section>}
       {result && (
         <Board

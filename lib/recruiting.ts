@@ -311,4 +311,7 @@ export function updatePoll(view: Center, previous: Poll | null): Poll {
     period: view.period,
   };
 }
-export type CenterResult = Center & { poll: Omit<Poll, "seen"> | null };
+export type CenterResult = Center & {
+  alertPause?: number | null;
+  poll: Omit<Poll, "seen"> | null;
+};

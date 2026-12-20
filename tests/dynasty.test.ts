@@ -587,3 +587,172 @@ test("Sportsbook matches only Genesis PvP, handles the Week 0 offset and suppres
   f.schedule.data = [{ ...first, kind: "user_vs_cpu" }];
   assert.equal(build().events.length, 0);
 });
+
+import { commissionerOverview, draft } from "../lib/commissioner";
+import {
+  GET as controlGet,
+  PUT as controlPut,
+} from "../app/api/genesis/commissioner/route";
+import { GET as sportsbookGet } from "../app/api/genesis/sportsbook/route";
+import { GET as recruitingCron } from "../app/api/genesis/recruiting/scheduled/route";
+import { getPause, validUpdate } from "../lib/previewControls";
+
+test("Commissioner overview preserves partial data, hides coach identities, and does not mutate the room", () => {
+  const f = teamFixture();
+  const before = structuredClone(f.room);
+  const monitor = {
+    pauses: null,
+    weekly: null,
+    recruiting: null,
+    sportsbook: null,
+  };
+  const view = commissionerOverview(
+    f.room,
+    4242,
+    f,
+    null,
+    monitor,
+    Date.parse(stamp),
+  );
+  assert.ok(view.weekly.data);
+  assert.ok(view.sportsbook.data);
+  assert.equal(view.recruiting.data, null);
+  assert.equal(view.weekly.data.canReview, false);
+  assert.ok(view.drafts.some((d) => d.title === "Readiness reminder"));
+  assert.doesNotMatch(
+    JSON.stringify(view),
+    /user_id|PC-SYNC|Coach 1|Member0|discordTeamRoleIds/,
+  );
+  assert.deepEqual(f.room, before);
+  const expired = commissionerOverview(
+    f.room,
+    4242,
+    f,
+    null,
+    monitor,
+    Date.parse(stamp) + 90000000,
+  );
+  assert.equal(expired.weekly.data, null);
+  assert.equal(expired.drafts.length, 0);
+  assert.notEqual(
+    draft("Weekly", "Final", "21–17").id,
+    draft("Weekly", "Final", "24–17").id,
+  );
+});
+test("Commissioner switches only accept known temporary actions scoped to the current season", () => {
+  const good = { season: 2029, setting: "weekly", paused: true };
+  assert.ok(validUpdate(good, 2029));
+  for (const x of [
+    null,
+    {},
+    { ...good, setting: "send" },
+    { ...good, season: 2030 },
+    { ...good, paused: 1 },
+    { ...good, advance: true },
+  ])
+    assert.equal(validUpdate(x, 2029), false);
+});
+test("Only the room owner can pause preview jobs. External calls stay read-only, and individual pauses affect only their targets", async () => {
+  const original = { ...process.env },
+    real = global.fetch;
+  const url = "https://example.invalid/api/genesis/commissioner";
+  const request = (token: string, setting: string, paused = true) =>
+    new Request(url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: JSON.stringify({ season: 2029, setting, paused }),
+    });
+  const control = (setting: string, paused = true) =>
+    controlPut(request("owner", setting, paused));
+  const read = (token: string) =>
+    new Request(url, { headers: { authorization: "Bearer " + token } });
+  try {
+    Object.assign(process.env, {
+      VERCEL_ENV: "preview",
+      VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
+      GENESIS_ROOM_ID: "controller",
+      GENESIS_LEAGUE_ID: "4242",
+      DYNASTY_API_KEY: "fixture-key",
+      CRON_SECRET: "fixture-cron",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture-server",
+      NEXT_PUBLIC_SUPABASE_URL: "https://sample.invalid",
+    });
+    const f = teamFixture();
+    f.league.data.last_sync_at = new Date().toISOString();
+    for (const m of f.members.data) m.captured_at = f.league.data.last_sync_at;
+    const feeds: Record<string, unknown> = {
+      "/v1/league": f.league,
+      "/v1/members": f.members,
+      "/v1/schedule": f.schedule,
+      "/v1/standings": f.standings,
+    };
+    const methods: string[] = [];
+    global.fetch = async (input, init) => {
+      const r = new Request(input, init);
+      methods.push(r.method);
+      const u = new URL(r.url);
+      if (u.host === "sample.invalid") {
+        if (u.pathname === "/auth/v1/user")
+          return Response.json({
+            id:
+              r.headers.get("authorization") === "Bearer owner"
+                ? "owner"
+                : "coach",
+          });
+        return Response.json(
+          u.searchParams.get("user_id") === "eq.coach"
+            ? []
+            : [{ season_data: f.room }],
+        );
+      }
+      return u.pathname in feeds
+        ? Response.json(feeds[u.pathname])
+        : Response.json({}, { status: 404 });
+    };
+    assert.equal((await controlPut(request("", "weekly"))).status, 401);
+    assert.equal((await controlPut(request("coach", "weekly"))).status, 403);
+    assert.equal((await control("send")).status, 400);
+    assert.equal(proxy(new NextRequest(url, { method: "POST" })).status, 403);
+    assert.equal(proxy(new NextRequest(url, { method: "PUT" })).status, 200);
+    const changed = await control("weekly");
+    assert.equal(changed.status, 200);
+    const { until } = await changed.json();
+    assert.ok(until > Date.now());
+    const scope = { league: 4242, id: "controller", room: f.room };
+    assert.equal(await getPause(scope, "weekly", until + 1), 0);
+    assert.equal(await getPause({ ...scope, id: "other" }, "weekly"), 0);
+    assert.equal(await getPause(scope, "recruiting"), 0);
+    const cron = () => scheduledGet(read("fixture-cron"));
+    assert.equal((await (await cron()).json()).weeklyPaused, true);
+    assert.equal((await control("sportsbook")).status, 200);
+    assert.equal((await (await cron()).json()).paused, true);
+    assert.equal((await control("recruiting")).status, 200);
+    assert.equal(
+      (await (await recruitingCron(read("fixture-cron"))).json()).paused,
+      true,
+    );
+    assert.equal((await control("picks")).status, 200);
+    assert.ok(
+      (await (await sportsbookGet(read("owner"))).json()).picksPause > 0,
+    );
+    const body = await (await controlGet(read("owner"))).json();
+    assert.ok(body.weekly.data);
+    assert.equal(body.pauses.weekly, until);
+    assert.deepEqual([...new Set(methods)], ["GET"]);
+    for (const setting of ["weekly", "recruiting", "sportsbook", "picks"])
+      assert.equal((await (await control(setting, false)).json()).until, 0);
+    assert.equal(
+      (await (await sportsbookGet(read("owner"))).json()).picksPause,
+      0,
+    );
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await control("weekly")).status, 404);
+    assert.equal((await controlGet(read("owner"))).status, 404);
+  } finally {
+    process.env = original;
+    global.fetch = real;
+  }
+});

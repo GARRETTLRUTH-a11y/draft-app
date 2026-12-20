@@ -1,3 +1,4 @@
+import { saveArchive, readArchive } from "../lib/rankArchive.ts";
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
 import { buildNews, headlines } from "../lib/newsroom.ts";
@@ -70,6 +71,13 @@ async function check() {
             ["pvp", "cpu"].includes(g.gameType) ? g.gameType : "unknown",
           ),
           stage: old.filter((g) => g.stage).length,
+          weeks: old.filter(
+            (g) => g.seasonYear && /^(week|wk)\s*\d+/i.test(g.stage),
+          ).length,
+          one: old.filter((g) => g.seasonYear && !!g.playerA !== !!g.playerB)
+            .length,
+          namedTitles: archive.honors?.filter((h) => h.opponent && h.team.user)
+            .length,
           coached: old.filter((g) => g.playerA && g.playerB).length,
           achievements: room.genesisHistory?.postseasonAchievements?.length,
           picks: count(
@@ -83,6 +91,24 @@ async function check() {
   }
   try {
     const news = buildNews(row.season_data, snap, id);
+    try {
+      const scope = {
+        room: row.season_data,
+        league: id,
+        id: env.GENESIS_ROOM_ID,
+      };
+      const state = await saveArchive(scope, snap, news);
+      const data = await readArchive(scope);
+      console.log(
+        "Genesis ranking archive " + state + " weeks=" + data.weeks.length,
+      );
+    } catch (e) {
+      console.log(
+        "Genesis ranking archive unavailable",
+        e.constructor.name,
+        !!env.GENESIS_ARCHIVE_STORE_ID,
+      );
+    }
     const items = recruiting
       ? headlines(buildCenter(recruiting, row.season_data, id))
       : null;

@@ -248,14 +248,14 @@ function rank(schools: School[], all: Final[], through: number) {
     );
   return ranked.map((r, i) => ({ ...r, rank: i + 1 }));
 }
-export function buildNews(
+function inputs(
   room: SeasonData,
   snap: Snapshot,
   league: number,
   now = Date.now(),
 ) {
   const book = buildBook(room, snap, league, now);
-  const { week, season, version, fresh, syncedAt } = book;
+  const { week } = book;
   if (week === null || week > 15)
     throw new ReviewError("The newsroom covers regular-season Weeks 0–15.");
   const schools = book.schools.map((name) => {
@@ -271,6 +271,60 @@ export function buildNews(
       .map((e) => e.id),
   );
   const { finals, skipped, issues } = completed(snap, week, names, excluded);
+  return { ...book, week, schools, names, excluded, finals, skipped, issues };
+}
+
+export function rankingWeeks(
+  room: SeasonData,
+  snap: Snapshot,
+  league: number,
+  now = Date.now(),
+) {
+  const { week, season, version, schools, finals } = inputs(
+    room,
+    snap,
+    league,
+    now,
+  );
+  return Array.from({ length: week + 1 }, (_, w) => ({
+    season,
+    week: w,
+    version,
+    asOf: now,
+    rebuilt: w !== week,
+    rows: rank(schools, finals, w).map(
+      ({ name, wins, losses, score, rank, sos }) => ({
+        name,
+        wins,
+        losses,
+        score,
+        rank,
+        sos,
+      }),
+    ),
+  }));
+}
+
+export function buildNews(
+  room: SeasonData,
+  snap: Snapshot,
+  league: number,
+  now = Date.now(),
+) {
+  const {
+    week,
+    season,
+    version,
+    fresh,
+    syncedAt,
+    schools,
+    names,
+    excluded,
+    finals,
+    skipped,
+    issues,
+    ...book
+  } = inputs(room, snap, league, now);
   const games = finals
     .filter((g) => names.has(g.away.key) || names.has(g.home.key))
     .sort(

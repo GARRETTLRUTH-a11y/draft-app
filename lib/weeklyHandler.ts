@@ -1,3 +1,4 @@
+import { saveArchive } from "./rankArchive";
 import { buildNews, editionKey, type Edition } from "./newsroom";
 import { getCache } from "@vercel/functions";
 import { buildBook, bookKey } from "./bookSnapshot";
@@ -34,6 +35,9 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
         const news = buildNews(room, snapshot, league);
         if (news.fresh) {
           const { season, week, version, checkedAt, stories } = news;
+          await saveArchive(scope, snapshot, news)
+            .then((state) => console.log("Genesis ranking archive", state))
+            .catch(() => console.log("Genesis ranking archive unavailable"));
           await getCache().set(
             editionKey(league, id, season),
             { season, week, version, checkedAt, stories } satisfies Edition,

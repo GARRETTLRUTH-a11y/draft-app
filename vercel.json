@@ -5,6 +5,11 @@
       "schedule": "*/30 * * * *",
       "path": "/api/genesis/preview/scheduled",
       "requestMethod": "GET"
+    },
+    "genesis-preview-recruiting": {
+      "schedule": "12,42 * * * *",
+      "path": "/api/genesis/recruiting/scheduled",
+      "requestMethod": "GET"
     }
   }
 }

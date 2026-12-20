@@ -88,3 +88,42 @@ check().catch((e) =>
       : "Genesis preview check unavailable",
   ),
 );
+
+import { recruitingFeeds } from "../lib/readRecruiting.ts";
+async function recruitingCheck() {
+  if (!isGenesisPreview() || !env.DYNASTY_API_KEY) return;
+  const { league, feeds } = await recruitingFeeds(
+    Number(env.GENESIS_LEAGUE_ID),
+    env.DYNASTY_API_KEY.trim(),
+  );
+  for (const [i, feed] of feeds.entries()) {
+    if (feed.status === "rejected") {
+      console.log(
+        "Genesis recruiting feed",
+        i,
+        "unavailable",
+        Number(feed.reason?.status),
+      );
+      continue;
+    }
+    const r = feed.value;
+    console.log(
+      "Genesis recruiting " +
+        JSON.stringify({
+          i,
+          rows: r.data.length,
+          period: r.period?.id === league.data.current_period.id,
+          year: r.period?.season ?? r.season,
+          version: r.data_version === league.data_version,
+          bytes: JSON.stringify(r.data).length,
+          transfers: r.data.filter((x) => x.transfer).length,
+          current: r.data.filter(
+            (x) => x.period_id === league.data.current_period.id,
+          ).length,
+          committed: r.data.filter((x) => x.committed).length,
+          top: r.data.filter((x) => x.top_schools?.some((t) => t.name)).length,
+        }),
+    );
+  }
+}
+recruitingCheck().catch(() => console.log("Genesis recruiting unavailable"));

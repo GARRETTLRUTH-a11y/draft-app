@@ -4,6 +4,7 @@ const sections = [
   ["/commissioner", "Control"],
   ["/newsroom", "Newsroom"],
   ["/history", "History"],
+  ["/legacy", "Legacy"],
   ["/teams", "Teams"],
   ["/weekly-preview", "Weekly"],
   ["/recruiting", "Recruiting"],

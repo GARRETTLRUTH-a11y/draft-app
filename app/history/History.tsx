@@ -398,6 +398,14 @@ function Leaders({ games, mode }: { games: Result[]; mode: Mode }) {
               PvP {r.pvpWins}–{r.pvpLosses} · Longest win streak {r.best} ·{" "}
               {r.pf} points scored · {r.pa} allowed
             </p>
+            {mode === "Coaches" && (
+              <Link
+                className="hb-download"
+                href={"/legacy#coach=" + encodeURIComponent(r.name)}
+              >
+                View coach legacy →
+              </Link>
+            )}
             <Scores games={r.games} />
           </details>
         ))}

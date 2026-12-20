@@ -23,6 +23,7 @@ export type Trophy = LeagueHistory["titles"][number] & {
   id: string;
   coach: string | null;
   basis: string;
+  evidence: { name: string; reason: string }[];
   manual: boolean;
 };
 export type LegacyFeed = Pick<

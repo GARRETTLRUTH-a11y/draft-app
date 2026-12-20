@@ -103,13 +103,23 @@ export function legacyFeed(
           : matches.size
             ? "Conflicting records"
             : "Unassigned";
-      return { ...t, id, coach, basis, manual: !!manual };
+      return {
+        ...t,
+        id,
+        coach,
+        basis,
+        manual: !!manual,
+        evidence: [...matches].map(([name, reason]) => ({ name, reason })),
+      };
     });
+  // Keep spelling consistent across career totals, game details and rivalry links.
+  const canonical = (side: (typeof games)[number]["a"]) =>
+    side.coach ? { ...side, coach: known(side.coach) ?? side.coach } : side;
   return {
     season,
     syncedAt,
     fresh,
-    games,
+    games: games.map((g) => ({ ...g, a: canonical(g.a), b: canonical(g.b) })),
     missing,
     honorsAvailable,
     trophies,

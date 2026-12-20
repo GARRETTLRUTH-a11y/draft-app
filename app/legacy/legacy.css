@@ -1,0 +1,473 @@
+.lg .lg-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 0 10px;
+  padding: clamp(24px, 3.6vw, 46px);
+  background: linear-gradient(110deg, #191b1e, #0a0a0b 61%);
+  border-color: #47412f;
+}
+.lg-hero:before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -2;
+  background: url("/genesis-trophy.webp") right 28% / auto 128% no-repeat;
+  mask-image: linear-gradient(90deg, transparent 42%, black 71%);
+}
+.lg-hero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      110deg,
+      #ffffff05,
+      transparent 48%,
+      #f0c0670c 55%,
+      transparent 75%
+    ),
+    linear-gradient(0deg, #0005, transparent 23%);
+}
+.lg .lg-hero h1 {
+  max-width: none;
+  font-size: clamp(43px, 6vw, 80px);
+  margin: 20px 0;
+}
+.lg .hb-tabs {
+  scroll-margin: 14px;
+}
+.lg .lg-primary {
+  border-radius: 8px;
+  padding: 10px 15px;
+  background: var(--gold);
+  color: #17130b;
+  font-size: 14px;
+}
+.lg .lg-primary:hover {
+  background: #ffdb90;
+  color: #111;
+}
+.lg .lg-review {
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: 10px;
+  border: 1px solid #584727;
+  background: #262116;
+  font-size: 14px;
+  text-align: left;
+}
+.lg .lg-review span:first-child {
+  font-weight: 500;
+  color: #f6e3bb;
+}
+.lg .hb-source {
+  margin: 10px 0;
+}
+.lg-table {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5% 1fr repeat(4, 11%) 3%;
+  gap: 10px;
+  text-align: center;
+}
+.lg-head {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #aeb3bf;
+  font-weight: 700;
+  padding: 13px 0;
+}
+.lg-table > :nth-child(2) {
+  text-align: left;
+}
+.lg button.lg-row {
+  color: #ebecef;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+}
+.lg .lg-row:hover {
+  background: #ffffff06;
+}
+.lg-row strong,
+.lg-summary strong,
+.lg-stats b {
+  font: 400 22px/1.3 var(--hub-display);
+  color: var(--gold);
+}
+.lg-row strong:first-child {
+  color: #d7d9dd;
+}
+.lg-row:first-of-type strong:first-child {
+  color: var(--gold);
+}
+.lg-row > :last-child {
+  font-size: 25px;
+  color: var(--gold);
+}
+.lg-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.lg-identity i {
+  background: #242830;
+  border: 1px solid #3b3e45;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  font: 400 16px var(--hub-display);
+  color: #ddd;
+}
+.lg-row:first-of-type i {
+  color: #f2ce87;
+  background: #3a301f;
+  border-color: #836932;
+}
+.lg-identity small {
+  display: block;
+  color: #a9aeb8;
+  font-size: 13px;
+}
+.lg-row ~ .lg-nothing {
+  display: none;
+}
+.lg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(302px, 100%), 1fr));
+  gap: 14px;
+}
+.lg-medal {
+  border: 1px solid #393a3f;
+  border-radius: 11px;
+  padding: 19px;
+  background: #101114;
+}
+.lg-medal small,
+.lg-bio small,
+.lg-dialog small {
+  color: var(--gold);
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+  font-weight: 700;
+}
+.lg-medal h4,
+.lg-bio h2 {
+  margin: 7px 0;
+  font: 400 26px/1.26 var(--hub-display);
+  text-transform: uppercase;
+}
+.lg .lg-medal p {
+  margin: 6px 0;
+}
+.lg-medal button,
+.lg-columns button {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.lg-source {
+  color: #cbced4;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.lg .lg-plaque {
+  background: linear-gradient(130deg, #302616, #11110f);
+  border: 1px solid #846c3f;
+  box-shadow:
+    inset 0 0 0 5px #19160f,
+    inset 0 0 0 6px #584526;
+  padding: 24px;
+}
+.lg blockquote {
+  white-space: pre-wrap;
+  margin: 15px 0 10px;
+  color: #e3d9c4;
+  font-style: italic;
+  line-height: 1.65;
+}
+.lg .lg-empty {
+  text-align: center;
+  margin: 18px 0 24px;
+  padding: 26px 10px;
+  border: 1px dashed #594a31;
+  border-radius: 12px;
+  background: #121213;
+}
+.lg .lg-empty p {
+  margin: 6px auto;
+}
+.lg-empty .gh-trophy,
+.lg-award .gh-trophy {
+  font-size: 42px;
+  flex: none;
+}
+.lg-empty h3 {
+  margin: 12px 0 0;
+}
+.lg .lg-bio {
+  background: linear-gradient(115deg, #2c261a, #17191d 65%);
+}
+.lg .lg-bio h2 {
+  font: 400 clamp(30px, 4vw, 52px)/1.2 var(--hub-display);
+  margin-top: 11px;
+}
+.lg .lg-bio .gh-team {
+  font-size: 17px;
+}
+.lg-stats {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  border-top: 1px solid #fff2;
+  padding: 17px 0 5px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: #c5c8cd;
+}
+.lg-stats b {
+  display: block;
+  font-size: 26px;
+}
+.lg .lg-bio p {
+  margin-bottom: 0;
+  font-size: 13px;
+}
+.lg-award {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  background: linear-gradient(130deg, #201e17, #101113);
+}
+.lg-award h4 {
+  font-size: 19px;
+}
+.lg-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 20px;
+}
+.lg .lg-columns section {
+  margin: 0;
+  min-width: 0;
+}
+.lg-summary {
+  display: grid;
+  grid-template-columns: 16% 1fr auto 18px;
+  align-items: center;
+  gap: 12px;
+}
+.lg-summary strong {
+  font-size: 18px;
+}
+.lg-rival {
+  grid-template-columns: 1fr auto 18px;
+}
+.lg .lg-games > div {
+  padding: 12px;
+  background: #101114;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.lg .lg-games small {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+}
+.lg .lg-games .hb-row {
+  flex-wrap: nowrap;
+}
+.lg-games b {
+  white-space: nowrap;
+}
+.lg-columns details button {
+  margin: 4px 0 14px;
+}
+.lg .lg-dialog {
+  margin: auto;
+  background: #191b20;
+  color: #fcfcfc;
+  border: 1px solid #4f4b40;
+  border-radius: 16px;
+  width: min(480px, 93vw);
+  padding: clamp(18px, 4vw, 27px);
+  max-height: 90svh;
+  overflow: auto;
+}
+.lg-dialog::backdrop {
+  background: #040407ce;
+}
+.lg-dialog h2 {
+  margin-bottom: 14px;
+}
+.lg-dialog button[aria-label] {
+  font-size: 27px;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+}
+.lg .lg-dialog label {
+  display: block;
+  color: #ceced2;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.lg-dialog textarea,
+.lg-dialog select {
+  display: block;
+  background: #0f1115;
+  color: white;
+  width: 100%;
+  font-size: 16px;
+  border: 1px solid #404348;
+  border-radius: 8px;
+  margin-top: 5px;
+  padding: 10px;
+}
+.lg-dialog .hb-row:last-child {
+  margin-top: 22px;
+}
+.lg-dialog h3 {
+  font-size: 19px;
+}
+.lg .gw-good {
+  color: #98eab7;
+}
+.lg [role="alert"] {
+  color: var(--gold);
+}
+@media (max-width: 940px) {
+  .lg-hero:before {
+    background-position: calc(100% + 70px) 28%;
+  }
+  .lg-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .lg-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .lg-hero:before {
+    background-size: auto 111%;
+    background-position: calc(100% + 90px) 36%;
+    mask-image: linear-gradient(90deg, transparent 51%, black 80%);
+  }
+  .lg .lg-hero h1 {
+    font-size: clamp(30px, 7.7vw, 46px);
+  }
+  .lg .lg-hero {
+    padding: 20px 15px;
+  }
+  .lg .lg-hero .gh-kicker {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .lg .hb-tabs {
+    font-size: clamp(11px, 3vw, 14px);
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .lg .hb-numbers {
+    gap: 17px !important;
+    font-size: 11px;
+  }
+  .lg .hb-numbers b {
+    font-size: 22px;
+  }
+  .lg .lg-review {
+    font-size: 12px;
+    padding: 11px 12px;
+    gap: 5px;
+  }
+  .lg-table {
+    grid-template-columns: 7% minmax(0, 1fr) 16% 46px 11% 4%;
+    gap: 4px;
+  }
+  .lg button.lg-row {
+    font-size: 12px;
+  }
+  .lg .lg-identity i,
+  .lg-wide {
+    display: none;
+  }
+  .lg-identity small {
+    font-size: 11px;
+  }
+  .lg-row strong {
+    font-size: 17px;
+  }
+  .lg .lg-head {
+    white-space: nowrap;
+    font-size: 10px;
+    letter-spacing: 0.2px;
+  }
+  .lg .lg-primary {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .lg .hb-controls input[type="search"] {
+    max-width: 64%;
+  }
+  .lg .hb-controls label {
+    flex: none;
+  }
+  .lg .hb-row select {
+    max-width: 54%;
+    min-width: 0;
+  }
+  .lg .hb-row > button {
+    font-size: 13px;
+  }
+  .lg .lg-dialog label select {
+    max-width: none;
+  }
+  .lg .lg-dialog button[aria-label] {
+    font-size: 24px;
+  }
+  .lg .lg-dialog select,
+  .lg .lg-dialog textarea {
+    font-size: 16px;
+  }
+  .lg-stats b {
+    font-size: 21px;
+  }
+  .lg-stats {
+    font-size: 11px;
+  }
+  .lg-summary {
+    font-size: 14px;
+  }
+  .lg .gh-team span {
+    display: grid;
+  }
+}
+@media (max-width: 390px) {
+  .lg-hero:before {
+    background-size: auto 96%;
+    background-position: calc(100% + 93px) 38%;
+  }
+  .lg .gh-kicker i {
+    display: none;
+  }
+  .lg .hb-numbers {
+    gap: 12px !important;
+  }
+  .lg .hb-tabs {
+    font-size: 10.5px;
+  }
+}

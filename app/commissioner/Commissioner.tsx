@@ -403,6 +403,13 @@ function Console({
                 Coach records, head-to-head results, championship seasons and
                 weekly rankings.
               </p>
+              <Link className="cc-link" href="/legacy#hall">
+                Manage Hall of Fame →
+              </Link>
+              {" · "}
+              <Link className="cc-link" href="/legacy#titles">
+                Review title credits →
+              </Link>
             </section>
             <section>
               <div className="gh-row">

@@ -1065,3 +1065,180 @@ test("History is restricted to preview owner reads", async () => {
     process.env = env;
   }
 });
+
+import { careers } from "../lib/legacy";
+import {
+  legacyFeed,
+  emptyRegister,
+  editRegister,
+  validRegister,
+} from "../lib/legacyFeed";
+import {
+  GET as legacyRead,
+  PUT as legacyWrite,
+} from "../app/api/genesis/legacy/route";
+import { readHall } from "../lib/hallStore";
+function legacyFixture() {
+  const h = historical();
+  h.src.honors = [
+    {
+      kind: "national_championship",
+      season: 2028,
+      conference: "",
+      title: "Championship",
+      team: { name: "Colorado", user: "Member0", team_key: 505, score: 34 },
+      opponent: { name: "Miami", team_key: 506, score: 20 },
+    },
+    {
+      kind: "conference_championship",
+      season: 2028,
+      conference: "SEC",
+      title: "Conference championship",
+      team: { name: "CPU", team_key: 300, score: 21 },
+      opponent: { name: "Arkansas", team_key: 304, score: 20 },
+    },
+  ];
+  const feed = (s = emptyRegister()) =>
+    legacyFeed(h.f.room, h.go(), h.src, h.f.members.data, s);
+  return { ...h, feed };
+}
+test("Coach legacy matches accounts across school changes, ignores CPU trophies and scores each title once", () => {
+  const { feed } = legacyFixture();
+  const d = feed();
+  assert.equal(d.coaches.length, 5);
+  assert.equal(d.trophies.length, 1);
+  assert.equal(d.trophies[0].coach, "Coach 0");
+  assert.equal(d.trophies[0].basis, "Dynasty account");
+  const r = careers(d)[0];
+  assert.equal(r.points, 14);
+  assert.equal(r.national, 1);
+  assert.deepEqual(
+    r.seasons.map((s) => s.year),
+    [2029, 2028],
+  );
+  assert.equal(r.current, "Baylor");
+  assert.equal(d.hall.length, 0);
+  assert.doesNotMatch(
+    JSON.stringify(d),
+    /Member0|user_id|hidden-source|discordTeamRoleIds/,
+  );
+});
+test("Disputed credits require manual review, can be held and reset, and leave scores intact", () => {
+  const { feed, f } = legacyFixture();
+  f.room.genesisHistory!.postseasonAchievements = [
+    {
+      id: "secret",
+      sourceMessageId: "1",
+      sourceChannelId: "2",
+      team: "Colorado",
+      seasonYear: 2028,
+      type: "championship",
+      player: "Coach 1",
+    },
+  ];
+  const d = feed();
+  assert.equal(d.trophies[0].coach, null);
+  assert.equal(d.trophies[0].evidence.length, 2);
+  const id = d.trophies[0].id;
+  const s = editRegister(emptyRegister(), d, {
+    revision: 0,
+    season: 2029,
+    action: "credit",
+    id,
+    coach: "Coach 1",
+  })!;
+  assert.equal(feed(s).trophies[0].coach, "Coach 1");
+  assert.deepEqual(feed(s).games, d.games);
+  const held = editRegister(s, feed(s), {
+    revision: 1,
+    season: 2029,
+    action: "credit",
+    id,
+    coach: null,
+  })!;
+  assert.equal(feed(held).trophies[0].basis, "On hold");
+  const reset = editRegister(held, feed(held), {
+    revision: 2,
+    season: 2029,
+    action: "reset",
+    id,
+  })!;
+  assert.deepEqual(feed(reset).trophies, d.trophies);
+});
+test("Nominations and induction updates are revision-checked, reversible and independent of career points", () => {
+  const { feed } = legacyFixture();
+  const d = feed();
+  const state = emptyRegister();
+  const entry = {
+    name: "Coach 0",
+    status: "nominee",
+    classYear: 2029,
+    note: "Championship run",
+  };
+  const change = { action: "save", revision: 0, season: 2029, entry };
+  const a = editRegister(state, d, change)!;
+  assert.ok(validRegister(a));
+  assert.equal(state.hall.length, 0);
+  assert.equal(editRegister(a, feed(a), change), null);
+  const b = editRegister(a, feed(a), {
+    ...change,
+    revision: 1,
+    entry: { ...entry, status: "inducted" },
+  })!;
+  assert.equal(b.hall.length, 1);
+  assert.equal(b.hall[0].status, "inducted");
+  assert.equal(careers(feed(b))[0].points, careers(d)[0].points);
+  const c = editRegister(b, feed(b), {
+    action: "remove",
+    name: entry.name,
+    revision: 2,
+    season: 2029,
+  })!;
+  assert.equal(c.hall.length, 0);
+  for (const invalid of [
+    { classYear: 2031 },
+    { name: "Unknown Coach" },
+    { status: "invented" },
+    { note: "x".repeat(361) },
+    { points: 900 },
+  ]) {
+    assert.equal(
+      editRegister(state, d, { ...change, entry: { ...entry, ...invalid } }),
+      null,
+    );
+  }
+  assert.equal(editRegister(state, d, { ...change, season: 2028 }), null);
+  assert.equal(
+    editRegister(state, d, {
+      action: "credit",
+      revision: 0,
+      season: 2029,
+      id: "bogus",
+      coach: "Coach 0",
+    }),
+    null,
+  );
+});
+test("Legacy APIs and Hall storage are restricted to preview and require authentication", async () => {
+  const env = { ...process.env };
+  const url = "https://example.invalid/api/genesis/legacy";
+  try {
+    process.env.VERCEL_ENV = "production";
+    for (const request of [legacyRead, legacyWrite])
+      assert.equal((await request(new Request(url))).status, 404);
+    await assert.rejects(
+      () => readHall({ id: "id", league: 4242 }),
+      /not configured/,
+    );
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = "preview/genesis-dynasty-sync";
+    assert.equal((await legacyRead(new Request(url))).status, 401);
+    assert.equal(
+      (await legacyWrite(new Request(url, { method: "PUT" }))).status,
+      401,
+    );
+    assert.equal(proxy(new NextRequest(url, { method: "DELETE" })).status, 403);
+  } finally {
+    process.env = env;
+  }
+});

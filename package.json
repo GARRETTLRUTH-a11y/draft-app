@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/genesis-check.mjs",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "prebuild": "node --import tsx scripts/genesis-check.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -22,9 +23,11 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vercel/schedules": "^0.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

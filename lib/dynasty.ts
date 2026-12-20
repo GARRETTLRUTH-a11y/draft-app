@@ -54,12 +54,13 @@ const aliases = new Map([
   ["unc", "northcarolina"],
 ]);
 
+export { key as teamKey };
 function key(name = "") {
   const k = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   return aliases.get(k) ?? k;
 }
 
-function weekNumber(label: string, year: number) {
+export function weekNumber(label: string, year: number) {
   const m = /^(?:(\d{4})\s+)?(?:wk\.?|week)\s*(\d{1,2})(?:\s+(\d{4}))?$/i.exec(
     label.trim(),
   );

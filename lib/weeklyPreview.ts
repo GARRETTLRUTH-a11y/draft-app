@@ -106,7 +106,7 @@ export function buildWeeklyPreview(
   function gamesFor(week: number) {
     const all = new Map<string, Fixture>();
     const conflict = new Set<string>();
-    let unresolved = 0;
+    const issues: { game: string; reason: string }[] = [];
     const games = schedule.data.filter(
       (g) =>
         g.season === year &&
@@ -136,7 +136,38 @@ export function buildWeeklyPreview(
                 !rowsByTeam.has(teamKey(g.away.team)))
             ))
       ) {
-        unresolved++;
+        const reason = !kind
+          ? "Unknown game type"
+          : !validScore(g)
+            ? "Check score"
+            : [g.away, g.home].some((s) =>
+                  members.data.some(
+                    (m) =>
+                      m.team_key === s.team_key &&
+                      m.user_name.trim().toLowerCase() === "pc-sync-01",
+                  ),
+                )
+              ? "Sync account"
+              : [g.away, g.home].some(
+                    (s) =>
+                      s.user_id >= 0 &&
+                      !people.some((m) => m.team_key === s.team_key),
+                  )
+                ? "Unassigned team"
+                : [g.away, g.home].some(
+                      (s) =>
+                        s.user_id >= 0 &&
+                        !people.some(
+                          (m) =>
+                            m.team_key === s.team_key &&
+                            m.user_id === s.user_id,
+                        ),
+                    )
+                  ? "Coach changed"
+                  : [g.away, g.home].some((s) => s.user_id >= 0 && !match(s))
+                    ? "Team name mismatch"
+                    : "Game type mismatch";
+        issues.push({ game: g.away.team + " at " + g.home.team, reason });
         continue;
       }
       const key = [g.away.team_key, g.home.team_key].sort().join("/");
@@ -151,7 +182,10 @@ export function buildWeeklyPreview(
       if (existing && JSON.stringify(item) !== JSON.stringify(existing)) {
         all.delete(key);
         conflict.add(key);
-        unresolved++;
+        issues.push({
+          game: item.away + " at " + item.home,
+          reason: "Conflicting results",
+        });
         continue;
       }
       all.set(key, item);
@@ -163,10 +197,11 @@ export function buildWeeklyPreview(
           Number(a.kind === "CPU") - Number(b.kind === "CPU") ||
           a.away.localeCompare(b.away),
       ),
-      unresolved,
+      issues,
     };
   }
-  const { games, unresolved } = gamesFor(ea);
+  const { games, issues } = gamesFor(ea);
+  const unresolved = issues.length;
   const pvp = games.filter((g) => g.kind === "PvP");
   review.week.games = pvp;
   review.queue = review.queue.filter((g) =>
@@ -208,15 +243,15 @@ export function buildWeeklyPreview(
     unresolved === 0 &&
     mappedCount === coaches.length &&
     !unmatched &&
-    schedule.data.length > 0;
+    (games.length > 0 || coaches.every((r) => r.game === "Bye"));
   if (unresolved)
     review.warnings.push(
       unresolved +
         " schedule entries need review. They’re excluded from confirmed games.",
     );
-  if (!schedule.data.length)
+  if (!games.length && !verified)
     review.warnings.push(
-      "Dynasty returned an empty schedule. Check the game list before advancing.",
+      "No confirmed games for this week. Check the game list before advancing.",
     );
   const active = remaining.length;
   const readyToReview =
@@ -235,7 +270,10 @@ export function buildWeeklyPreview(
   const drafts = {
     reminder: message([
       "**" + name + "**",
-      projected + " of " + coaches.length + " ready across EA and RTA",
+      projected +
+        " of " +
+        coaches.length +
+        (ahead ? " ready in EA" : " ready across EA and RTA"),
       advance ? "Advance window · " + advance : "",
       waiting.length
         ? "Waiting on " + waiting.map((r) => plain(r.team)).join(", ")
@@ -278,6 +316,7 @@ export function buildWeeklyPreview(
     recap,
     remaining: active,
     unresolved,
+    issues,
     verified,
     readyToReview,
     eaReady: coaches.filter((c) => c.eaReady).length,

@@ -49,6 +49,9 @@ async function check() {
         finals: summary.finals,
         previous: details.recap.length,
         unresolved: details.unresolved,
+        issues: details.issues.map((i) => i.reason).slice(0, 4),
+        missing: details.coaches.filter((r) => r.game === "No confirmed game")
+          .length,
         verified: details.verified,
         ageMinutes: Math.round(
           (Date.now() - Date.parse(review.week.syncedAt)) / 60000,

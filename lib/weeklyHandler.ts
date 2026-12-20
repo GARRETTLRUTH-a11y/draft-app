@@ -2,9 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { getCache } from "@vercel/functions";
 import { DynastyApiError } from "cfb27-dynasty";
 import { ReviewError } from "@/lib/dynasty";
-import { readDynasty } from "@/lib/readDynasty";
+import { readSnapshot } from "@/lib/readDynasty";
 import { isGenesisPreview } from "@/lib/previewScope";
-import { weeklyReport } from "@/lib/weeklyReport";
+import { buildWeeklyPreview } from "@/lib/weeklyPreview";
+import { recordCheck, type Background } from "@/lib/weeklyHistory";
 import type { SeasonData } from "@/lib/season";
 
 function reply(body: object, status = 200) {
@@ -28,13 +29,7 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
     secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !secret || !id || !Number.isSafeInteger(league) || league <= 0)
     return reply({ error: "Preview configuration incomplete." }, 503);
-  const cacheKey =
-    "weekly-" +
-    (process.env.VERCEL_DEPLOYMENT_ID || "local") +
-    "-" +
-    league +
-    "-" +
-    id;
+  const cacheKey = "genesis-preview-v2-" + league + "-" + id;
   try {
     const admin = createClient(url, secret, {
       auth: {
@@ -62,35 +57,29 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
         { error: "Only the owner of this Genesis room can review the week." },
         403,
       );
-    const review = await readDynasty(
-      row.season_data as SeasonData,
-      league,
-      apiKey,
-    );
-    const summary = weeklyReport(review);
     const checkedAt = new Date().toISOString();
+    const snapshot = await readSnapshot(league, apiKey);
+    const view = buildWeeklyPreview(
+      row.season_data as SeasonData,
+      snapshot,
+      league,
+    );
+    let background: Background | null = null;
+    try {
+      const saved = (await getCache().get(cacheKey)) as Background | null;
+      if (saved?.latest?.checkedAt) background = saved;
+    } catch {
+      /* Cache is optional for foreground checks. */
+    }
     if (scheduled) {
-      // Retain only aggregate counters, never the commissioner draft or coach identities.
-      await getCache().set(
-        cacheKey,
-        {
-          checkedAt,
-          year: review.week.year,
-          stage: review.week.stage,
-          ready: summary.ready + summary.additions,
-          finals: summary.finals,
-        },
-        { ttl: 5400 },
-      );
+      // Keep aggregate changes for the active preview across deployments. Never cache coach data or messages.
+      await getCache().set(cacheKey, recordCheck(view, checkedAt, background), {
+        ttl: 86400 * 4,
+      });
+      console.log("Genesis scheduled review completed");
       return reply({ ok: true });
     }
-    let background = null;
-    try {
-      background = await getCache().get(cacheKey);
-    } catch {
-      /* Optional regional cache. */
-    }
-    return reply({ review, summary, checkedAt, background });
+    return reply({ ...view, checkedAt, background });
   } catch (e) {
     if (scheduled)
       return reply({ ok: false }, e instanceof ReviewError ? 422 : 502);

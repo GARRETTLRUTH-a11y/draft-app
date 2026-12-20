@@ -9,12 +9,13 @@ type Result = {
   review: Review;
   summary: ReturnType<typeof weeklyReport>;
   checkedAt: string;
-  background: null | {
+  details:{ahead:number;roomLabel:string};
+  background: null | {latest:{
     checkedAt: string;
     year: number;
     stage: number;
     ready: number;
-    finals: number;
+    finals: number;}
   };
 };
 function timestamp(date: string) {
@@ -126,7 +127,7 @@ export function Weekly() {
   const review = result?.review,
     week = review?.week,
     summary = result?.summary;
-  const background = result?.background;
+  const background = result?.background?.latest;
   return (
     <>
       <section className="gw-toolbar" aria-live="polite">
@@ -150,9 +151,10 @@ export function Weekly() {
           <div className="gh-kicker">
             {week.year} · {week.label} · EA sync {timestamp(week.syncedAt)}
           </div>
+          {!!result?.details.ahead && <p className="gw-warning">Dynasty is ahead. The room remains on {result.details.roomLabel}. Check-ins start fresh here.</p>}
           <section className="gw-counts">
             {[
-              [summary.ready + " / " + review.rows.length, "Room ready"],
+              [summary.ready + " / " + review.rows.length, "RTA check-ins"],
               ["+" + summary.additions, "New EA check-ins"],
               [summary.waiting, "Waiting"],
               [summary.holds, "Review manually"],

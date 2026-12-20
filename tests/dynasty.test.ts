@@ -234,3 +234,129 @@ test("only opted-in same-week Discord summaries include matchups and retain acti
     undefined,
   );
 });
+
+import { weeklyReport } from "../lib/weeklyReport";
+import { GET } from "../app/api/genesis/preview/route";
+import { GET as scheduledGet } from "../app/api/genesis/preview/scheduled/route";
+import { proxy } from "../proxy";
+import { NextRequest } from "next/server";
+
+test("weekly digest separates holds, manual checks and new readiness without mutations", () => {
+  const { room, review, members } = fixture();
+  members.data[0].ready_to_advance = false;
+  const saved = structuredClone(room);
+  const result = weeklyReport(review());
+  assert.equal(result.ready, 1);
+  assert.equal(result.additions, 1);
+  assert.equal(result.holds, 2);
+  assert.equal(result.waiting, 1);
+  assert.equal(result.finals, 1);
+  assert.equal(result.newLines, 1);
+  assert.match(result.draft, /Waiting on Baylor\n/);
+  assert.doesNotMatch(result.draft, /Extension|Vacation|Autopilot|@/);
+  assert.deepEqual(room, saved);
+});
+
+test("preview isolates the commissioner, schedule and legacy paths and reads only GET feeds", async () => {
+  const original = { ...process.env },
+    realFetch = global.fetch;
+  try {
+    Object.assign(process.env, {
+      VERCEL_ENV: "preview",
+      VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
+      GENESIS_ROOM_ID: "sample",
+      GENESIS_LEAGUE_ID: "4242",
+      DYNASTY_API_KEY: "fixture-league",
+      CRON_SECRET: "fixture-cron",
+      SUPABASE_SERVICE_ROLE_KEY: "fixture-server",
+      NEXT_PUBLIC_SUPABASE_URL: "https://sample.invalid",
+    });
+    const f = fixture();
+    f.league.data.last_sync_at = new Date().toISOString();
+    for (const member of f.members.data)
+      member.captured_at = f.league.data.last_sync_at;
+    const data: Record<string, unknown> = {
+      "/v1/league": f.league,
+      "/v1/members": f.members,
+      "/v1/schedule": f.schedule,
+      "/v1/standings": f.standings,
+    };
+    const reads: string[] = [];
+    let owner = false;
+    global.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      assert.equal(request.method, "GET");
+      if (url.host === "sample.invalid") {
+        if (url.pathname === "/auth/v1/user")
+          return Response.json({ id: owner ? "owner" : "other" });
+        assert.equal(url.pathname, "/rest/v1/seasons");
+        assert.equal(url.searchParams.get("id"), "eq.sample");
+        assert.equal(url.searchParams.get("select"), "season_data");
+        return Response.json(
+          url.searchParams.get("user_id") === "eq.other"
+            ? []
+            : [{ season_data: f.room }],
+        );
+      }
+      assert.equal(url.host, "dynasty.prestonchoate.dev");
+      assert.equal(
+        request.headers.get("authorization"),
+        "Bearer fixture-league",
+      );
+      assert.equal(request.redirect, "error");
+      reads.push(url.pathname);
+      return Response.json(data[url.pathname]);
+    };
+    const get = (token = "", cron = false) =>
+      (cron ? scheduledGet : GET)(
+        new Request(
+          "https://example.invalid/api/genesis/preview" +
+            (cron ? "/scheduled" : ""),
+          { headers: token ? { authorization: "Bearer " + token } : {} },
+        ),
+      );
+    assert.equal((await get()).status, 401);
+    assert.equal((await get("coach", true)).status, 401);
+    assert.equal((await get("coach")).status, 403);
+    assert.equal(reads.length, 0);
+    owner = true;
+    const valid = await get("owner");
+    const body = await valid.json();
+    assert.equal(valid.status, 200, JSON.stringify(body.error));
+    assert.equal(body.summary.additions, 2);
+    assert.doesNotMatch(
+      JSON.stringify(body),
+      /fixture-|discordTeamRoleIds|user_id|PC-SYNC/,
+    );
+    assert.deepEqual(reads.sort(), Object.keys(data).sort());
+    assert.deepEqual(await (await get("fixture-cron", true)).json(), {
+      ok: true,
+    });
+    f.league.league_id++;
+    assert.equal((await get("owner")).status, 422);
+    for (const path of [
+      "discord/send",
+      "cron/season-reminders",
+      "genesis/finalize",
+      "genesis/dynasty",
+      "genesis/preview",
+    ]) {
+      assert.equal(
+        proxy(
+          new NextRequest("https://example.invalid/api/" + path, {
+            method: "POST",
+          }),
+        ).status,
+        403,
+      );
+    }
+    process.env.VERCEL_GIT_COMMIT_REF = "somewhere-else";
+    assert.equal((await get("owner")).status, 404);
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await get("fixture-cron", true)).status, 404);
+  } finally {
+    global.fetch = realFetch;
+    process.env = original;
+  }
+});

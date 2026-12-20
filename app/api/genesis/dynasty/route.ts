@@ -1,8 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { DynastyClient, DynastyApiError } from "cfb27-dynasty";
+import { DynastyApiError } from "cfb27-dynasty";
 import { createHash } from "node:crypto";
-import { applyReview, reviewDynasty, ReviewError } from "@/lib/dynasty";
-import { formatWeekLabel, type SeasonData } from "@/lib/season";
+import { applyReview, ReviewError } from "@/lib/dynasty";
+import { readDynasty } from "@/lib/readDynasty";
+import { type SeasonData } from "@/lib/season";
 import { supabase } from "@/lib/supabaseClient";
 
 function reply(body: object, status = 200) {
@@ -59,31 +60,7 @@ export async function POST(request: Request) {
     );
   if (!row.updated_at || row.updated_at !== body.updatedAt) return conflict();
   try {
-    const api = new DynastyClient({
-      apiKey,
-      maxRetries: 0,
-      timeoutMs: 8500,
-      etagCache: false,
-      fetch: (input, init) =>
-        fetch(input, { ...init, redirect: "error", cache: "no-store" }),
-    });
-    const league = await api.getLeague();
-    if (league.league_id !== expectedLeague)
-      throw new ReviewError("Use the Genesis 27 league key.");
-    const [members, schedule, standings] = await Promise.all([
-      api.listMembers({ period: "current" }),
-      api.listSchedule({ user_games: true }),
-      api.listStandings({ period: "current" }).catch(() => null),
-    ]);
-    const review = reviewDynasty(
-      room,
-      formatWeekLabel(room.currentWeek),
-      league,
-      members,
-      schedule,
-      standings,
-      expectedLeague,
-    );
+    const review = await readDynasty(room, expectedLeague, apiKey);
     const revision = createHash("sha256")
       .update(JSON.stringify([row.updated_at, review]))
       .digest("hex");

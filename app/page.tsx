@@ -1,3 +1,4 @@
+import { isGenesisPreview } from "@/lib/previewScope";
 import LeagueDirectoryHome from "@/components/LeagueDirectoryHome";
 import { Hub } from "@/components/hub/Hub";
 import { MemberHub } from "@/components/hub/MemberHub";
@@ -10,7 +11,7 @@ export const metadata = {
 
 export default function Home() {
   if (process.env.VERCEL_ENV !== "production")
-    return <Hub initialRoom={initial} />;
+    return <Hub commissioner={isGenesisPreview()} initialRoom={initial} />;
   const id = process.env.GENESIS_ROOM_ID?.trim();
   return id ? <MemberHub /> : <LeagueDirectoryHome />;
 }

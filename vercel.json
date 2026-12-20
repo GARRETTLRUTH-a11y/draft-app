@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "genesis-preview-week": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/genesis/preview/scheduled",
+      "requestMethod": "GET"
+    }
+  }
+}

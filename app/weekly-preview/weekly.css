@@ -1,0 +1,140 @@
+.gw-head {
+  height: 74px;
+}
+.gw {
+  margin: clamp(26px, 5vw, 62px) auto;
+  overflow-wrap: anywhere;
+}
+.gw h1 {
+  font-size: clamp(40px, 5.3vw, 74px);
+  max-width: none;
+}
+.gw h2 {
+  font-weight: 750;
+  font-size: 21px;
+}
+.gw p {
+  color: #b4b6bd;
+  max-width: 680px;
+}
+.gw section {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: clamp(15px, 2.2vw, 26px);
+  margin: 20px 0;
+}
+.gw .gw-setup {
+  background:
+    linear-gradient(90deg, #101113 10%, #101113ee 55%, #10111370),
+    url("/genesis-field.webp") 72% center/cover;
+  padding: clamp(22px, 4vw, 54px);
+  margin-top: 32px;
+}
+.gw-setup h2 {
+  font: 400 clamp(28px, 3.4vw, 43px)/1.2 var(--hub-display);
+  text-transform: uppercase;
+  margin: 13px 0;
+}
+.gw-setup p {
+  margin-bottom: 22px;
+  color: #d2d4d8;
+  max-width: min(580px, 70%);
+}
+.gw code {
+  color: var(--gold);
+  font-size: 0.94em;
+}
+.gw-toolbar,
+.gw-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+}
+.gw .gw-counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  color: #bdc0c8;
+  font-size: 14px;
+}
+.gw-counts strong {
+  font: 400 36px/1.4 var(--hub-display);
+  display: block;
+  color: var(--gold);
+}
+.gw-columns {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 19px;
+  align-items: start;
+}
+.gw-item {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid #37393e;
+  font-size: 14px;
+}
+.gw-item > :last-child {
+  text-align: right;
+}
+.gw-item p,
+.gw-columns p,
+.gw-toolbar p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.gw-good {
+  color: #87e5b0;
+}
+.gw .gw-warning,
+.gw [role="alert"] {
+  color: var(--gold);
+}
+.gw-draft {
+  white-space: pre-wrap;
+  user-select: all;
+  line-height: 1.7;
+  padding: 16px;
+  margin: 14px 0;
+  background: #0f1013;
+  border-radius: 10px;
+}
+@media (max-width: 760px) {
+  .gw-head {
+    height: 62px;
+  }
+  .gw-setup p {
+    max-width: 100%;
+  }
+  .gw .gw-setup {
+    background:
+      linear-gradient(#101113cc, #101113ec),
+      url("/genesis-field.webp") 85% 50% / cover;
+  }
+  .gw-setup .gh-api {
+    display: flex;
+    margin: 20px 0 0;
+    font-size: 14px;
+    width: fit-content;
+  }
+  .gw-columns {
+    display: block;
+  }
+  .gw .gw-counts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .gw .gh-kicker {
+    letter-spacing: 1px;
+  }
+  .gw .gh-btn {
+    font-size: 13px;
+    padding: 10px;
+  }
+}
+
+.gw-toolbar button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

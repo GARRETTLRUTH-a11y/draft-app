@@ -1,0 +1,38 @@
+import { DynastyClient } from "cfb27-dynasty";
+import { reviewDynasty, ReviewError } from "./dynasty";
+import { formatWeekLabel, type SeasonData } from "./season";
+
+export async function readDynasty(
+  room: SeasonData,
+  expectedLeague: number,
+  apiKey: string,
+) {
+  const api = new DynastyClient({
+    apiKey,
+    maxRetries: 0,
+    timeoutMs: 8500,
+    etagCache: false,
+    fetch: (input, init) =>
+      fetch(input, { ...init, redirect: "error", cache: "no-store" }),
+  });
+  const league = await api.getLeague();
+  if (
+    league.league_id !== expectedLeague ||
+    league.data.league_id !== expectedLeague
+  )
+    throw new ReviewError("Use the Genesis 27 league key.");
+  const [members, schedule, standings] = await Promise.all([
+    api.listMembers({ period: "current" }),
+    api.listSchedule({ user_games: true }),
+    api.listStandings({ period: "current" }).catch(() => null),
+  ]);
+  return reviewDynasty(
+    room,
+    formatWeekLabel(room.currentWeek),
+    league,
+    members,
+    schedule,
+    standings,
+    expectedLeague,
+  );
+}

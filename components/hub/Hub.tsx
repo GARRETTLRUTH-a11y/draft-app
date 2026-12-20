@@ -72,12 +72,7 @@ function Icon({ name }: { name: keyof typeof art }) {
 function Brand() {
   return (
     <a className="gh-brand" href="#home" aria-label="Genesis home">
-      <svg viewBox="0 0 42 40" width="39" height="38" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M12 2h28l-2 9H16l-6 18h15l1.5-5h-9l2.5-8h19l-6 21H5l-5-7 7-22z"
-        />
-      </svg>
+      <i className="gh-trophy" aria-hidden="true" />
       <span>GENESIS</span>
     </a>
   );
@@ -86,10 +81,12 @@ export function Hub({
   initialRoom,
   live,
   start = "home",
+  commissioner = false,
 }: {
   initialRoom: SeasonData;
   live?: Live;
   start?: Tab;
+  commissioner?: boolean;
 }) {
   const [room, setRoom] = useState(initialRoom);
   const [tab, setTab] = useState<Tab>(start);
@@ -246,15 +243,13 @@ export function Hub({
                   <i />
                   College Football 27
                 </div>
-                <h1 className={name.length > 19 ? "long" : ""}>
-                  {live ? (
-                    name
-                  ) : (
-                    <>
-                      Genesis <em>Dynasty</em>
-                    </>
-                  )}
-                </h1>
+                {live ? (
+                  <h1 className={name.length > 19 ? "long" : ""}>{name}</h1>
+                ) : (
+                  <h1 className="gh-wordmark">
+                    <span className="sr-only">Genesis Dynasty</span>
+                  </h1>
+                )}
                 <div className="gh-meta">
                   <span>{room.seasonYear} Season</span>
                   <b />
@@ -268,6 +263,11 @@ export function Hub({
                 <a className="gh-btn" href={weeklyLink}>
                   Weekly check-in <Icon name="arrow" />
                 </a>
+                {commissioner && (
+                  <Link className="gh-api" href="/weekly-preview">
+                    Dynasty API <Icon name="arrow" />
+                  </Link>
+                )}
               </div>
             </section>
             <div className="gh-cards">
@@ -403,6 +403,11 @@ export function Hub({
             )
           ) : (
             <section className="gh-week" hidden={tab !== "weekly"}>
+              {commissioner && (
+                <Link className="gh-access" href="/weekly-preview">
+                  Commissioner · Review Dynasty API data <Icon name="arrow" />
+                </Link>
+              )}
               <SampleRoom room={room} setRoom={setRoom} />
             </section>
           )}

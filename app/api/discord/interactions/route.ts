@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
+import { currentDynastyWeek, gameLine } from "@/lib/dynasty";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   periodHeading,
+  formatWeekLabel,
   withPlayerMarkedReady,
   type ExtensionRequest,
   type SeasonData,
@@ -829,11 +831,15 @@ async function markPlayerReady(
   player: SeasonPlayer
 ) {
   const week = seasonData.currentWeek;
+  const snapshot = currentDynastyWeek(seasonData, seasonData.periodLabel?.trim() || formatWeekLabel(week));
+  const game = snapshot?.games.find(g => g.away === player.team || g.home === player.team);
+  const detail = game && snapshot
+    ? "\n" + gameLine(game) + " · synced <t:" + Math.floor(Date.parse(snapshot.syncedAt)/1000) + ":R>" : "";
   const alreadyReady = (seasonData.readyPlayerIdsByWeek[week] ?? []).includes(player.id);
 
   if (alreadyReady) {
     return ephemeral(
-      `You're already marked ready for ${periodHeading(seasonData.periodLabel, week, seasonData.seasonYear)}.`
+      `You're already marked ready for ${periodHeading(seasonData.periodLabel, week, seasonData.seasonYear)}.` + detail
     );
   }
 
@@ -849,7 +855,7 @@ async function markPlayerReady(
   }
 
   return ephemeral(
-    `✅ You're marked ready to advance for ${periodHeading(nextSeasonData.periodLabel, week, nextSeasonData.seasonYear)}.`
+    `✅ You're marked ready to advance for ${periodHeading(nextSeasonData.periodLabel, week, nextSeasonData.seasonYear)}.` + detail
   );
 }
 

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { DynastyPanel } from "@/components/DynastyPanel";
+import type { Selection, WeekGame } from "@/lib/dynasty";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -823,7 +825,7 @@ export default function SeasonRoomPage() {
         updated_at: new Date().toISOString(),
       })
       .eq("id", season.id)
-      .select("id");
+      .select("id, updated_at");
 
     if (error) {
       setMessage(error.message);
@@ -843,7 +845,7 @@ export default function SeasonRoomPage() {
       ...season,
       title: nextSeasonData.seasonTitle,
       season_data: nextSeasonData,
-      updated_at: new Date().toISOString(),
+      updated_at: data[0].updated_at,
     });
 
     setIsSaving(false);
@@ -1971,6 +1973,43 @@ export default function SeasonRoomPage() {
     }
   }
 
+  async function dynastyRequest(revision?: string, selection?: Selection) {
+    if (!season) throw new Error("Refresh the room.");
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw new Error("Sign in again.");
+    const response = await fetch("/api/genesis/dynasty", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: selection ? "apply" : "review", revision, selection,
+        seasonId: season.id, updatedAt: season.updated_at,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Refresh the room and try again.");
+    return result;
+  }
+
+  function fillDynastyGames(games: WeekGame[]) {
+    if (!games.length || !seasonData || isCreatingPvpThread || isPreparingPvpLines) return;
+    if ((pvpAwayTeam || pvpHomeTeam || additionalPvpGames.length || pendingPvpLines.length) &&
+        !window.confirm("Replace the current matchup draft with this week’s unposted games?")) return;
+    const [first, ...rest] = games;
+    setPvpAwayTeam(first.away);
+    setPvpHomeTeam(first.home);
+    setPvpSeparator("@");
+    setPvpYear(String(seasonData.seasonYear));
+    setPvpStageLabel(currentGenesisStageLabel);
+    setPvpStageOverride("");
+    setPendingPvpLines([]);
+    setGenesisLine(null);
+    setPvpCreateStatus("Review teams and neutral sites before creating threads.");
+    setAdditionalPvpGames(rest.map(game => ({
+      id: crypto.randomUUID(), awayTeam: game.away, homeTeam: game.home, separator: "@", stageLabel: "",
+    })));
+    document.getElementById("matchup-form")?.scrollIntoView({block:"start"});
+  }
+
   async function postSummaryToDiscord() {
     if (!seasonData || !season) return;
 
@@ -2041,7 +2080,7 @@ export default function SeasonRoomPage() {
 
   async function saveSeasonYear(value: number) {
     if (!seasonData || !Number.isFinite(value)) return;
-    await updateSeasonData((fresh) => ({ ...fresh, seasonYear: value }));
+    await updateSeasonData((fresh) => ({ ...fresh, seasonYear: value, dynastyWeek: undefined }));
   }
 
   async function removePlayer(player: SeasonPlayer) {
@@ -2857,6 +2896,7 @@ export default function SeasonRoomPage() {
       return {
         ...fresh,
         currentWeek: freshNextWeek,
+        dynastyWeek: undefined,
         readyPlayerIdsByWeek: {
           ...fresh.readyPlayerIdsByWeek,
           // A destination week may contain stale data if the commissioner
@@ -2937,6 +2977,7 @@ export default function SeasonRoomPage() {
     const updated = await updateSeasonData((fresh) => ({
       ...fresh,
       currentWeek: week,
+      dynastyWeek: undefined,
       readyPlayerIdsByWeek: {
         ...fresh.readyPlayerIdsByWeek,
         // Manual week changes are also a fresh check-in. Reusing a prior
@@ -3346,6 +3387,21 @@ export default function SeasonRoomPage() {
           )}
         </header>
 
+        {showCommissionerControls && (
+          <DynastyPanel
+            key={season.id + season.updated_at}
+            room={seasonData}
+            onReview={() => dynastyRequest()}
+            onApply={async (revision, selection) => {
+              const saved = await dynastyRequest(revision, selection);
+              setSeason(current => current && current.id === season.id
+                ? { ...current, updated_at: saved.updated_at, season_data: saved.season_data } : current);
+              setMessage("Dynasty changes saved. No Discord post was sent.");
+            }}
+            onQueue={fillDynastyGames}
+          />
+        )}
+
         {showCoAdminControls && (
           <section className="rounded-3xl border-2 border-purple-400/30 bg-purple-500/[0.06] p-6">
             <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-purple-300">
@@ -3410,7 +3466,7 @@ export default function SeasonRoomPage() {
               </span>
             </div>
 
-            <h2 className="text-xl font-black">Create Weekly Matchup Threads</h2>
+            <h2 id="matchup-form" className="text-xl font-black">Create Weekly Matchup Threads</h2>
             <p className="mt-2 text-sm text-slate-400">
               Add one or more PvP games for the week. The shared stage/year remains the default,
               and any game can override the stage for championships or bowls. RTA generates a

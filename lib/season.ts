@@ -1,3 +1,4 @@
+import { currentDynastyWeek, gameLine, type DynastyWeek } from "./dynasty";
 import type { DiscordWeekSummary } from "@/lib/discord";
 
 export type SeasonPlayer = {
@@ -200,6 +201,7 @@ export type ReminderSchedule = {
 };
 
 export type SeasonData = {
+  dynastyWeek?: DynastyWeek;
   seasonTitle: string;
   // Optional parent League Hub. Linked seasons open directly from that
   // league's Commissioner Management card instead of stopping at /season.
@@ -539,7 +541,11 @@ export function buildWeekSummary(
 ): DiscordWeekSummary {
   const readyIds = new Set(readyPlayerIdsForWeek(seasonData, week));
 
+  const snapshot = week === seasonData.currentWeek ? currentDynastyWeek(
+    seasonData, seasonData.periodLabel?.trim() || formatWeekLabel(week)
+  ) : null;
   const summary: DiscordWeekSummary = {
+    ...(snapshot ? { dynasty: { syncedAt: snapshot.syncedAt, lines: snapshot.games.map(gameLine) } } : {}),
     ready: [],
     vacation: [],
     noResponse: [],

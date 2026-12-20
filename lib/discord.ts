@@ -16,6 +16,7 @@ export type DiscordGrantedSummary = DiscordPersonSummary & {
 };
 
 export type DiscordWeekSummary = {
+  dynasty?: { syncedAt: string; lines: string[] };
   ready: DiscordPersonSummary[];
   vacation: DiscordPersonSummary[];
   noResponse: DiscordPersonSummary[];

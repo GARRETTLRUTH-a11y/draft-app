@@ -151,7 +151,12 @@ function statusFields(summary: DiscordWeekSummary) {
   // Skip empty categories entirely (e.g. no one's requested an extension
   // yet) instead of showing a blank "—" field for it, so the message
   // doesn't get cluttered with sections nobody's in.
+  const games = summary.dynasty;
   const sections = [
+    games?.lines?.length && Number.isFinite(Date.parse(games.syncedAt)) && {
+      name: "Head-to-head · Dynasty snapshot",
+      value: fieldValue([...games.lines, "Updated <t:" + Math.floor(Date.parse(games.syncedAt)/1000) + ":R>"]),
+    },
     ready.length > 0 && { name: `✅ Ready (${ready.length})`, value: fieldValue(ready.map(personLine)) },
     vacation.length > 0 && {
       name: `🏖️ Vacation (${vacation.length})`,

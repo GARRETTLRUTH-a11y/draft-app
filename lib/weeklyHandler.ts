@@ -1,3 +1,4 @@
+import { buildNews, editionKey, type Edition } from "./newsroom";
 import { getCache } from "@vercel/functions";
 import { buildBook, bookKey } from "./bookSnapshot";
 import { announcements } from "./sportsbook";
@@ -10,17 +11,40 @@ import { getPause, weeklyKey } from "./previewControls";
 export async function weeklyHandler(request: Request, scheduled: boolean) {
   return withPreviewRoom(request, scheduled, async (scope) => {
     const { room, league, apiKey, id } = scope;
-    const [weeklyPause, bookPause] = await Promise.all([
+    const [weeklyPause, bookPause, newsPause] = await Promise.all([
       getPause(scope, "weekly").catch(() => {
         if (scheduled) throw Error("Weekly status unavailable");
         return null;
       }),
       scheduled ? getPause(scope, "sportsbook") : Promise.resolve(0),
+      scheduled
+        ? getPause(scope, "newsroom").catch(() => -1)
+        : Promise.resolve(0),
     ]);
-    if (scheduled && weeklyPause && bookPause)
+    if (scheduled && weeklyPause && bookPause && newsPause)
       return reply({ ok: true, paused: true });
     const checkedAt = new Date().toISOString();
-    const snapshot = await readSnapshot(league, apiKey);
+    const snapshot = await readSnapshot(
+      league,
+      apiKey,
+      scheduled && !newsPause,
+    );
+    if (scheduled && !newsPause) {
+      try {
+        const news = buildNews(room, snapshot, league);
+        if (news.fresh) {
+          const { season, week, version, checkedAt, stories } = news;
+          await getCache().set(
+            editionKey(league, id, season),
+            { season, week, version, checkedAt, stories } satisfies Edition,
+            { ttl: 86400 * 7 },
+          );
+          console.log("Genesis newsroom drafts refreshed", stories.length);
+        }
+      } catch {
+        console.log("Genesis newsroom unavailable");
+      }
+    }
     // Both checks use the same read, but pausing one must leave the other operational.
     if (scheduled && !bookPause) {
       try {

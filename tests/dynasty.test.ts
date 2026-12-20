@@ -728,6 +728,8 @@ test("Only the room owner can pause preview jobs. External calls stay read-only,
     const cron = () => scheduledGet(read("fixture-cron"));
     assert.equal((await (await cron()).json()).weeklyPaused, true);
     assert.equal((await control("sportsbook")).status, 200);
+    assert.equal((await (await cron()).json()).weeklyPaused, true);
+    assert.equal((await control("newsroom")).status, 200);
     assert.equal((await (await cron()).json()).paused, true);
     assert.equal((await control("recruiting")).status, 200);
     assert.equal(
@@ -742,7 +744,13 @@ test("Only the room owner can pause preview jobs. External calls stay read-only,
     assert.ok(body.weekly.data);
     assert.equal(body.pauses.weekly, until);
     assert.deepEqual([...new Set(methods)], ["GET"]);
-    for (const setting of ["weekly", "recruiting", "sportsbook", "picks"])
+    for (const setting of [
+      "weekly",
+      "newsroom",
+      "recruiting",
+      "sportsbook",
+      "picks",
+    ])
       assert.equal((await (await control(setting, false)).json()).until, 0);
     assert.equal(
       (await (await sportsbookGet(read("owner"))).json()).picksPause,
@@ -754,5 +762,138 @@ test("Only the room owner can pause preview jobs. External calls stay read-only,
   } finally {
     process.env = original;
     global.fetch = real;
+  }
+});
+
+import { buildNews } from "../lib/newsroom";
+import { GET as newsGet } from "../app/api/genesis/newsroom/route";
+function newsFixture() {
+  const f = teamFixture();
+  const base = f.schedule.data[0];
+  const period = f.league.data.current_period!;
+  for (const p of [period, f.members.period, f.standings.period])
+    p.season_text = "2029 Wk 2";
+  f.league.data.season_text = period.season_text;
+  const side = (n: number, score: number) => ({
+    team: f.members.data[n]?.team_name ?? "CPU " + n,
+    team_key: n + 100,
+    user_id: n >= 5 ? -1 : n,
+    score,
+  });
+  const game = (
+    key: number,
+    w: number,
+    a: number,
+    h: number,
+    x: number,
+    y: number,
+  ): Game => ({
+    ...base,
+    key,
+    week: w,
+    displayed_week: "Week " + w,
+    played: x !== y,
+    away: side(a, x),
+    home: side(h, y),
+    kind:
+      a >= 5 && h >= 5 ? "cpu_vs_cpu" : h >= 5 ? "user_vs_cpu" : "user_vs_user",
+  });
+  f.schedule.data = [
+    game(11, 0, 0, 1, 31, 21),
+    game(12, 1, 0, 6, 0, 60),
+    game(13, 1, 1, 7, 24, 14),
+    game(14, 2, 0, 2, 0, 0),
+    game(15, 2, 6, 7, 3, 7),
+  ];
+  f.schedule.data[0].home.rank_at_game = 8;
+  f.standings.data[0].wins = 1;
+  f.standings.data[0].losses = 1;
+  f.standings.data[1].wins = 1;
+  f.standings.data[1].losses = 1;
+  const build = () => buildNews(f.room, f, 4242, Date.parse(stamp));
+  return { f, game, build };
+}
+test("Rankings double PvP, cap margins, use opponents’ other games, and never count future results", () => {
+  const { f, game, build } = newsFixture();
+  const d = build();
+  const t = d.rankings.find((r) => r.name === "Baylor")!;
+  assert.equal(d.rankings.length, 5);
+  assert.equal(d.games.length, 3);
+  assert.equal(t.parts.record, 27);
+  assert.equal(t.margin, -0.3);
+  assert.equal(t.sos, 50);
+  assert.equal(t.schedule[0].oppLosses, 1);
+  assert.equal(t.schedule[1].oppWins, 1);
+  assert.equal(d.mismatches, 0);
+  assert.ok(d.stories.some((s) => s.title === "Genesis power rankings"));
+  f.schedule.data.push(game(16, 3, 1, 0, 50, 0));
+  assert.deepEqual(build().rankings, d.rankings);
+  assert.doesNotMatch(
+    JSON.stringify(d),
+    /Member0|discordTeamRoleIds|user_id|Coach 1|PC-SYNC/,
+  );
+});
+test("News uses game-time ranks and switches the featured matchup from preview to final", () => {
+  const { f, build } = newsFixture();
+  f.standings.data[0].rank = 1;
+  const before = build();
+  assert.equal(before.upsets.length, 1);
+  assert.equal(before.upsets[0].home.poll, 8);
+  assert.equal(before.highlight?.home, "Florida State");
+  assert.ok(before.stories.some((s) => s.title === "Game of the week"));
+  const g = f.schedule.data[3];
+  g.played = true;
+  g.away.score = 20;
+  g.home.score = 24;
+  g.away.rank_at_game = 11;
+  g.home.rank_at_game = 19;
+  f.standings.data[0].losses++;
+  f.standings.data[2].wins++;
+  const after = build();
+  assert.equal(after.upsets.length, 2);
+  assert.equal(after.highlight?.score?.home, 24);
+  assert.ok(!after.stories.some((s) => s.title === "Game of the week"));
+  assert.ok(after.stories.some((s) => s.title.includes("Upset")));
+  assert.ok(after.rankings.some((t) => !!t.change));
+  const overview = commissionerOverview(
+    f.room,
+    4242,
+    f,
+    null,
+    { pauses: null, weekly: null, sportsbook: null, recruiting: null },
+    Date.parse(stamp),
+  );
+  assert.ok(
+    overview.drafts.some(
+      (d) => d.channel === "Newsroom" && d.title === "Week 2 recap",
+    ),
+  );
+});
+test("Conflicting finals and stale feeds do not produce misleading ranking posts", () => {
+  const { f, build } = newsFixture();
+  const g = f.schedule.data[1];
+  f.schedule.data.push({ ...g });
+  assert.equal(build().games.length, 3);
+  f.schedule.data.push({ ...g, away: { ...g.away, score: 36 } });
+  assert.equal(build().skipped, 1);
+  assert.ok(build().mismatches > 0);
+  assert.ok(!build().stories.some((s) => s.title === "Genesis power rankings"));
+  f.league.data.last_sync_status = "failed";
+  assert.equal(build().stories.length, 0);
+  f.schedule.data_version++;
+  assert.throws(build, /incomplete/);
+});
+test("Newsroom only accepts authenticated preview reads", async () => {
+  const env = { ...process.env };
+  try {
+    const url = "https://example.invalid/api/genesis/newsroom";
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await newsGet(new Request(url))).status, 404);
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = "preview/genesis-dynasty-sync";
+    assert.equal((await newsGet(new Request(url))).status, 401);
+    assert.equal(proxy(new NextRequest(url, { method: "POST" })).status, 403);
+  } finally {
+    process.env = env;
   }
 });

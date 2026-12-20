@@ -3,6 +3,7 @@ import { isGenesisPreview } from "./previewScope";
 
 export const switches = [
   "weekly",
+  "newsroom",
   "recruiting",
   "sportsbook",
   "picks",
@@ -11,6 +12,7 @@ export type Switch = (typeof switches)[number];
 export type Pauses = Record<Switch, number>;
 export const running: Pauses = {
   weekly: 0,
+  newsroom: 0,
   recruiting: 0,
   sportsbook: 0,
   picks: 0,

@@ -15,6 +15,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.next();
     if (
       [
+        "/api/genesis/newsroom",
         "/api/genesis/sportsbook",
         "/api/genesis/teams",
         "/api/genesis/recruiting",
@@ -30,6 +31,7 @@ export function proxy(request: NextRequest) {
   if (
     ![
       "/",
+      "/newsroom",
       "/commissioner",
       "/weekly-preview",
       "/sportsbook",

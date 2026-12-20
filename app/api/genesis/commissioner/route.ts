@@ -1,3 +1,4 @@
+import { editionKey } from "@/lib/newsroom";
 import { getCache } from "@vercel/functions";
 import { withPreviewRoom, reply } from "@/lib/previewRoom";
 import {
@@ -23,9 +24,9 @@ export function GET(request: Request) {
   return withPreviewRoom(request, false, async (scope) => {
     const { room, league, id, apiKey } = scope;
     const connect = connectDynasty(league, apiKey);
-    const [snap, raw, pauses, weekly, recruiting, sportsbook] =
+    const [snap, raw, pauses, weekly, recruiting, sportsbook, newsroom] =
       await Promise.all([
-        connect.then((c) => snapshotFrom(c)).catch(() => null),
+        connect.then((c) => snapshotFrom(c, true)).catch(() => null),
         connect.then((c) => recruitingFrom(c)).catch(() => null),
         readPauses(scope).catch(() => null),
         cached<Monitor["weekly"]>(weeklyKey(league, id)),
@@ -33,6 +34,7 @@ export function GET(request: Request) {
           recruitingKey(league, id, room.seasonYear),
         ),
         cached<Monitor["sportsbook"]>(bookKey(league, id, room.seasonYear)),
+        cached<Monitor["newsroom"]>(editionKey(league, id, room.seasonYear)),
       ]);
     return reply(
       commissionerOverview(room, league, snap, raw, {
@@ -40,6 +42,7 @@ export function GET(request: Request) {
         weekly,
         recruiting,
         sportsbook,
+        newsroom,
       }),
     );
   });

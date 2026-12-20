@@ -23,6 +23,12 @@ const jobs = [
       "Track changes in coach check-ins, unfinished games and week advances.",
   },
   {
+    key: "newsroom",
+    name: "Weekly newsroom",
+    detail:
+      "Prepare the power rankings, featured matchup, upset alerts and weekly recap for review.",
+  },
+  {
     key: "recruiting",
     name: "Recruiting alerts",
     detail:
@@ -348,7 +354,7 @@ function Console({
               <p>
                 {active === null
                   ? "Settings unavailable"
-                  : active + " of 4 enabled"}{" "}
+                  : active + " of " + jobs.length + " enabled"}{" "}
                 · {pending.length} drafts to review
               </p>
               <button className="cc-link" onClick={() => go("Discord drafts")}>
@@ -515,13 +521,19 @@ function Console({
               aria-label="Draft source"
               onChange={(e) => setFilter(e.target.value as Filter)}
             >
-              {(["All", "Weekly", "Recruiting", "Sportsbook"] as const).map(
-                (c) => (
-                  <option key={c} value={c}>
-                    {c === "All" ? "All sources" : c}
-                  </option>
-                ),
-              )}
+              {(
+                [
+                  "All",
+                  "Weekly",
+                  "Newsroom",
+                  "Recruiting",
+                  "Sportsbook",
+                ] as const
+              ).map((c) => (
+                <option key={c} value={c}>
+                  {c === "All" ? "All sources" : c}
+                </option>
+              ))}
             </select>
             {[false, true].map((value) => (
               <button

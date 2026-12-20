@@ -1,5 +1,6 @@
 // Preview only. Exercise the same read path as the commissioner without exposing
 // member identities, raw API bodies, tokens, or links to the live room.
+import { buildNews, headlines } from "../lib/newsroom.ts";
 import { commissionerOverview } from "../lib/commissioner.ts";
 import { isGenesisPreview } from "../lib/previewScope.ts";
 import { buildBook } from "../lib/bookSnapshot.ts";
@@ -33,6 +34,36 @@ async function check() {
     return null;
   });
   const snap = await readSnapshot(id, env.DYNASTY_API_KEY.trim(), true);
+  try {
+    const news = buildNews(row.season_data, snap, id);
+    const items = recruiting
+      ? headlines(buildCenter(recruiting, row.season_data, id))
+      : null;
+    console.log(
+      "Genesis newsroom verified " +
+        JSON.stringify({
+          teams: news.rankings.length,
+          week: news.week,
+          finals: news.games.length,
+          pvp: news.games.filter((g) => g.pvp).length,
+          ranked: news.games.filter((g) => g.away.poll || g.home.poll).length,
+          upsets: news.upsets.length,
+          featured: !!news.highlight,
+          omissions: news.skipped + news.excluded,
+          conflicts: news.mismatches,
+          cpuGames: snap.schedule.data.filter(
+            (g) => g.kind === "cpu_vs_cpu" && g.played,
+          ).length,
+          drafts: news.stories.length,
+          recruiting:
+            items &&
+            items.recent.length + items.commits.length + items.battles.length,
+          fresh: news.fresh,
+        }),
+    );
+  } catch {
+    console.log("Genesis newsroom unavailable");
+  }
   try {
     const overview = commissionerOverview(
       row.season_data,

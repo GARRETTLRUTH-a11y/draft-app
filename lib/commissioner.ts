@@ -1,3 +1,4 @@
+import { buildNews, type Edition } from "./newsroom";
 import { createHash } from "node:crypto";
 import { buildWeeklyPreview } from "./weeklyPreview";
 import { buildBook } from "./bookSnapshot";
@@ -12,7 +13,7 @@ import type { Background } from "./weeklyHistory";
 
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
 type Recruits = Awaited<ReturnType<typeof recruitingFeeds>>;
-export type Channel = "Weekly" | "Recruiting" | "Sportsbook";
+export type Channel = "Newsroom" | "Weekly" | "Recruiting" | "Sportsbook";
 export type Draft = {
   id: string;
   channel: Channel;
@@ -24,6 +25,7 @@ export type Monitor = {
   weekly: Background | null;
   recruiting: Poll | null;
   sportsbook: Drafts | null;
+  newsroom?: Edition | null;
 };
 export function draft(channel: Channel, title: string, text: string): Draft {
   // Only this content fingerprint goes into the local review log. A score or
@@ -138,6 +140,26 @@ export function commissionerOverview(
       schools: c.schools.length,
     };
   });
+  const edition = monitor.newsroom?.season === season ? monitor.newsroom : null;
+  const newsroom = attempt(() => {
+    if (!snap) throw Error();
+    const current = buildNews(room, snap, league, now);
+    const stories =
+      edition?.version === current.version &&
+      edition.week === current.week &&
+      JSON.stringify(edition.stories) === JSON.stringify(current.stories)
+        ? edition.stories
+        : current.stories;
+    for (const item of stories)
+      drafts.push(draft("Newsroom", item.title, item.text));
+    return {
+      leader: current.rankings[0]?.name,
+      stories: stories.length,
+      upsets: current.upsets.length,
+      provisional: !!current.mismatches,
+      fresh: current.fresh,
+    };
+  });
   const sportsbook = attempt(() => {
     if (!snap) throw Error();
     const b = buildBook(room, snap, league, now);
@@ -163,11 +185,13 @@ export function commissionerOverview(
     syncedAt: info?.last_sync_at ?? null,
     checkedAt: now,
     weekly,
+    newsroom,
     recruiting,
     sportsbook,
     drafts,
     pauses: monitor.pauses,
     last: {
+      newsroom: edition?.checkedAt ?? null,
       weekly: history?.latest.checkedAt ?? null,
       recruiting: poll?.checkedAt ?? null,
       sportsbook: lastBook?.checkedAt ?? null,

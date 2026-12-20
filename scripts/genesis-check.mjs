@@ -1,3 +1,4 @@
+import { loadBoard } from "../lib/roomDraft.ts";
 import { careers } from "../lib/legacy.ts";
 import { legacyFeed } from "../lib/legacyFeed.ts";
 import { readHall, saveHall } from "../lib/hallStore.ts";
@@ -32,10 +33,30 @@ async function check() {
   );
   const { data: row } = await admin
     .from("seasons")
-    .select("season_data")
+    .select("season_data,user_id")
     .eq("id", env.GENESIS_ROOM_ID)
     .maybeSingle();
   if (!row?.season_data) return console.log("Genesis preview room unavailable");
+  try {
+    const room = row.season_data;
+    const board = await loadBoard(admin, row.user_id, room);
+    console.log(
+      "Genesis draft verified " +
+        JSON.stringify({
+          source: board.source,
+          linked: !!room.sourceDraftId,
+          coaches: board.order.length,
+          selected: board.selected.length,
+          pool: board.pool.length,
+          seasonStage: room.currentWeek,
+          lines: room.genesisPicks?.matchups?.length,
+          reminders: room.reminders?.length,
+          roles: Object.keys(room.discordTeamRoleIds ?? {}).length,
+        }),
+    );
+  } catch {
+    console.log("Genesis draft needs review");
+  }
   const recruiting = await recruitingCheck(id, row.season_data).catch(() => {
     console.log("Genesis recruiting unavailable");
     return null;

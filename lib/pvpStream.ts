@@ -42,7 +42,8 @@ export function streamProvider(content: string): "Twitch" | "YouTube" | null {
   }
   return null;
 }
-type Message = {
+export type Message = {
+  edited_timestamp?: string | null;
   id: string;
   channel_id: string;
   timestamp: string;
@@ -52,6 +53,20 @@ type Message = {
   type: number;
   flags?: number;
 };
+export function eligibleMessage(msg: Message, m: Game, since: number) {
+  const at = Date.parse(msg.timestamp);
+  return (
+    !!msg.author &&
+    snowflake(msg.author.id) &&
+    !msg.author.bot &&
+    !msg.webhook_id &&
+    msg.channel_id === m.threadId &&
+    [0, 19].includes(msg.type) &&
+    !((msg.flags ?? 0) & 16384) &&
+    at >= since &&
+    at <= Date.now() + 5000
+  );
+}
 export async function findStream(
   messages: Message[],
   m: Game,
@@ -61,26 +76,15 @@ export async function findStream(
   for (const msg of messages
     .slice()
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))) {
+    if (!msg.author || !eligibleMessage(msg, m, since)) continue;
     const at = Date.parse(msg.timestamp);
-    if (
-      !msg.author ||
-      !snowflake(msg.author.id) ||
-      msg.author.bot ||
-      msg.webhook_id ||
-      msg.channel_id !== m.threadId ||
-      ![0, 19].includes(msg.type) ||
-      (msg.flags ?? 0) & 16384 ||
-      !(at >= since) ||
-      at > Date.now() + 5000
-    )
-      continue;
     const provider = streamProvider(msg.content || "");
     if (provider && (await authorize(msg.author.id))) return { provider, at };
   }
   return null;
 }
 export type Stream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
-async function discord(path: string) {
+export async function readDiscord(path: string) {
   const result = await fetch("https://discord.com/api/v10" + path, {
     headers: { Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim() },
     signal: AbortSignal.timeout(2600),
@@ -97,7 +101,7 @@ export async function verifyThread(m: Game) {
   const guild = await leagueServer();
   if (!guild) throw Error("Missing league server");
   if ((await cache.get(key).catch(() => null)) === guild) return guild;
-  const channel = await discord("/channels/" + m.threadId);
+  const channel = await readDiscord("/channels/" + m.threadId);
   if (
     channel.id !== m.threadId ||
     channel.parent_id !== PVP_PARENT_CHANNEL_ID ||
@@ -150,7 +154,7 @@ async function allowed(
   const roles = [m.awayTeam, m.homeTeam]
     .map((t) => room.discordTeamRoleIds?.[t])
     .filter(snowflake);
-  const member = await discord("/guilds/" + guild + "/members/" + id);
+  const member = await readDiscord("/guilds/" + guild + "/members/" + id);
   return (
     member.user?.id === id &&
     Array.isArray(member.roles) &&
@@ -165,6 +169,7 @@ export async function scanStream(
   room: SeasonData,
   m: Game,
   guild: string,
+  discussion?: Message[],
 ) {
   const since = Math.max(Date.parse(m.createdAt), m.watch?.since ?? Date.now());
   const key = "genesis-stream/" + m.threadId + "/" + since;
@@ -173,21 +178,48 @@ export async function scanStream(
   let cursor = snowflake(cached)
     ? cached
     : String(BigInt(Math.floor(since) - 1420070400000) << BigInt(22));
+  // Only the timer collects scheduling messages. A wager can advance the stream
+  // cursor between ticks, so include a short overlapping window in the same GET.
+  // Keep the original cursor for stream detection and never persist chat content.
+  const streamCursor = BigInt(cursor);
+  const floor = Math.max(
+    since,
+    m.watch?.kickoffSince ?? Date.now(),
+    Date.now() - 5 * 60000,
+  );
+  if (discussion && !m.scheduledKickoffAt) {
+    const overlap = BigInt(Math.floor(floor) - 1420070400000) << BigInt(22);
+    if (overlap < streamCursor) cursor = String(overlap);
+  }
   const auth = new Map<string, Promise<boolean>>();
   for (let i = 0; i < 5; i++) {
-    const messages: Message[] = await discord(
+    const messages: Message[] = await readDiscord(
       "/channels/" + m.threadId + "/messages?limit=100&after=" + cursor,
     );
     if (!Array.isArray(messages)) throw Error("Cannot read thread");
     if (!messages.length) return null;
-    const stream = await findStream(messages, m, since, (id) => {
+    if (discussion && !m.scheduledKickoffAt)
+      for (const msg of messages)
+        if (
+          snowflake(msg.id) &&
+          !msg.edited_timestamp &&
+          eligibleMessage(msg, m, floor)
+        )
+          discussion.push(msg);
+    const unseen = !discussion
+      ? messages
+      : messages.filter(
+          (msg) => snowflake(msg.id) && BigInt(msg.id) > streamCursor,
+        );
+    const stream = await findStream(unseen, m, since, (id) => {
       if (!auth.has(id)) auth.set(id, allowed(db, room, m, guild, id));
       return auth.get(id)!;
     });
     if (stream) return stream;
     for (const msg of messages)
       if (snowflake(msg.id) && BigInt(msg.id) > BigInt(cursor)) cursor = msg.id;
-    await cache.set(key, cursor, { ttl: 86400 }).catch(() => {});
+    if (BigInt(cursor) > streamCursor)
+      await cache.set(key, cursor, { ttl: 86400 }).catch(() => {});
     if (messages.length < 100) return null;
   }
   throw Error("Finishing chat backlog");

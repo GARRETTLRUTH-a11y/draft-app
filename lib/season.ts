@@ -120,6 +120,7 @@ export type GenesisPickMatchup = {
   starterMessageId?: string;
   pickSummaryMessageId?: string;
   pickSyncPending?: boolean;
+  kickoffProposal?: import("./kickoff").Proposal;
   scheduledKickoffAt?: string;
   scheduledKickoffTimeZone?: string;
   // Discord roles corresponding to the two matchup teams. These are used

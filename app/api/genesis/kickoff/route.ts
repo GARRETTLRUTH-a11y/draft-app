@@ -225,6 +225,8 @@ export async function POST(request: Request) {
 
   const updatedMatchup: GenesisPickMatchup = {
     ...currentMatchup,
+    kickoffProposal: undefined,
+    kickoffScheduleMessageId: currentMatchup.kickoffScheduleMessageId ?? currentMatchup.kickoffProposal?.messageId,
     scheduledKickoffAt,
     scheduledKickoffTimeZone: scheduledKickoffAt
       ? scheduledKickoffTimeZone

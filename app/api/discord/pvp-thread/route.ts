@@ -226,7 +226,9 @@ export async function POST(request: Request) {
           result.thread.id,
           [
             "📅 **KICKOFF / GAME START INSTRUCTIONS**",
-            "Either matchup player or the commissioner can use **/schedule** in this thread to set or update kickoff. **/kickoff** remains available as an alias. Choose the date, time, and time zone when you run the command.",
+            seasonId === genesisRoom && memberRelease()
+              ? "Propose a kickoff like **tomorrow 8 PM ET** here or use **/schedule**. Both coaches tap **Confirm kickoff**. Use **Suggest another time** to start a fresh vote."
+              : "Either matchup player or the commissioner can use **/schedule** in this thread to set or update kickoff. **/kickoff** remains available as an alias. Choose the date, time, and time zone when you run the command.",
             "RTA will show the kickoff in each Discord user's local time, post a reminder about 30 minutes before kickoff, and auto-lock Genesis picks at kickoff unless the commissioner disabled auto-lock.",
             "",
             "When the game is about to start, either matchup player or the commissioner can use **/stream** in this thread and paste the YouTube or Twitch link.",
@@ -267,7 +269,7 @@ export async function POST(request: Request) {
           starterMessageId: result.starterMessageId,
         }),
         teamRoleIds: result.taggedRoleIds,
-        watch: { since: Date.now() },
+        watch: { since: Date.now(), kickoffSince: Date.now() },
       };
 
       const summary = await syncGenesisPickSummary(matchup);

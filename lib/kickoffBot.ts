@@ -1,0 +1,301 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { GENESIS_ROLE_ID } from "./discordPvpThreads";
+import type { GenesisPickMatchup as Game, SeasonData } from "./season";
+import { genesisRoom } from "./genesisRelease";
+import { teamKey } from "./dynasty";
+import {
+  readDiscord,
+  snowflake,
+  verifyThread,
+  type Message,
+} from "./pvpStream";
+import { readWagerRoom, replace } from "./wagerStore";
+import { patchMatch } from "./pvpWatch";
+import {
+  expire,
+  kickoffCard,
+  schedulable,
+  suggest,
+  vote,
+  type Side,
+} from "./kickoff";
+import { parseKickoffChat, type KickoffTime } from "./kickoffTime";
+
+function uniqueGame(room: SeasonData, thread: string) {
+  const games =
+    room.genesisPicks?.matchups.filter((m) => m.threadId === thread) ?? [];
+  if (
+    games.length !== 1 ||
+    room.genesisPicks!.matchups.filter((m) => m.id === games[0].id).length !== 1
+  )
+    return;
+  return games[0];
+}
+// A linked Genesis assignment wins over Discord roles. Never grant a
+// commissioner both seats or infer a side from the order of tagged roles.
+export async function coachSide(
+  db: SupabaseClient,
+  room: SeasonData,
+  g: Game,
+  guild: string,
+  id: string,
+  roles?: string[],
+): Promise<Side | undefined> {
+  if (!snowflake(id) || !snowflake(guild)) return;
+  const names = [g.awayTeam, g.homeTeam];
+  if (
+    teamKey(names[0]) === teamKey(names[1]) ||
+    names.some(
+      (t) =>
+        !teamKey(t) ||
+        room.players.filter((p) => teamKey(p.team) === teamKey(t)).length !== 1,
+    )
+  )
+    return;
+  const { data: link, error } = await db
+    .from("discord_links")
+    .select("user_id")
+    .eq("discord_user_id", id)
+    .maybeSingle();
+  if (error) throw Error("Link lookup unavailable");
+  if (link) {
+    const { data, error } = await db
+      .from("season_participants")
+      .select("player_name")
+      .eq("season_id", genesisRoom)
+      .eq("user_id", link.user_id)
+      .maybeSingle();
+    if (error) throw Error("Membership lookup unavailable");
+    if (data) {
+      const roster = room.players.filter(
+        (p) =>
+          p.name.trim().toLowerCase() ===
+          data.player_name?.trim().toLowerCase(),
+      );
+      if (roster.length !== 1) return;
+      const i = names.findIndex((t) => teamKey(t) === teamKey(roster[0].team));
+      return i === 0 ? "away" : i === 1 ? "home" : undefined;
+    }
+  }
+  if (!roles) {
+    const member = await readDiscord("/guilds/" + guild + "/members/" + id);
+    if (
+      member.user?.id !== id ||
+      member.user.bot ||
+      !Array.isArray(member.roles)
+    )
+      return;
+    roles = member.roles as string[];
+  }
+  const map = room.discordTeamRoleIds ?? {};
+  const matches = Object.entries(map).filter(
+    ([, r]) => snowflake(r) && roles!.includes(r),
+  );
+  if (matches.length !== 1 || matches[0][1] === GENESIS_ROLE_ID) return;
+  const i = names.findIndex((s) => teamKey(s) === teamKey(matches[0][0]));
+  return i === 0 ? "away" : i === 1 ? "home" : undefined;
+}
+
+async function publish(db: SupabaseClient, thread: string, gameId: string) {
+  // The saved room is authoritative. A competing click can arrive while a
+  // Discord edit is in flight. Re-render the winner if our version loses.
+  let sent: string | undefined;
+  let repair = false;
+  for (let retry = 0; retry < 4; retry++) {
+    const row = await readWagerRoom(db);
+    if (!row) return false;
+    const room = row.season_data;
+    const g = uniqueGame(room, thread),
+      p = g?.kickoffProposal;
+    if (!g || g.id !== gameId || !p || (!p.dirty && !repair)) return true;
+    if (
+      p.status === "pending" &&
+      (!schedulable(room, g, Date.now()) || Date.parse(p.at) <= Date.now())
+    )
+      return false;
+    await verifyThread(g);
+    const existing = p.messageId ?? sent;
+    if (existing && !snowflake(existing)) return false;
+    if (!existing && p.status !== "pending") return true;
+    const response = await fetch(
+      "https://discord.com/api/v10/channels/" +
+        thread +
+        "/messages" +
+        (existing ? "/" + existing : ""),
+      {
+        method: existing ? "PATCH" : "POST",
+        headers: {
+          Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
+          "Content-Type": "application/json",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(4500),
+        body: JSON.stringify({
+          ...kickoffCard(g),
+          ...(!existing ? { nonce: "ko" + thread, enforce_nonce: true } : {}),
+        }),
+      },
+    );
+    if (!response.ok) return false;
+    const body = await response.json();
+    if (
+      !snowflake(body.id) ||
+      body.channel_id !== thread ||
+      (existing && body.id !== existing)
+    )
+      return false;
+    sent = body.id;
+    const saved = {
+      ...g,
+      kickoffProposal: { ...p, messageId: body.id, dirty: false },
+    };
+    if (p.status === "confirmed") saved.kickoffScheduleMessageId = body.id;
+    if (await replace(db, row, patchMatch(room, saved))) return true;
+    repair = true;
+  }
+  return false;
+}
+
+export async function pollKickoff(
+  db: SupabaseClient,
+  room: SeasonData,
+  g: Game,
+  guild: string,
+  messages: Message[],
+  now: number,
+) {
+  if (uniqueGame(room, g.threadId)?.id !== g.id) return;
+  const open = schedulable(room, g, now);
+  let next = expire(g, open, now);
+  if (open && !g.scheduledKickoffAt && g.watch?.kickoffSince != null) {
+    const last = BigInt(g.kickoffProposal?.last ?? "0");
+    const candidates = messages
+      .filter(
+        (m) =>
+          snowflake(m.id) &&
+          BigInt(m.id) > last &&
+          Date.parse(m.timestamp) >= g.watch!.kickoffSince!,
+      )
+      .sort((a, b) => (BigInt(a.id) > BigInt(b.id) ? -1 : 1));
+    const checked = new Map<string, Side | undefined>();
+    for (const msg of candidates) {
+      const time = parseKickoffChat(
+        msg.content ?? "",
+        Date.parse(msg.timestamp),
+      );
+      if (!time || Date.parse(time.at) <= now || !msg.author) continue;
+      const id = msg.author.id;
+      if (!checked.has(id)) {
+        if (checked.size >= 6) break;
+        checked.set(id, await coachSide(db, room, g, guild, id));
+      }
+      if (!checked.get(id)) continue;
+      next = suggest(next, time, msg.id, now);
+      break;
+    }
+  }
+  if (next !== g) {
+    const row = await readWagerRoom(db);
+    const live = row && uniqueGame(row.season_data, g.threadId);
+    if (
+      !row ||
+      !live ||
+      live.id !== g.id ||
+      live.awayTeam !== g.awayTeam ||
+      live.homeTeam !== g.homeTeam ||
+      live.scheduledKickoffAt !== g.scheduledKickoffAt ||
+      live.status !== g.status ||
+      JSON.stringify(live.kickoffProposal) !== JSON.stringify(g.kickoffProposal)
+    )
+      return;
+    if (
+      next.kickoffProposal?.status === "pending" &&
+      !schedulable(row.season_data, live, Date.now())
+    )
+      return;
+    if (
+      !(await replace(
+        db,
+        row,
+        patchMatch(row.season_data, {
+          ...live,
+          kickoffProposal: next.kickoffProposal,
+        }),
+      ))
+    )
+      return;
+  }
+  if (next.kickoffProposal?.dirty && !(await publish(db, g.threadId, g.id)))
+    throw Error("Kickoff card pending");
+}
+
+type Input = {
+  eventId: string;
+  guild: string;
+  thread: string;
+  user: string;
+  roles?: string[];
+  message?: string;
+  revision?: string;
+  action: "confirm" | "decline" | "propose";
+  time?: KickoffTime;
+};
+export async function handleKickoff(db: SupabaseClient, input: Input) {
+  const { guild, thread, user, eventId, action, revision, time } = input;
+  const old =
+    "That proposal changed or expired. Use the latest kickoff card or /schedule.";
+  if (![guild, thread, user, eventId].every(snowflake)) return old;
+  for (let retry = 0; retry < 4; retry++) {
+    const row = await readWagerRoom(db);
+    if (!row) break;
+    const room = row.season_data;
+    const g = uniqueGame(room, thread);
+    if (!g || !schedulable(room, g, Date.now()))
+      return "Use an open Genesis PvP matchup in the current week.";
+    const p = g.kickoffProposal;
+    if (
+      revision &&
+      (!p ||
+        p.id !== revision ||
+        p.status !== "pending" ||
+        !p.messageId ||
+        p.messageId !== input.message ||
+        Date.parse(p.at) <= Date.now())
+    )
+      return old;
+    if (!revision && action !== "propose") return old;
+    if ((await verifyThread(g)) !== guild) return old;
+    const side = await coachSide(db, room, g, guild, user, input.roles);
+    if (!side)
+      return "Only the two matchup coaches can schedule. Check your Genesis team link or Discord team role.";
+    const now = Date.now();
+    if (!schedulable(room, g, now)) return old;
+    if (action === "propose" && (!time || Date.parse(time.at) <= now))
+      return "Choose one future time, for example tomorrow at 8:30 PM ET.";
+    const next =
+      action === "propose"
+        ? suggest(g, time!, eventId, now, true)
+        : vote(g, action, user, side, revision!, eventId, now);
+    if (next === g)
+      return action === "propose"
+        ? "That time is already listed or the proposal changed."
+        : action === "confirm"
+          ? "That vote is already recorded. Each team gets one vote."
+          : old;
+    if (!(await replace(db, row, patchMatch(room, next)))) continue;
+    const result =
+      next.kickoffProposal!.status === "confirmed"
+        ? "Both coaches confirmed. Kickoff is scheduled."
+        : action === "propose"
+          ? "Time proposed. Both coaches must confirm."
+          : action === "decline"
+            ? "Proposal declined. Use /schedule to offer a new time."
+            : "Your team confirmed. Waiting for the other coach.";
+    const synced = await publish(db, thread, g.id).catch(() => false);
+    return (
+      result +
+      (synced ? "" : " The matchup card will refresh on the next check.")
+    );
+  }
+  return "The matchup changed while saving. Please try again.";
+}

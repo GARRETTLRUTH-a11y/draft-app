@@ -11,7 +11,13 @@ import {
   type SeasonPlayer,
 } from "@/lib/season";
 import { genesisAvailableBankroll } from "@/lib/pickLedger";
-import { gameStatus, plays, schedule, activeRoster } from "@/lib/playerWeek";
+import {
+  discordThread,
+  gameStatus,
+  plays,
+  schedule,
+  activeRoster,
+} from "@/lib/playerWeek";
 import { Team } from "./Sections";
 import { WeeklyHighlights } from "./WeeklyHighlights";
 
@@ -41,7 +47,18 @@ function Mark({ icon }: { icon: keyof typeof shapes }) {
     </svg>
   );
 }
+function kickoffLabel(iso: string) {
+  return new Date(iso).toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
 type Props = {
+  guild?: string;
   room: SeasonData;
   player?: SeasonPlayer;
   viewer?: string;
@@ -49,6 +66,7 @@ type Props = {
   checkIn: string;
 };
 export function PlayerHome({
+  guild,
   room,
   player,
   viewer,
@@ -64,6 +82,19 @@ export function PlayerHome({
   const snapshot = memberWeek ?? currentDynastyWeek(room, week);
   const games = schedule(room, snapshot?.games ?? [], team, viewer);
   const mine = games.find((g) => plays(team, g.away, g.home));
+  const kickoff =
+    mine?.match?.status === "open" && !mine.final ? mine.match : null;
+  const offer =
+    kickoff?.kickoffProposal?.status === "pending"
+      ? kickoff.kickoffProposal
+      : null;
+  const thread = kickoff
+    ? discordThread(
+        guild,
+        kickoff.threadId,
+        offer?.messageId ?? kickoff.kickoffScheduleMessageId,
+      )
+    : null;
   const assigned = activeRoster(room);
   const bye = team && memberWeek?.byes?.includes(team);
   const ids = room.readyPlayerIdsByWeek[room.currentWeek] ?? [];
@@ -152,6 +183,32 @@ export function PlayerHome({
                     second={assigned(opponent)}
                   />
                 </small>
+              )}
+            </div>
+          )}
+          {kickoff && (offer || kickoff.scheduledKickoffAt) && (
+            <div className="pl-kickoff">
+              {kickoff.scheduledKickoffAt && (
+                <strong>
+                  Kickoff ·{" "}
+                  <time dateTime={kickoff.scheduledKickoffAt}>
+                    {kickoffLabel(kickoff.scheduledKickoffAt)}
+                  </time>
+                </strong>
+              )}
+              {offer && (
+                <span>
+                  {kickoff.scheduledKickoffAt
+                    ? "Proposed change"
+                    : "Proposed kickoff"}{" "}
+                  · <time dateTime={offer.at}>{kickoffLabel(offer.at)}</time> ·{" "}
+                  {Object.keys(offer.votes).length}/2 confirmed
+                </span>
+              )}
+              {thread && (
+                <a href={thread} target="_blank" rel="noopener noreferrer">
+                  {offer ? "Review in Discord" : "Game thread"} ↗
+                </a>
               )}
             </div>
           )}

@@ -1,3 +1,5 @@
+import { pollKickoff } from "@/lib/kickoffBot";
+import type { Message } from "@/lib/pvpStream";
 import { cpuMatch } from "@/lib/autopilot";
 import { createClient } from "@supabase/supabase-js";
 import { getCache } from "@vercel/functions";
@@ -68,13 +70,18 @@ export async function GET(request: Request) {
       thisWeek(room, g) &&
       !cpuMatch(room, g) &&
       g.status !== "voided" &&
-      (g.status !== "settled" || g.watch?.notice || g.watch?.sync),
+      (g.status !== "settled" ||
+        g.watch?.notice ||
+        g.watch?.sync ||
+        g.kickoffProposal?.status === "pending" ||
+        g.kickoffProposal?.dirty),
   );
   if (!games.length) return new Response(null, { status: 204 });
   let errors = 0,
     checked = 0,
     locks = 0,
     finals = 0;
+  const chat = new Map<string, { guild: string; messages: Message[] }>();
   const streams = new Map<string, Stream | null>();
   const [result] = await Promise.all([
     scores(room, games, now),
@@ -89,13 +96,17 @@ export async function GET(request: Request) {
             throw Error();
           const guild = await verifyThread(g);
           streams.set(g.id, null);
+          if (g.kickoffProposal) chat.set(g.id, { guild, messages: [] });
           if (g.status === "open") {
+            const messages: Message[] = [];
             const signal = await scanStream(
               db,
               room,
               g.watch ? g : { ...g, watch: { since: now } },
               guild,
+              messages,
             );
+            chat.set(g.id, { guild, messages });
             streams.set(g.id, signal);
             checked++;
           }
@@ -126,6 +137,18 @@ export async function GET(request: Request) {
     } catch {
       errors++;
       console.warn("Genesis PvP delivery deferred");
+    }
+  }
+  // Always commit stream locks and finals first. Chat suggestions never
+  // postpone a lock, hold up a wager, or reopen a game.
+  for (const m of next.genesisPicks!.matchups) {
+    const thread = chat.get(m.id);
+    if (!thread || (!m.kickoffProposal && !thread.messages.length)) continue;
+    try {
+      await pollKickoff(db, next, m, thread.guild, thread.messages, Date.now());
+    } catch {
+      errors++;
+      console.warn("Genesis kickoff proposal deferred");
     }
   }
   const summary = {

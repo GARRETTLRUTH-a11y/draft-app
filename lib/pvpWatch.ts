@@ -10,6 +10,7 @@ const minute = 60000;
 type Result = { key: number; away: number; home: number; updated: number };
 export type Watch = {
   since: number;
+  kickoffSince?: number;
   observed?: number;
   candidate?: Result & { first: number };
   nextAsk?: number;
@@ -108,6 +109,7 @@ export function advanceWatch(
   )
     return room;
   const w: Watch = { ...m.watch, since: m.watch?.since ?? now };
+  if (m.status === "open") w.kickoffSince ??= now;
   const next = { ...m, watch: w };
   const kickoff =
     m.autoLockAtKickoff === false

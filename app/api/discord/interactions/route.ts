@@ -1,3 +1,6 @@
+import { handleKickoff } from "@/lib/kickoffBot";
+import { localKickoff, parseKickoffChat, type KickoffTime } from "@/lib/kickoffTime";
+import { snowflake } from "@/lib/pvpStream";
 import { leagueOrigin } from "@/lib/leagueShare";
 import { leagueServer } from "@/lib/leagueGuild";
 import { saveSeason } from "@/lib/saveSeason";
@@ -412,6 +415,10 @@ function formatKickoffInZone(iso: string, timeZone: string) {
 }
 
 type DiscordInteraction = {
+  id?: string;
+  token?: string;
+  application_id?: string;
+  message?: { id?: string };
   type: number;
   guild_id?: string;
   channel_id?: string;
@@ -984,6 +991,63 @@ export async function POST(request: Request) {
   }
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
+  // Acknowledge immediately, then do Discord membership checks and the
+  // version-guarded room write without racing Discord’s response deadline.
+  function kickoffResponse(
+    action: "confirm" | "decline" | "propose",
+    revision?: string,
+    message?: string,
+    time?: KickoffTime
+  ) {
+    const { id: eventId, token, guild_id: guild, channel_id: thread, application_id: app } = interaction;
+    if (!memberRelease() || !snowflake(app) || app !== process.env.DISCORD_APPLICATION_ID?.trim() ||
+        !snowflake(eventId) || !snowflake(guild) || !snowflake(thread) ||
+        !snowflake(discordUserId) || !token || !/^[a-zA-Z0-9._=-]+$/.test(token) ||
+        !timestamp || !(Math.abs(Date.now() - Number(timestamp) * 1000) < 300000))
+      return ephemeral("Use the latest kickoff card in the league matchup thread.");
+    const user = discordUserId;
+    after(async () => {
+      const content = await handleKickoff(admin, {
+        eventId, user, guild, thread, action, revision, message, time, roles: interaction.member?.roles,
+      }).catch(() => "Could not verify this kickoff. Check the thread and try again.");
+      const response = await fetch("https://discord.com/api/v10/webhooks/" + app + "/" + token + "/messages/@original", {
+        method: "PATCH", redirect: "error", signal: AbortSignal.timeout(4000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      }).catch(() => null);
+      if (!response?.ok) console.warn("Genesis private kickoff reply unavailable");
+    });
+    return NextResponse.json({ type: 5, data: { flags: 64 } });
+  }
+
+  const control = interaction.data?.custom_id;
+  if (memberRelease() && typeof control === "string" && control.startsWith("gko:")) {
+    const [, action, revision, origin] = control.split(":");
+    const message = interaction.message?.id;
+    if (!snowflake(revision) || !interaction.guild_id) return ephemeral("Use the latest kickoff card.");
+    if (interaction.type === 3 && snowflake(message)) {
+      if (action === "change") return NextResponse.json({
+        type: 9, data: {
+          custom_id: "gko:offer:" + revision + ":" + message,
+          title: "Suggest another kickoff",
+          components: [{ type: 1, components: [{
+            type: 4, custom_id: "time", label: "Day and time (Eastern if omitted)",
+            style: 1, placeholder: "Tomorrow 8:30 PM CT", required: true, max_length: 80,
+          }] }],
+        },
+      });
+      if (action === "confirm" || action === "decline")
+        return kickoffResponse(action, revision, message);
+    }
+    if (interaction.type === 5 && action === "offer" && snowflake(origin) && (!message || origin === message)) {
+      const value = interaction.data?.components?.flatMap(r => r.components ?? []).find(c => c.custom_id === "time")?.value;
+      const time = parseKickoffChat(value ?? "", Date.now());
+      if (!time) return ephemeral("Enter one future time with AM or PM, like tomorrow 8:30 PM ET. For a date, use /schedule.");
+      return kickoffResponse("propose", revision, origin, time);
+    }
+    return ephemeral("Use the latest kickoff card in the matchup thread.");
+  }
+
   // Slash command: /link
   if (interaction.type === 2 && interaction.data?.name === "link") {
     return createLinkToken(admin, discordUserId, discordUsername);
@@ -1007,7 +1071,7 @@ export async function POST(request: Request) {
   }
 
   // Slash commands: /kickoff or /schedule <date> <time> <timezone>
-  // Either matchup player or the season commissioner can schedule the game.
+  // Genesis uses the same two-team vote as chat. The legacy command stays direct.
   if (
     interaction.type === 2 &&
     (interaction.data?.name === "kickoff" ||
@@ -1056,6 +1120,12 @@ export async function POST(request: Request) {
       return ephemeral(
         "Enter the kickoff time as HH:MM (24-hour) or H:MM AM/PM."
       );
+    }
+    if (memberRelease()) {
+      const proposal = localKickoff(date, time, timeZone);
+      if (!proposal || Date.parse(proposal.at) <= Date.now())
+        return ephemeral("Choose a future time that occurs once in the selected time zone.");
+      return kickoffResponse("propose", undefined, undefined, proposal);
     }
     const resolved = await resolveGenesisMatchupForThread(
       admin,

@@ -337,7 +337,7 @@ export function prepareWeek({
       (series ? "\n" + series : "") +
       "\n\n🎯 Choose a side here or in [Genesis Betting](<" +
       leagueOrigin +
-      "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
+      "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📅 Type **8 PM ET** or **tomorrow 8:30 PM CT** here or use /schedule. Both coaches tap **Confirm kickoff**.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
     const include = edit?.include ?? true;
     if (include) {
       if (!mapped)

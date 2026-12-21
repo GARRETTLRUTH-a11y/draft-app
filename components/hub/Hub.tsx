@@ -293,6 +293,7 @@ export function Hub({
         {tab === "home" &&
           (member ? (
             <PlayerHome
+              guild={live?.guild}
               room={room}
               player={player}
               memberWeek={memberWeek}

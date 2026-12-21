@@ -1,0 +1,213 @@
+import { createHash } from "node:crypto";
+import type { GenesisPickMatchup as Game, SeasonData } from "./season";
+import { wagerClosed } from "./weeklyWager";
+import type { KickoffTime } from "./kickoffTime";
+
+export type Side = "away" | "home";
+export type Proposal = KickoffTime & {
+  id: string;
+  last: string;
+  messageId?: string;
+  votes: Partial<Record<Side, string>>;
+  status: "pending" | "confirmed" | "declined" | "expired";
+  dirty: boolean;
+};
+export function schedulable(room: SeasonData, g: Game, now: number) {
+  return (
+    !wagerClosed(room, g, now) &&
+    !g.cpuOnly &&
+    !g.watch?.review &&
+    !g.watch?.candidate &&
+    !g.watch?.delayed &&
+    (!g.scheduledKickoffAt || Date.parse(g.scheduledKickoffAt) > now)
+  );
+}
+export function suggest(
+  g: Game,
+  time: KickoffTime,
+  id: string,
+  now: number,
+  explicit = false,
+): Game {
+  const p = g.kickoffProposal;
+  const at = Date.parse(time.at);
+  if (
+    !Number.isFinite(at) ||
+    at <= now ||
+    (!explicit && g.scheduledKickoffAt) ||
+    time.at === g.scheduledKickoffAt ||
+    (p &&
+      (BigInt(id) <= BigInt(p.last) ||
+        (p.at === time.at &&
+          (p.status === "pending" || (!explicit && p.status === "declined")))))
+  )
+    return g;
+  return {
+    ...g,
+    kickoffProposal: {
+      ...time,
+      id,
+      last: id,
+      messageId: p?.messageId ?? g.kickoffScheduleMessageId,
+      status: "pending",
+      votes: {},
+      dirty: true,
+    },
+  };
+}
+export function vote(
+  g: Game,
+  action: "confirm" | "decline",
+  user: string,
+  side: Side,
+  revision: string,
+  eventId: string,
+  now: number,
+): Game {
+  const p = g.kickoffProposal;
+  if (
+    !p ||
+    p.status !== "pending" ||
+    p.id !== revision ||
+    Date.parse(p.at) <= now ||
+    BigInt(eventId) <= BigInt(p.id)
+  )
+    return g;
+  const hash = createHash("sha256")
+    .update(p.id + "/" + user)
+    .digest("hex");
+  const last = BigInt(p.last) > BigInt(eventId) ? p.last : eventId;
+  if (action === "decline")
+    return {
+      ...g,
+      kickoffProposal: {
+        ...p,
+        status: "declined",
+        votes: {},
+        last,
+        dirty: true,
+      },
+    };
+  if (p.votes[side] || Object.values(p.votes).includes(hash)) return g;
+  const votes = { ...p.votes, [side]: hash };
+  const confirmed = !!(votes.away && votes.home);
+  const next: Proposal = {
+    ...p,
+    last,
+    votes,
+    dirty: true,
+    status: confirmed ? "confirmed" : "pending",
+  };
+  if (!confirmed) return { ...g, kickoffProposal: next };
+  return {
+    ...g,
+    kickoffProposal: next,
+    scheduledKickoffAt: p.at,
+    scheduledKickoffTimeZone: p.zone,
+    kickoffScheduleMessageId: p.messageId,
+    autoLockAtKickoff: g.autoLockAtKickoff !== false,
+    kickoffReminderSentAt: undefined,
+  };
+}
+export function expire(g: Game, open: boolean, now: number): Game {
+  const p = g.kickoffProposal;
+  if (!p || p.status !== "pending" || (open && Date.parse(p.at) > now))
+    return g;
+  return {
+    ...g,
+    kickoffProposal: {
+      ...p,
+      status: "expired",
+      votes: {},
+      dirty: !!p.messageId,
+    },
+  };
+}
+function stamp(iso: string) {
+  const s = Math.floor(Date.parse(iso) / 1000);
+  return "<t:" + s + ":F> · <t:" + s + ":R>";
+}
+export function kickoffCard(g: Game) {
+  const p = g.kickoffProposal!;
+  const title =
+    p.status === "confirmed"
+      ? "Kickoff confirmed"
+      : p.status === "pending"
+        ? "Proposed kickoff"
+        : p.status === "declined"
+          ? "Time declined"
+          : "Proposal expired";
+  const clean = (s: string) =>
+    s
+      .replace(/[\r\n\x60@<>*_~|]/g, " ")
+      .trim()
+      .slice(0, 80);
+  const teams =
+    clean(g.awayTeam) + (g.neutral ? " vs " : " at ") + clean(g.homeTeam);
+  const label = new Intl.DateTimeFormat("en-US", {
+    timeZone: p.zone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(Date.parse(p.at));
+  const pending = p.status === "pending";
+  const confirmed = p.status === "confirmed";
+  const previous =
+    g.scheduledKickoffAt && !confirmed && g.status === "open"
+      ? "Current kickoff still stands · " + stamp(g.scheduledKickoffAt)
+      : "";
+  const content = [
+    (confirmed ? "✅" : "🏈") + " **" + title + " · " + teams + "**",
+    pending || confirmed ? stamp(p.at) : "",
+    pending || confirmed
+      ? "**" + label + "** · Discord shows your local time above."
+      : "",
+    pending || confirmed
+      ? (["away", "home"] as const)
+          .map(
+            (side) =>
+              (p.votes[side] ? "✅ " : "◯ ") +
+              clean(g[side === "away" ? "awayTeam" : "homeTeam"]) +
+              (p.votes[side] ? " confirmed" : " waiting"),
+          )
+          .join("   ·   ")
+      : "",
+    previous,
+    pending
+      ? "Both coaches must confirm. A different time resets both votes."
+      : confirmed
+        ? g.autoLockAtKickoff === false
+          ? "Kickoff auto-lock is off."
+          : "Picks close at kickoff or when the stream starts."
+        : g.status === "open"
+          ? "Use /schedule to propose a new time."
+          : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const button = (action: string, style: number, label: string) => ({
+    type: 2,
+    style,
+    label,
+    custom_id: "gko:" + action + ":" + p.id,
+  });
+  return {
+    content,
+    allowed_mentions: { parse: [] },
+    components: pending
+      ? [
+          {
+            type: 1,
+            components: [
+              button("confirm", 3, "Confirm kickoff"),
+              button("change", 1, "Suggest another time"),
+              button("decline", 2, "Can’t make it"),
+            ],
+          },
+        ]
+      : [],
+  };
+}

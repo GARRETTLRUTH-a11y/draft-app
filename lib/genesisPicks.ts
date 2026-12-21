@@ -511,6 +511,7 @@ export async function syncGenesisKickoffScheduleMessage(
         method: "PATCH",
         body: JSON.stringify({
           content,
+          components: [],
           allowed_mentions: { parse: [] as string[] },
         }),
       }

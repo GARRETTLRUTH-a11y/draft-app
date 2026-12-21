@@ -201,8 +201,15 @@ export function PlayerHome({
                   {kickoff.scheduledKickoffAt
                     ? "Proposed change"
                     : "Proposed kickoff"}{" "}
-                  · <time dateTime={offer.at}>{kickoffLabel(offer.at)}</time> ·{" "}
-                  {Object.keys(offer.votes).length}/2 confirmed
+                  ·{" "}
+                  {offer.choices ? (
+                    offer.wallLabel + " · Waiting for time zone"
+                  ) : (
+                    <>
+                      <time dateTime={offer.at}>{kickoffLabel(offer.at)}</time>{" "}
+                      · {Object.keys(offer.votes).length}/2 confirmed
+                    </>
+                  )}
                 </span>
               )}
               {thread && (

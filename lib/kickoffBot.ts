@@ -12,6 +12,7 @@ import {
 import { readWagerRoom, replace } from "./wagerStore";
 import { patchMatch } from "./pvpWatch";
 import {
+  chooseZone,
   expire,
   kickoffCard,
   schedulable,
@@ -189,8 +190,9 @@ export async function pollKickoff(
         if (checked.size >= 6) break;
         checked.set(id, await coachSide(db, room, g, guild, id));
       }
-      if (!checked.get(id)) continue;
-      next = suggest(next, time, msg.id, now);
+      const side = checked.get(id);
+      if (!side) continue;
+      next = suggest(next, time, msg.id, now, false, { user: id, side });
       break;
     }
   }
@@ -237,7 +239,8 @@ type Input = {
   roles?: string[];
   message?: string;
   revision?: string;
-  action: "confirm" | "decline" | "propose";
+  action: "confirm" | "decline" | "propose" | "zone";
+  code?: string;
   time?: KickoffTime;
 };
 export async function handleKickoff(db: SupabaseClient, input: Input) {
@@ -272,25 +275,35 @@ export async function handleKickoff(db: SupabaseClient, input: Input) {
     if (!schedulable(room, g, now)) return old;
     if (action === "propose" && (!time || Date.parse(time.at) <= now))
       return "Choose one future time, for example tomorrow at 8:30 PM ET.";
+    if (p?.choices && action === "confirm")
+      return "The proposing coach needs to choose the time zone first.";
     const next =
-      action === "propose"
-        ? suggest(g, time!, eventId, now, true)
-        : vote(g, action, user, side, revision!, eventId, now);
+      action === "zone"
+        ? chooseZone(g, input.code ?? "", user, side, eventId, now)
+        : action === "propose"
+          ? suggest(g, time!, eventId, now, true, { user, side })
+          : vote(g, action, user, side, revision!, eventId, now);
     if (next === g)
-      return action === "propose"
-        ? "That time is already listed or the proposal changed."
-        : action === "confirm"
-          ? "That vote is already recorded. Each team gets one vote."
-          : old;
+      return action === "zone"
+        ? "Only the proposing coach can choose a future time zone option. If the time passed or is already scheduled, propose a different time."
+        : action === "propose"
+          ? "That time is already listed or the proposal changed."
+          : action === "confirm"
+            ? "That vote is already recorded. Each team gets one vote."
+            : old;
     if (!(await replace(db, row, patchMatch(room, next)))) continue;
     const result =
       next.kickoffProposal!.status === "confirmed"
         ? "Both coaches confirmed. Kickoff is scheduled."
-        : action === "propose"
-          ? "Time proposed. Both coaches must confirm."
-          : action === "decline"
-            ? "Proposal declined. Use /schedule to offer a new time."
-            : "Your team confirmed. Waiting for the other coach.";
+        : action === "zone"
+          ? "Zone selected. Both teams still need to confirm."
+          : next.kickoffProposal!.choices && action === "propose"
+            ? "Choose your time zone on the kickoff card."
+            : action === "propose"
+              ? "Time proposed. Both coaches must confirm."
+              : action === "decline"
+                ? "Proposal declined. Use /schedule to offer a new time."
+                : "Your team confirmed. Waiting for the other coach.";
     const synced = await publish(db, thread, g.id).catch(() => false);
     return (
       result +

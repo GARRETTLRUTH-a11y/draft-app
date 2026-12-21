@@ -1,11 +1,16 @@
-// Interpret a single wall-clock time on the speaker's calendar day. Never
-// guess AM/PM, roll a missed time into tomorrow, or pick one side of DST.
-export type KickoffTime = { at: string; zone: string };
-const zones = {
-  e: "America/New_York",
-  c: "America/Chicago",
-  m: "America/Denver",
-  p: "America/Los_Angeles",
+// A floating proposal holds one candidate per valid zone. Its at field
+// is only the expiration cutoff until the author selects a specific zone.
+export type KickoffTime = {
+  at: string;
+  zone: string;
+  choices?: Record<string, string>;
+  wallLabel?: string;
+};
+export const zones: Record<string, string> = {
+  ET: "America/New_York",
+  CT: "America/Chicago",
+  MT: "America/Denver",
+  PT: "America/Los_Angeles",
 };
 const dayNames = [
   "sunday",
@@ -87,24 +92,42 @@ export function parseKickoffChat(
     )
   )
     return null;
+  const relative = s.match(
+    /^(?:(?:can (?:we|you|u)|let'?s|i can|wanna|we can|i'?ll be ready|how about|ready|i'?m free)\s+)?(?:(?:run(?: it)?|go|kick(?: off)?|play|start|do it)\s+)?in\s+(\d{1,3})(?:\s*(minutes?|mins?|m|hours?|hrs?|h))?[?!. ]*$/,
+  );
+  if (relative) {
+    const n = +relative[1] * (relative[2]?.startsWith("h") ? 60 : 1);
+    if (n < 2 || n > 240) return null;
+    return { at: new Date(sent + n * 60000).toISOString(), zone: zones.ET };
+  }
+  const normalized = s.replace(
+    /(\d|am|pm)(?=(?:[ecmp][sd]?t|eastern|central|mountain|pacific)\b)/g,
+    "$1 ",
+  );
   const times = [
-    ...s.matchAll(
-      /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?=\b|[ecmp](?:[sd]?t)\b)/g,
+    ...normalized.matchAll(
+      /\b(\d{1,2})(?::?(\d{2}))?(?:\s*(am|pm))?(?:[ -]?(ish))?\b/g,
     ),
   ];
   if (times.length !== 1) return null;
-  const [raw, h, m = "00", ampm] = times[0];
+  const [raw, h, m = "00", meridiem, ish] = times[0];
   if (+h < 1 || +h > 12 || +m >= 60) return null;
-  const rest = s.replace(raw, " ");
-  if (/[\d:]|\b(?:ist|ast|hst|akst|akdt|british|cest)\b/.test(rest))
+  const rest = normalized.replace(raw, " ");
+  if (
+    /[\d:$%+#]|(?:^|\s)-(?:\s|$)|\b(?:ist|ast|hst|akst|akdt|british|cest|pts|points?|yards?|yds?|mins?|minutes?|hrs?|hours?|days?|wins?|lost|won|score|spread|line|odds|bet|rank|week|stars?|touchdowns?|tds?|picks?|quarter|overtime|plays|left|nah|nope|impossible|ain't|ain’t|bad|doesnt|negative|maybe later)\b/.test(
+      rest,
+    )
+  )
     return null;
   const zoneMatches =
     rest.match(/\b(?:[ecmp][sd]?t|eastern|central|mountain|pacific)\b/g) ?? [];
   if (zoneMatches.length > 1) return null;
-  const zone = zones[(zoneMatches[0]?.[0] ?? "e") as keyof typeof zones];
+  const specified = zoneMatches[0]
+    ? zones[zoneMatches[0][0].toUpperCase() + "T"]
+    : undefined;
   const days =
     rest.match(
-      /\b(?:today|tonight|tn|tmrw|tmr|tomorrow|sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?)\b/g,
+      /\b(?:today|tonight|tn|tnite|tmrw|tmr|tmw|tomorrow|tomo|tmro|sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?)\b/g,
     ) ?? [];
   if (days.length > 1) return null;
   // Only short time-only replies or scheduling language, never arbitrary chat.
@@ -122,27 +145,55 @@ export function parseKickoffChat(
     return null;
   if (
     context &&
-    !/\b(?:can|could|available|free|play|kick|kickoff|kickin|game|start|schedule|scheduled|reschedule|do|how about|what about|good|works?|ready|down|around|at|let'?s|thinking|shoot for|aim for|sound|ok|okay|fine|cool|what time|meet|run it|i'?m in)\b/.test(
+    !/\b(?:can|could|available|free|play|kick|kickoff|kickin|game|start|schedule|scheduled|reschedule|do|how about|what about|good|works?|ready|down|around|at|let'?s|thinking|shoot for|aim for|sound|ok|okay|fine|cool|what time|meet|run|wanna|for|shoot|about|say|go|ish|im free|i'?m in)\b/.test(
       context,
     )
   )
     return null;
-  const date = new Date(clock(zone)(sent));
+  if (
+    !meridiem &&
+    !ish &&
+    raw === h &&
+    !specified &&
+    !days.length &&
+    !context &&
+    !s.includes("?")
+  )
+    return null;
   const day = days[0] ?? "today";
+  if (!meridiem && /\bmorning\b/.test(s)) return null;
+  const ampm = meridiem ?? "pm";
+  if (["tonight", "tn", "tnite"].includes(day) && ampm === "am") return null;
   const wd = dayNames.findIndex((d) => d.startsWith(day));
-  const ahead =
-    wd >= 0
-      ? (wd - date.getUTCDay() + 7) % 7
-      : /^(tomorrow|tmrw|tmr)$/.test(day)
-        ? 1
-        : 0;
-  if ((day === "tonight" || day === "tn") && ampm === "am") return null;
-  date.setUTCDate(date.getUTCDate() + ahead);
   const hour = (+h % 12) + (ampm === "pm" ? 12 : 0);
-  const kickoff = localKickoff(
-    date.toISOString().slice(0, 10),
-    String(hour).padStart(2, "0") + ":" + m,
-    zone,
-  );
-  return kickoff && Date.parse(kickoff.at) > sent ? kickoff : null;
+  const resolve = (zone: string) => {
+    const date = new Date(clock(zone)(sent));
+    const ahead =
+      wd >= 0
+        ? (wd - date.getUTCDay() + 7) % 7
+        : /^(tomorrow|tmrw|tmr|tmw|tomo|tmro)$/.test(day)
+          ? 1
+          : 0;
+    date.setUTCDate(date.getUTCDate() + ahead);
+    const kickoff = localKickoff(
+      date.toISOString().slice(0, 10),
+      String(hour).padStart(2, "0") + ":" + m,
+      zone,
+    );
+    return kickoff && Date.parse(kickoff.at) > sent ? kickoff : null;
+  };
+  if (specified) return resolve(specified);
+  const choices: Record<string, string> = {};
+  for (const [key, zone] of Object.entries(zones)) {
+    const time = resolve(zone);
+    if (time) choices[key] = time.at;
+  }
+  const at = Object.values(choices).sort().pop();
+  if (!at) return null;
+  return {
+    at,
+    zone: "",
+    choices,
+    wallLabel: String(+h) + ":" + m + " " + ampm.toUpperCase(),
+  };
 }

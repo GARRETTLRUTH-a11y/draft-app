@@ -6,6 +6,7 @@ import { initial } from "../components/hub/sample";
 import { parseKickoffChat as parse, localKickoff } from "../lib/kickoffTime";
 import {
   expire,
+  chooseZone,
   suggest,
   kickoffCard,
   schedulable,
@@ -43,8 +44,8 @@ test("Kickoff times use the proposed zone, local calendar and daylight saving", 
     "8 pm eastern",
     "8PM ET?",
     "Can we do 8:00 p.m. EST tonight?",
-    "8pm",
-    "<@" + away + "> how about 8 pm?",
+    "8pm ET",
+    "<@" + away + "> how about 8 pm est?",
   ])
     assert.equal(parse(s, monday)?.at, "2026-12-22T01:00:00.000Z", s);
   assert.equal(
@@ -66,12 +67,14 @@ test("Kickoff times use the proposed zone, local calendar and daylight saving", 
 test("Ignore ambiguity, past times, unavailable coaches, quotes and unrelated times", () => {
   for (const s of [
     "8",
-    "8 eastern",
-    "8:30",
+    "8 wins",
+    "won by 8",
     "tonight 8 or 9pm?",
     "8PM or 9PM",
     "7pm to 8pm",
-    "2pm today",
+    "2pm today ET",
+    "11am today",
+    "tomorrow morning at 8",
     "I'll be working at 8pm",
     "I can’t do 8pm",
     "8 pm doesn’t work",
@@ -92,13 +95,13 @@ test("Ignore ambiguity, past times, unavailable coaches, quotes and unrelated ti
 });
 test("Changing a proposal clears agreement and never shifts a lock until both seats confirm", () => {
   const { room, game } = fixture();
-  const first = suggest(game, parse("8pm", monday)!, "100", monday);
+  const first = suggest(game, parse("8pm ET", monday)!, "100", monday);
   assert.ok(schedulable(room, game, monday));
   const one = vote(first, "confirm", away, "away", "100", "101", monday);
   assert.equal(vote(one, "confirm", away, "home", "100", "102", monday), one);
   assert.equal(vote(one, "confirm", other, "away", "100", "102", monday), one);
   assert.equal(one.scheduledKickoffAt, undefined);
-  const counter = suggest(one, parse("9pm", monday)!, "103", monday);
+  const counter = suggest(one, parse("9pm ET", monday)!, "103", monday);
   assert.deepEqual(counter.kickoffProposal?.votes, {});
   assert.equal(
     vote(counter, "confirm", home, "home", "100", "104", monday),
@@ -109,12 +112,12 @@ test("Changing a proposal clears agreement and never shifts a lock until both se
   assert.equal(confirmed.scheduledKickoffAt, "2026-12-22T02:00:00.000Z");
   assert.equal(kickoffCard(confirmed).components.length, 0);
   assert.equal(
-    suggest(confirmed, parse("10pm", monday)!, "107", monday),
+    suggest(confirmed, parse("10pm ET", monday)!, "107", monday),
     confirmed,
   );
   const rescheduling = suggest(
     confirmed,
-    parse("10pm", monday)!,
+    parse("10pm ET", monday)!,
     "108",
     monday,
     true,
@@ -396,10 +399,21 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   assert.equal(modal.type, 9);
   await send(home, modal.data.custom_id, {
     type: 5,
-    time: "tomorrow 9:30 PM central",
+    time: "tomorrow 930",
   });
   await run();
   assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.match(card!.content, /Which time zone/);
+  const zone = button(1);
+  assert.match(zone, /zoneCT/);
+  await send(away, zone);
+  await run();
+  assert.equal(game().kickoffProposal?.zone, "");
+  await send(home, zone);
+  await run();
+  assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.equal(game().kickoffProposal?.zone, "America/Chicago");
+  assert.equal(game().scheduledKickoffAt, undefined);
   const latest = button(0);
   await send(away, original);
   await run();
@@ -431,4 +445,85 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   assert.equal(posts, 1);
   assert.deepEqual(unexpected, []);
   assert.doesNotMatch(JSON.stringify(row), /Tomorrow 8 PM Eastern/);
+});
+
+test("Conversational shorthand prompts for a zone, never a default kickoff", () => {
+  for (const s of [
+    "8 tonight?",
+    "830",
+    "9ish",
+    "Wanna run at 10?",
+    "You good for 930?",
+    "Let's shoot for 8:30",
+    "tomorrow around 9",
+    "8 pm",
+    "8?",
+  ]) {
+    const time = parse(s, monday);
+    assert.ok(time?.choices?.ET, s);
+    assert.equal(Object.keys(time.choices).length, 4);
+    assert.equal(time.zone, "");
+  }
+  assert.equal(parse("830 est", monday)?.at, "2026-12-22T01:30:00.000Z");
+  assert.equal(parse("730 central", monday)?.at, "2026-12-22T01:30:00.000Z");
+  assert.equal(parse("9ish", monday)?.wallLabel, "9:00 PM");
+  assert.equal(
+    parse("In 30 mins?", monday)?.at,
+    new Date(monday + 1800000).toISOString(),
+  );
+  assert.equal(parse("in 30", monday)?.choices, undefined);
+  assert.equal(
+    parse("8 tonight", Date.parse("2026-12-22T01:30:00Z"))?.choices?.ET,
+    undefined,
+  );
+  for (const text of [
+    "8-7",
+    "4th and 3",
+    "in 30 or 45",
+    "can't go in 30",
+    "9 points",
+    "bet 500",
+    "9 is too late",
+    "10 yards",
+    "in 300 minutes",
+    "8:99",
+    "tomorrow 730 or 8",
+  ])
+    assert.equal(parse(text, monday), null, text);
+});
+
+test("Floating chat time is not an instant or a vote until its author picks a zone", () => {
+  const { game } = fixture();
+  const floating = suggest(
+    game,
+    parse("830 tonight", monday)!,
+    "150",
+    monday,
+    false,
+    { user: away, side: "away" },
+  );
+  const card = kickoffCard(floating);
+  assert.match(card.content, /LSU, choose the zone.*8:30 PM/);
+  assert.doesNotMatch(card.content, /<t:/);
+  assert.equal(card.components[0].components.length, 4);
+  assert.equal(
+    vote(floating, "confirm", home, "home", "150", "151", monday),
+    floating,
+  );
+  assert.equal(
+    chooseZone(floating, "CT", home, "home", "152", monday),
+    floating,
+  );
+  assert.equal(
+    chooseZone(floating, "ET", away, "away", "153", monday + 6 * 3600000),
+    floating,
+  );
+  const selected = chooseZone(floating, "PT", away, "away", "154", monday);
+  assert.equal(selected.kickoffProposal?.at, "2026-12-22T04:30:00.000Z");
+  assert.equal(selected.scheduledKickoffAt, undefined);
+  assert.deepEqual(selected.kickoffProposal?.votes, {});
+  assert.equal(
+    vote(selected, "confirm", away, "away", "150", "155", monday),
+    selected,
+  );
 });

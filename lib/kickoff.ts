@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import type { GenesisPickMatchup as Game, SeasonData } from "./season";
 import { wagerClosed } from "./weeklyWager";
-import type { KickoffTime } from "./kickoffTime";
+import { zones, type KickoffTime } from "./kickoffTime";
 
 export type Side = "away" | "home";
 export type Proposal = KickoffTime & {
   id: string;
   last: string;
+  author?: string;
+  proposer?: Side;
   messageId?: string;
   votes: Partial<Record<Side, string>>;
   status: "pending" | "confirmed" | "declined" | "expired";
@@ -28,17 +30,20 @@ export function suggest(
   id: string,
   now: number,
   explicit = false,
+  source?: { user: string; side: Side },
 ): Game {
   const p = g.kickoffProposal;
   const at = Date.parse(time.at);
   if (
+    (time.choices && !source) ||
     !Number.isFinite(at) ||
     at <= now ||
     (!explicit && g.scheduledKickoffAt) ||
-    time.at === g.scheduledKickoffAt ||
+    (!time.choices && time.at === g.scheduledKickoffAt) ||
     (p &&
       (BigInt(id) <= BigInt(p.last) ||
         (p.at === time.at &&
+          !!p.choices === !!time.choices &&
           (p.status === "pending" || (!explicit && p.status === "declined")))))
   )
     return g;
@@ -46,6 +51,9 @@ export function suggest(
     ...g,
     kickoffProposal: {
       ...time,
+      ...(time.choices && source
+        ? { author: actor(id, source.user), proposer: source.side }
+        : {}),
       id,
       last: id,
       messageId: p?.messageId ?? g.kickoffScheduleMessageId,
@@ -54,6 +62,37 @@ export function suggest(
       dirty: true,
     },
   };
+}
+function actor(id: string, user: string) {
+  return createHash("sha256")
+    .update(id + "/" + user)
+    .digest("hex");
+}
+export function chooseZone(
+  g: Game,
+  code: string,
+  user: string,
+  side: Side,
+  event: string,
+  now: number,
+) {
+  const p = g.kickoffProposal;
+  if (
+    !p?.choices ||
+    p.status !== "pending" ||
+    p.author !== actor(p.id, user) ||
+    p.proposer !== side ||
+    !Object.hasOwn(p.choices, code) ||
+    !Object.hasOwn(zones, code)
+  )
+    return g;
+  return suggest(
+    g,
+    { at: p.choices[code], zone: zones[code] },
+    event,
+    now,
+    true,
+  );
 }
 export function vote(
   g: Game,
@@ -68,14 +107,13 @@ export function vote(
   if (
     !p ||
     p.status !== "pending" ||
+    (p.choices && action === "confirm") ||
     p.id !== revision ||
     Date.parse(p.at) <= now ||
     BigInt(eventId) <= BigInt(p.id)
   )
     return g;
-  const hash = createHash("sha256")
-    .update(p.id + "/" + user)
-    .digest("hex");
+  const hash = actor(p.id, user);
   const last = BigInt(p.last) > BigInt(eventId) ? p.last : eventId;
   if (action === "decline")
     return {
@@ -145,7 +183,7 @@ export function kickoffCard(g: Game) {
   const teams =
     clean(g.awayTeam) + (g.neutral ? " vs " : " at ") + clean(g.homeTeam);
   const label = new Intl.DateTimeFormat("en-US", {
-    timeZone: p.zone,
+    timeZone: p.zone || "UTC",
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -159,6 +197,49 @@ export function kickoffCard(g: Game) {
     g.scheduledKickoffAt && !confirmed && g.status === "open"
       ? "Current kickoff still stands · " + stamp(g.scheduledKickoffAt)
       : "";
+  const button = (action: string, style: number, label: string) => ({
+    type: 2,
+    style,
+    label,
+    custom_id: "gko:" + action + ":" + p.id,
+  });
+  if (pending && p.choices) {
+    const choices = p.choices;
+    const buttons = Object.keys(zones)
+      .filter((code) => Object.hasOwn(choices, code))
+      .map((code) => {
+        const iso = choices[code];
+        const day = new Intl.DateTimeFormat("en-US", {
+          weekday: "short",
+          timeZone: zones[code],
+        }).format(Date.parse(iso));
+        return button("zone" + code, 1, day + " · " + code);
+      });
+    return {
+      content: [
+        "🏈 **Which time zone? · " + teams + "**",
+        clean(p.proposer === "away" ? g.awayTeam : g.homeTeam) +
+          ", choose the zone you meant for **" +
+          p.wallLabel +
+          "**.",
+        "Both coaches will confirm the exact kickoff next.",
+        previous,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      allowed_mentions: { parse: [] },
+      components: [
+        { type: 1, components: buttons },
+        {
+          type: 1,
+          components: [
+            button("change", 2, "Suggest another time"),
+            button("decline", 2, "Dismiss"),
+          ],
+        },
+      ],
+    };
+  }
   const content = [
     (confirmed ? "✅" : "🏈") + " **" + title + " · " + teams + "**",
     pending || confirmed ? stamp(p.at) : "",
@@ -188,12 +269,6 @@ export function kickoffCard(g: Game) {
   ]
     .filter(Boolean)
     .join("\n");
-  const button = (action: string, style: number, label: string) => ({
-    type: 2,
-    style,
-    label,
-    custom_id: "gko:" + action + ":" + p.id,
-  });
   return {
     content,
     allowed_mentions: { parse: [] },

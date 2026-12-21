@@ -994,10 +994,11 @@ export async function POST(request: Request) {
   // Acknowledge immediately, then do Discord membership checks and the
   // version-guarded room write without racing Discord’s response deadline.
   function kickoffResponse(
-    action: "confirm" | "decline" | "propose",
+    action: "confirm" | "decline" | "propose" | "zone",
     revision?: string,
     message?: string,
-    time?: KickoffTime
+    time?: KickoffTime,
+    code?: string
   ) {
     const { id: eventId, token, guild_id: guild, channel_id: thread, application_id: app } = interaction;
     if (!memberRelease() || !snowflake(app) || app !== process.env.DISCORD_APPLICATION_ID?.trim() ||
@@ -1008,7 +1009,7 @@ export async function POST(request: Request) {
     const user = discordUserId;
     after(async () => {
       const content = await handleKickoff(admin, {
-        eventId, user, guild, thread, action, revision, message, time, roles: interaction.member?.roles,
+        eventId, user, guild, thread, action, revision, message, time, code, roles: interaction.member?.roles,
       }).catch(() => "Could not verify this kickoff. Check the thread and try again.");
       const response = await fetch("https://discord.com/api/v10/webhooks/" + app + "/" + token + "/messages/@original", {
         method: "PATCH", redirect: "error", signal: AbortSignal.timeout(4000),
@@ -1031,18 +1032,19 @@ export async function POST(request: Request) {
           custom_id: "gko:offer:" + revision + ":" + message,
           title: "Suggest another kickoff",
           components: [{ type: 1, components: [{
-            type: 4, custom_id: "time", label: "Day and time (Eastern if omitted)",
+            type: 4, custom_id: "time", label: "Day and time (zone optional)",
             style: 1, placeholder: "Tomorrow 8:30 PM CT", required: true, max_length: 80,
           }] }],
         },
       });
+      if (/^zone[ECMP]T$/.test(action)) return kickoffResponse("zone", revision, message, undefined, action.slice(4));
       if (action === "confirm" || action === "decline")
         return kickoffResponse(action, revision, message);
     }
     if (interaction.type === 5 && action === "offer" && snowflake(origin) && (!message || origin === message)) {
       const value = interaction.data?.components?.flatMap(r => r.components ?? []).find(c => c.custom_id === "time")?.value;
       const time = parseKickoffChat(value ?? "", Date.now());
-      if (!time) return ephemeral("Enter one future time with AM or PM, like tomorrow 8:30 PM ET. For a date, use /schedule.");
+      if (!time) return ephemeral("Enter one future time, like tomorrow 830, 9 PM ET or in 30 mins. For a date, use /schedule.");
       return kickoffResponse("propose", revision, origin, time);
     }
     return ephemeral("Use the latest kickoff card in the matchup thread.");

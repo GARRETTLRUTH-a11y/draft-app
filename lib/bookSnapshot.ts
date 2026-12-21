@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import { buildGenesisLine } from "./genesisLines";
 import { signedAwayLine } from "./genesisPicks";
 import { teamKey, weekNumber } from "./dynasty";
@@ -62,6 +63,8 @@ export function buildBook(
       game.season !== season ||
       game.kind !== "user_vs_user" ||
       w === null ||
+      cpuAt(room, game.away.team, w + 1) ||
+      cpuAt(room, game.home.team, w + 1) ||
       w > 15 ||
       week === null ||
       w > week

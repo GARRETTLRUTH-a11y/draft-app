@@ -1,3 +1,5 @@
+import { seedHouston, cpuAt } from "../lib/autopilot.ts";
+import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
 import { createHash } from "node:crypto";
 import { sportsCenterEdition } from "../lib/sportsCenterCard.ts";
 import { bonusFeed } from "../lib/bonusFeed.ts";
@@ -29,6 +31,17 @@ export async function checkFeeds(room, env) {
       );
     }
   };
+  await check("CPU", () => {
+    const prospective = seedHouston(room);
+    const report = buildWeeklyPreview(prospective, snap, league);
+    return [
+      cpuAt(room, "Houston", room.currentWeek),
+      cpuAt(prospective, "Houston", room.currentWeek),
+      report.details.verified,
+      report.details.games.filter((g) => g.override).length,
+      prospective.genesisPicks?.matchups.filter((m) => m.cpuOnly).length,
+    ];
+  });
   await check("rankings", () => {
     const n = buildNews(room, snap, league);
     return [
@@ -42,6 +55,13 @@ export async function checkFeeds(room, env) {
   await check("recruiting", async () => {
     const d = buildCenter(await recruitingFrom(source), room, league);
     center = d;
+    await check("classes", () =>
+      d.tables.map((t) => [
+        t.week,
+        t.rows.length,
+        t.rows.filter((r) => r.change !== null).length,
+      ]),
+    );
     return [
       d.rows.length,
       d.ranks.length,

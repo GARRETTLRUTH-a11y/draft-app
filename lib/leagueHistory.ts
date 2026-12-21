@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import { teamKey, weekNumber, ReviewError } from "./dynasty";
 import { inaugural, type HistorySource } from "./historySource";
 import type { SeasonData } from "./season";
@@ -76,7 +77,7 @@ export function leagueHistory(
     superseded: 0,
   };
   const voided = (room.genesisPicks?.matchups ?? []).filter(
-    (m) => m.status === "voided",
+    (m) => !m.cpuOnly && m.status === "voided",
   );
   const apiYears = new Set(archive.seasons.map((s) => s.year));
   const candidates: Result[] = [];
@@ -158,6 +159,12 @@ export function leagueHistory(
         continue;
       const a = side(g.away),
         b = side(g.home);
+      if (yr === room.seasonYear)
+        for (const school of [a, b])
+          if (cpuAt(room, school.team, w + 1)) {
+            school.human = false;
+            school.coach = null;
+          }
       if (
         yr === season &&
         ![a, b].some((t) => t.human && current.has(teamKey(t.team)))

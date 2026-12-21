@@ -1,4 +1,5 @@
 "use client";
+import { cpuAt } from "@/lib/autopilot";
 import { SchoolName } from "@/components/School";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -90,6 +91,7 @@ export function readyLabel(
 }
 
 type Controls = {
+  cpu?: (p: SeasonPlayer, enable: boolean) => void;
   mark: (player: SeasonPlayer, ready: boolean) => void;
   flag: (player: SeasonPlayer, flag: "onVacation" | "noResponse24h") => void;
 };
@@ -113,11 +115,13 @@ export function TeamReadiness({
   const manual = new Set(readyPlayerIdsForWeek(room, week));
   const teams = room.players
     .map((p) => {
-      const status = readyLabel(room, p, feed);
+      const cpu = cpuAt(room, p.team, week);
+      const status = cpu ? "" : readyLabel(room, p, feed);
       const extension = room.extensionRequests.find(
         (r) => r.week === week && r.playerId === p.id,
       );
       const flags = [
+        cpu ? "CPU* · Autopilot" : "",
         p.onVacation ? "Vacation" : "",
         p.noResponse24h ? "No response 24h+" : "",
         extension
@@ -130,13 +134,13 @@ export function TeamReadiness({
                 : "")
           : "",
       ].filter(Boolean);
-      return { p, status, flags };
+      return { p, status, flags, cpu };
     })
     .sort((a, b) => (a.p.team || a.p.name).localeCompare(b.p.team || b.p.name));
   const tabs = {
     All: teams,
     Waiting: teams.filter(
-      (t) => !t.status && !t.p.onVacation && !t.p.noResponse24h,
+      (t) => !t.cpu && !t.status && !t.p.onVacation && !t.p.noResponse24h,
     ),
     Ready: teams.filter((t) => t.status),
     Flagged: teams.filter((t) => t.flags.length),
@@ -147,7 +151,7 @@ export function TeamReadiness({
       <div className="rt-head">
         <h2>{controls ? "Manage check-ins" : "Team check-ins"}</h2>
         <strong>
-          {tabs.Ready.length}/{teams.length} ready
+          {tabs.Ready.length}/{teams.filter((t) => !t.cpu).length} ready
         </strong>
       </div>
       <p>
@@ -164,7 +168,9 @@ export function TeamReadiness({
         <p>
           Mark RTA for a coach or tap a flag to toggle it. Vacation and no
           response count as accounted for. Clearing RTA leaves in-game readiness
-          intact.
+          intact.{" "}
+          {controls.cpu &&
+            "CPU* removes this school from PvP betting and check-ins for the rest of the season. Set autopilot in the game separately."}
         </p>
       )}
       <div className="rt-tabs" role="group" aria-label="Filter teams">
@@ -181,8 +187,21 @@ export function TeamReadiness({
       </div>
       {message && <p role="status">{message}</p>}
       <div className="rt-grid">
-        {visible.map(({ p, status, flags }) => (
-          <article key={p.id} className={status ? "rt-done" : ""}>
+        {visible.map(({ p, status, flags, cpu }) => (
+          <article
+            key={p.id}
+            className={
+              p.noResponse24h
+                ? "rt-missing"
+                : p.onVacation
+                  ? "rt-away"
+                  : cpu
+                    ? "rt-auto"
+                    : status
+                      ? "rt-done"
+                      : ""
+            }
+          >
             <div className="rt-row">
               <div>
                 <h3>
@@ -195,11 +214,13 @@ export function TeamReadiness({
               </div>
               <div>
                 <b>
-                  {status
-                    ? "✓ Ready"
-                    : p.onVacation || p.noResponse24h
-                      ? "Accounted for"
-                      : "Waiting"}
+                  {cpu
+                    ? "CPU*"
+                    : status
+                      ? "✓ Ready"
+                      : p.onVacation || p.noResponse24h
+                        ? "Accounted for"
+                        : "Waiting"}
                 </b>
                 {status && <small>{status}</small>}
               </div>
@@ -222,7 +243,7 @@ export function TeamReadiness({
                 <button
                   type="button"
                   aria-pressed={manual.has(p.id)}
-                  disabled={busy}
+                  disabled={busy || cpu}
                   onClick={() => controls.mark(p, !manual.has(p.id))}
                 >
                   {manual.has(p.id) ? "Clear RTA" : "Mark RTA"}
@@ -243,6 +264,16 @@ export function TeamReadiness({
                 >
                   No response 24h+
                 </button>
+                {controls.cpu && p.team && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={cpu}
+                    onClick={() => controls.cpu?.(p, !cpu)}
+                  >
+                    {cpu ? "CPU* · Restore user" : "Set CPU*"}
+                  </button>
+                )}
               </div>
             )}
           </article>

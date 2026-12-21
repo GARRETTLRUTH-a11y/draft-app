@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type { Game, GameSide } from "cfb27-dynasty";
 import {
   gameLine,
@@ -16,7 +17,11 @@ import type { readSnapshot } from "./readDynasty";
 import { weeklyReport } from "./weeklyReport";
 
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
-export type Fixture = WeekGame & { kind: "PvP" | "CPU"; cpu?: "away" | "home" };
+export type Fixture = WeekGame & {
+  kind: "PvP" | "CPU";
+  cpu?: "away" | "home";
+  override?: boolean;
+};
 const plain = (s: string) => s.replace(/[<>@\r\n*_|`~]/g, " ").trim();
 
 // Only project forward within one regular season. The original room, including
@@ -130,6 +135,13 @@ export function buildWeeklyPreview(
         continue;
       const a = match(g.away),
         h = match(g.home);
+      const ao = cpuAt(room, g.away.team, week + 1),
+        ho = cpuAt(room, g.home.team, week + 1);
+      if (
+        (ao && (ho || g.home.user_id === -1)) ||
+        (ho && g.away.user_id === -1)
+      )
+        continue;
       const kind =
         g.kind === "user_vs_user"
           ? "PvP"
@@ -144,10 +156,10 @@ export function buildWeeklyPreview(
           : !(
               (a &&
                 g.home.user_id === -1 &&
-                !rowsByTeam.has(teamKey(g.home.team))) ||
+                (ho || !rowsByTeam.has(teamKey(g.home.team)))) ||
               (h &&
                 g.away.user_id === -1 &&
-                !rowsByTeam.has(teamKey(g.away.team)))
+                (ao || !rowsByTeam.has(teamKey(g.away.team))))
             ))
       ) {
         const reason = !kind
@@ -188,8 +200,17 @@ export function buildWeeklyPreview(
       const item: Fixture = {
         away: a?.team || g.away.team,
         home: h?.team || g.home.team,
-        kind,
-        cpu: kind === "CPU" ? (a ? "home" : "away") : undefined,
+        kind: ao || ho ? "CPU" : kind,
+        ...(ao || ho ? { override: true } : {}),
+        cpu: ao
+          ? "away"
+          : ho
+            ? "home"
+            : kind === "CPU"
+              ? a
+                ? "home"
+                : "away"
+              : undefined,
         final: g.played ? g.away.score + "–" + g.home.score : null,
       };
       if (conflict.has(key)) continue;
@@ -243,12 +264,14 @@ export function buildWeeklyPreview(
       ...r,
       changed,
       previousOverall: player.overallRating,
-      game: game
-        ? (game.home === r.team ? "vs " + game.away : "at " + game.home) +
-          (game.final ? " · Final" : " · " + game.kind)
-        : bye
-          ? "Bye"
-          : "No confirmed game",
+      game: r.cpuOnly
+        ? "CPU*"
+        : game
+          ? (game.home === r.team ? "vs " + game.away : "at " + game.home) +
+            (game.final ? " · Final" : " · " + game.kind)
+          : bye
+            ? "Bye"
+            : "No confirmed game",
       waiting: !r.note && !r.roomReady && r.eaReady === false,
     };
   });
@@ -264,11 +287,12 @@ export function buildWeeklyPreview(
   const mappedCount = mapped.length;
   const unmatched = people.length - mappedCount;
   const projected = summary.ready + summary.additions;
+  const activeCount = coaches.filter((c) => !c.cpuOnly).length;
   const verified =
     unresolved === 0 &&
     mappedCount === coaches.length &&
     !unmatched &&
-    (games.length > 0 || coaches.every((r) => r.game === "Bye"));
+    (games.length > 0 || coaches.every((r) => r.cpuOnly || r.game === "Bye"));
   if (unresolved)
     review.warnings.push(
       unresolved +
@@ -283,7 +307,7 @@ export function buildWeeklyPreview(
     verified &&
     active === 0 &&
     !summary.holds &&
-    projected === coaches.length &&
+    projected === activeCount &&
     !uncertain.length;
   const advance = view.advanceWindow
     ? plain(formatAdvanceWindow(view.advanceWindow))
@@ -291,7 +315,14 @@ export function buildWeeklyPreview(
   const name = "Genesis Dynasty · " + year + " · Week " + ea;
   const recap = ea > 0 ? gamesFor(ea - 1).games.filter((g) => g.final) : [];
   const bullets = (list: Fixture[]) =>
-    list.map((g) => "• " + plain(gameLine(g)) + " (" + g.kind + ")");
+    list.map(
+      (g) =>
+        "• " +
+        plain(gameLine(g)) +
+        " (" +
+        (g.override ? "CPU\\*" : g.kind) +
+        ")",
+    );
   const message = (lines: string[]) => lines.filter(Boolean).join("\n");
   const caution = verified
     ? ""
@@ -316,7 +347,7 @@ export function buildWeeklyPreview(
       "**" + name + "**",
       projected +
         " of " +
-        coaches.length +
+        activeCount +
         (ahead ? " ready for this week" : " ready across EA and RTA"),
       advance ? "Advance window · " + advance : "",
       waiting.length

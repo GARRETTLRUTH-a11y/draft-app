@@ -1,5 +1,6 @@
 "use client";
 
+import { cpuAt } from "@/lib/autopilot";
 import { leagueOrigin } from "@/lib/leagueShare";
 import Link from "next/link";
 import { PlayerNav } from "@/components/hub/PlayerNav";
@@ -663,15 +664,16 @@ export default function SeasonRoomPage() {
   const combinedReadyIds = useMemo(() => {
     const ids = new Set(readyPlayerIds);
     for (const p of players) if (p.team && feed?.readyTeams?.includes(p.team)) ids.add(p.id);
+    if (seasonData) for (const p of players) if (cpuAt(seasonData, p.team, seasonData.currentWeek)) ids.delete(p.id);
     return ids;
-  }, [readyPlayerIds, players, feed]);
+  }, [readyPlayerIds, players, feed, seasonData]);
 
   // Ready count for display/gating purposes -- vacation and no-response
   // flags count as accounted-for even though the player never clicked
   // ready, so the badge/advance gate don't wait on them.
   const effectiveReadyCount = useMemo(
-    () => players.filter((player) => isPlayerAccountedFor(player, combinedReadyIds)).length,
-    [players, combinedReadyIds]
+    () => players.filter((player) => (seasonData && cpuAt(seasonData, player.team, seasonData.currentWeek)) || isPlayerAccountedFor(player, combinedReadyIds)).length,
+    [players, combinedReadyIds, seasonData]
   );
 
   const pendingRequests = useMemo(
@@ -2552,6 +2554,29 @@ export default function SeasonRoomPage() {
       setMessage(ready ? `Marked ${player.name} ready.` : `Cleared RTA for ${player.name}.`);
   }
 
+  async function toggleCpu(player: SeasonPlayer, enabled: boolean) {
+    if (!season || !seasonData || !player.team || !showCommissionerControls || !genesis || isSaving) return;
+    const prompt = enabled
+      ? "Set " + player.team + " to CPU* through season end? This excludes the team from check-ins and voids its current and future ungraded PvP lines, releasing pending stakes. Set autopilot separately on console."
+      : "Restore " + player.team + " as a user starting this week? Voided lines will stay void.";
+    if (!window.confirm(prompt)) return;
+    setIsSaving(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw Error();
+      const res = await fetch("/api/genesis/autopilot", {
+        method: "POST", headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ player: player.id, team: player.team, enabled, year: seasonData.seasonYear, stage: seasonData.currentWeek, version: season.updated_at }),
+      });
+      await refreshRta(season.id, season.updated_at);
+      setMessage(res.ok ? player.team + (enabled ? " is now CPU*." : " is back under user control.") : res.status === 409 ? "Room changed. Check the current week and try again." : "Could not update team control.");
+    } catch {
+      setMessage("Could not verify team control. Refresh to check the current setting.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function togglePlayerFlag(player: SeasonPlayer, flag: "noResponse24h" | "onVacation") {
     if (!showCommissionerControls && !showCoAdminControls) return;
     const next = !player[flag];
@@ -3330,9 +3355,9 @@ export default function SeasonRoomPage() {
         {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room={!playerView} />}
         {genesis && showCommissionerControls && (
           <details id="rta" className="rt-manage">
-            <summary>Manage RTA · Vacation · No response</summary>
+            <summary>Manage RTA · Vacation · No response · CPU*</summary>
             <TeamReadiness room={seasonData} feed={feed} mine={myPlayer?.id} busy={isSaving}
-              controls={{mark:hostSetPlayerReady,flag:togglePlayerFlag}} message={message} />
+              controls={{mark:hostSetPlayerReady,flag:togglePlayerFlag,cpu:toggleCpu}} message={message} />
           </details>
         )}
         {playerView && message && <div className="pl-feedback" role="status">{message}</div>}

@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type { Game, Standing } from "cfb27-dynasty";
 import { ReviewError, teamKey, weekNumber } from "./dynasty";
 import type { readSnapshot } from "./readDynasty";
@@ -22,7 +23,7 @@ function describe(s: Standing) {
 // The legacy room can be a week behind. Use one version of the EA season for
 // the record, the current matchup and the scores, without projecting advances.
 export function buildTeams(
-  room: Pick<SeasonData, "seasonYear" | "players">,
+  room: Pick<SeasonData, "seasonYear" | "players" | "cpuTerms">,
   snapshot: Snapshot,
   expected: number,
   now = Date.now(),
@@ -126,6 +127,9 @@ export function buildTeams(
             ? { won: us.score > them.score, us: us.score, them: them.score }
             : null;
         const other = names.get(teamKey(them.team));
+        const stage = number === null ? g.week : number + 1;
+        const autopilot = cpuAt(room, them.team, stage),
+          ownCpu = cpuAt(room, name, stage);
         return [
           {
             id: g.key,
@@ -139,12 +143,17 @@ export function buildTeams(
             opponent: other || them.team,
             related: !!other,
             stats: opponent ? describe(opponent) : null,
-            kind:
-              g.kind === "user_vs_user"
-                ? "PvP"
-                : them.user_id === -1
-                  ? "CPU"
-                  : "User",
+            autopilot,
+            ownCpu,
+            kind: autopilot
+              ? "CPU"
+              : ownCpu && them.user_id >= 0
+                ? "User"
+                : g.kind === "user_vs_user"
+                  ? "PvP"
+                  : them.user_id === -1
+                    ? "CPU"
+                    : "User",
             played: g.played,
             score,
           },
@@ -159,6 +168,7 @@ export function buildTeams(
     return {
       ...describe(school),
       name,
+      cpu: cpuAt(room, name, (week ?? 0) + 1),
       ready,
       games,
       nextId: next?.id ?? null,

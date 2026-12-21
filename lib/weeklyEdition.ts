@@ -1,3 +1,4 @@
+import { classLines } from "./classMovement";
 import type { WeeklyAwards } from "./weeklyAwards";
 import { weekNumber } from "./dynasty";
 import type { Center } from "./recruiting";
@@ -24,6 +25,7 @@ export function weeklyEdition(
   awards?: WeeklyAwards | null,
   limit = 1680,
   openerOnly = false,
+  classesAttached = false,
 ) {
   const lines: string[] = [];
   if (!news.fresh) return "";
@@ -152,7 +154,21 @@ export function weeklyEdition(
     const best = center.ranks.find(
       (c) => c.genesis && c.rank > 0 && c.commits > 0,
     );
-    if (best && weekNumber(center.classWeek, news.season) === news.week)
+    const table = center.tables?.find((t) => t.week === news.week);
+    if (table && !classesAttached)
+      lines.push(
+        "**Week " +
+          table.week +
+          " · Top " +
+          table.rows.length +
+          " user classes · National rank (weekly change)**\n" +
+          classLines(table).join("\n"),
+      );
+    else if (
+      !classesAttached &&
+      best &&
+      weekNumber(center.classWeek, news.season) === news.week
+    )
       lines.push(
         "Top Genesis class · " +
           clean(best.name) +
@@ -188,7 +204,9 @@ export function weeklyEdition(
   // Keep the check-in controls and links intact if a recap nears Discord's message limit.
   const summary: string[] = [];
   let left = limit - links.length;
-  for (const line of lines.flatMap((item) => item.split("\n"))) {
+  for (const line of lines.flatMap((item) =>
+    item.includes("user classes · National rank") ? [item] : item.split("\n"),
+  )) {
     if (line.length + 1 > left) break;
     summary.push(line);
     left -= line.length + 1;

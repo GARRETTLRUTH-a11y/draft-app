@@ -1,3 +1,4 @@
+import { classLines } from "./classMovement";
 import { leagueOrigin } from "./leagueShare";
 import { weekNumber } from "./dynasty";
 import {
@@ -167,6 +168,14 @@ export function sportsCenterEdition(
     center.season === news.season &&
     center.version === news.version
   ) {
+    const table = center.tables?.find((t) => t.week === week);
+    if (table)
+      add(
+        "🎓  Top " +
+          table.rows.length +
+          " user classes · National rank (weekly change)",
+        classLines(table),
+      );
     const moves = center.news
       .filter(
         (e) => weekNumber(e.period, center.season) === week && e.destination,

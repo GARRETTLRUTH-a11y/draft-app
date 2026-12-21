@@ -1,6 +1,7 @@
 "use client";
 
-import { rosterCheck } from "@/lib/playerWeek";
+import { cpuAt, cpuMatch } from "@/lib/autopilot";
+import { activeRoster } from "@/lib/playerWeek";
 import { Scores, ScheduleKey } from "@/components/School";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -116,13 +117,19 @@ export function Hub({
     return () => window.removeEventListener("hashchange", navigate);
   }, [start]);
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
+  const activePlayers = room.players.filter(
+    (p) => !cpuAt(room, p.team, room.currentWeek),
+  );
   const snapshot = memberWeek ?? currentDynastyWeek(room, week);
   const ready =
     memberWeek?.ready ??
-    room.readyPlayerIdsByWeek[room.currentWeek]?.length ??
+    room.readyPlayerIdsByWeek[room.currentWeek]?.filter((id) =>
+      activePlayers.some((p) => p.id === id),
+    ).length ??
     0;
   const matches = (room.genesisPicks?.matchups ?? []).filter(
     (m) =>
+      !cpuMatch(room, m) &&
       m.seasonYear === room.seasonYear &&
       (m.seasonWeek != null
         ? m.seasonWeek === room.currentWeek
@@ -140,7 +147,7 @@ export function Hub({
       status:
         ready +
         " of " +
-        room.players.length +
+        activePlayers.length +
         " ready" +
         (genesis ? (memberWeek ? " · RTA + game" : " · RTA only") : ""),
     },
@@ -178,7 +185,7 @@ export function Hub({
         ),
     )
     .map((g) => ({ ...g, match: null }));
-  const assigned = rosterCheck(room.players);
+  const assigned = activeRoster(room);
   const list = [...games, ...extra].sort(
     (a, b) =>
       Number(!!b.match?.isGameOfWeek) - Number(!!a.match?.isGameOfWeek) ||
@@ -321,7 +328,7 @@ export function Hub({
                     <b />
                     <span>
                       <Icon name="people" />
-                      {room.players.length} coaches
+                      {activePlayers.length} coaches
                     </span>
                   </div>
                   {commissioner ? (
@@ -372,7 +379,7 @@ export function Hub({
                             style={{
                               width:
                                 (100 * ready) /
-                                  Math.max(1, room.players.length) +
+                                  Math.max(1, activePlayers.length) +
                                 "%",
                             }}
                           />
@@ -410,9 +417,17 @@ export function Hub({
                     }
                   >
                     <div className="gh-pair">
-                      <Team name={away} player={!!match || assigned(away)} />
+                      <Team
+                        auto={cpuAt(room, away, room.currentWeek)}
+                        name={away}
+                        player={!!match || assigned(away)}
+                      />
                       <small>at</small>
-                      <Team name={home} player={!!match || assigned(home)} />
+                      <Team
+                        auto={cpuAt(room, home, room.currentWeek)}
+                        name={home}
+                        player={!!match || assigned(home)}
+                      />
                     </div>
                     <div className="gh-line">
                       {match?.isGameOfWeek && (

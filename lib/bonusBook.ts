@@ -1,3 +1,4 @@
+import { cpuMatch } from "./autopilot";
 import type { HistoryEntry, HeismanRank } from "cfb27-dynasty";
 import type { TeamDashboard } from "./teamDashboard";
 import type { SeasonData, GenesisPickMatchup as Match } from "./season";
@@ -57,7 +58,14 @@ export function futureOptions(feed: BonusFeed, team: string) {
     conference = "",
     player = "",
   ) {
-    if (!school || teamKey(school) === teamKey(team)) return;
+    if (
+      !school ||
+      feed.board.teams.some(
+        (s) => s.cpu && teamKey(s.name) === teamKey(school),
+      ) ||
+      teamKey(school) === teamKey(team)
+    )
+      return;
     options.push({
       kind,
       id: [
@@ -177,7 +185,10 @@ function settle(t: BonusTicket, room: SeasonData, feed: BonusFeed | null) {
 }
 function weeklyMatches(room: SeasonData) {
   return (room.genesisPicks?.matchups ?? []).filter(
-    (m) => m.seasonYear === room.seasonYear && m.status !== "voided",
+    (m) =>
+      !cpuMatch(room, m) &&
+      m.seasonYear === room.seasonYear &&
+      m.status !== "voided",
   );
 }
 function spreadRows(m: Match) {

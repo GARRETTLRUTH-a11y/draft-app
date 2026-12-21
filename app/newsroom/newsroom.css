@@ -436,3 +436,6 @@
     gap: 3px;
   }
 }
+.nr-hero h1 span.gd-school[data-side="player"] {
+  color: #fff;
+}

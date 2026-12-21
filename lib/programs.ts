@@ -111,6 +111,7 @@ export function recruitEdition(c: Center, week: number) {
       stage,
     }));
   return {
+    classes: c.tables?.find((t) => t.week === week),
     moves: moves.map(({ headline, stars, kind, position }) => ({
       headline,
       stars,

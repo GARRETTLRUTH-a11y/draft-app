@@ -1,3 +1,5 @@
+import { cpuAt } from "@/lib/autopilot";
+import { weekNumber } from "@/lib/dynasty";
 import { refreshRatings } from "@/lib/refreshRatings";
 import { saveSeason } from "@/lib/saveSeason";
 import { NextResponse } from "next/server";
@@ -86,6 +88,10 @@ export async function POST(request: Request) {
       formatWeekLabel(seasonData.currentWeek);
     const seasonYear = payload.seasonYear ?? seasonData.seasonYear;
 
+    const stageNumber = (weekNumber(stage, seasonData.seasonYear) ?? seasonData.currentWeek - 1) + 1;
+    if ([awayTeam, homeTeam].some(team => cpuAt(seasonData, team, seasonData.currentWeek) || cpuAt(seasonData, team, stageNumber))) {
+      return NextResponse.json({ error: "CPU* matchups are excluded from PvP lines and threads." }, { status: 409 });
+    }
     if (stage.length > 80) {
       return NextResponse.json(
         { error: "Stage/bowl name must be 80 characters or fewer." },

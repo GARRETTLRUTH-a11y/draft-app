@@ -30,12 +30,14 @@ export function TeamLogo({ name, size = 24 }: { name: string; size?: number }) {
 }
 export function SchoolName({
   name,
+  auto,
   player,
   rank,
   size,
   board = false,
 }: {
   name: string;
+  auto?: boolean;
   player?: boolean;
   rank?: number | null;
   size?: number;
@@ -50,6 +52,7 @@ export function SchoolName({
       <span className="gd-label">
         {rank ? "#" + rank + " " : ""}
         {name}
+        {auto ? " CPU*" : ""}
       </span>
     </span>
   );
@@ -93,20 +96,23 @@ export function Scores({
 export function Matchup({
   away,
   home,
+  override,
   awayPlayer = true,
   homePlayer = true,
   separator = "at",
 }: {
   away: string;
   home: string;
+  override?: "away" | "home";
   awayPlayer?: boolean;
   homePlayer?: boolean;
   separator?: string;
 }) {
   return (
     <>
-      <SchoolName name={away} player={awayPlayer} /> {separator}{" "}
-      <SchoolName name={home} player={homePlayer} />
+      <SchoolName auto={override === "away"} name={away} player={awayPlayer} />{" "}
+      {separator}{" "}
+      <SchoolName auto={override === "home"} name={home} player={homePlayer} />
     </>
   );
 }
@@ -121,6 +127,7 @@ export function ScheduleKey() {
 export function FixtureNames({ game: g }: { game: Fixture }) {
   return (
     <Matchup
+      override={g.override ? g.cpu : undefined}
       away={g.away}
       home={g.home}
       awayPlayer={g.cpu !== "away"}

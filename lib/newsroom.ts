@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type { Game, GameSide, Standing } from "cfb27-dynasty";
 import type { SeasonData } from "./season";
 import type { readSnapshot } from "./readDynasty";
@@ -24,6 +25,7 @@ type Side = {
   score: number;
   poll: number | null;
   player: boolean;
+  auto?: boolean;
 };
 type Final = {
   week: number;
@@ -77,6 +79,7 @@ export const scoreLine = (g: Final) => {
   return label(w) + " " + w.score + "–" + l.score + " " + label(l);
 };
 function completed(
+  room: SeasonData,
   snap: Snapshot,
   week: number,
   names: Map<number, string>,
@@ -140,13 +143,23 @@ function completed(
     if (conflicts.has(key)) continue;
     const away = side(g.away, names),
       home = side(g.home, names);
+    const stage = weekNumber(g.displayed_week, season)! + 1;
+    for (const s of [away, home])
+      if (cpuAt(room, s.name, stage)) {
+        s.player = false;
+        s.auto = true;
+      }
     const [w, l] = away.score > home.score ? [away, home] : [home, away];
     finals.push({
       week: weekNumber(g.displayed_week, season)!,
       away,
       home,
       pvp:
-        g.kind === "user_vs_user" && names.has(away.key) && names.has(home.key),
+        g.kind === "user_vs_user" &&
+        away.player &&
+        home.player &&
+        names.has(away.key) &&
+        names.has(home.key),
       upset: !!l.poll && (!w.poll || w.poll > l.poll),
     });
   }
@@ -203,6 +216,7 @@ function rank(schools: School[], all: Final[], through: number) {
             opponent: other.name,
             player: us.player,
             opponentPlayer: other.player,
+            opponentAuto: other.auto,
             home: g.home.key === id,
             won,
             us: us.score,
@@ -282,7 +296,13 @@ function inputs(
       .filter((e) => e.status === "void" || e.status === "review")
       .map((e) => e.id),
   );
-  const { finals, skipped, issues } = completed(snap, week, names, excluded);
+  const { finals, skipped, issues } = completed(
+    room,
+    snap,
+    week,
+    names,
+    excluded,
+  );
   // A void is an intentional exclusion. Compare with the provider's full
   // record only when both sides and the exact win/loss outcome reconcile.
   const voided = book.events
@@ -291,6 +311,7 @@ function inputs(
   const explained = new Set<string>();
   if (voided.length) {
     const withVoids = completed(
+      room,
       snap,
       week,
       names,
@@ -653,7 +674,13 @@ export function headlines(center: Center) {
       headline: p.name + " lists " + p.targets.length + " Genesis schools",
       detail: p.stars + "★ " + p.pos + " · " + p.targets.join(", "),
     }));
-  return { period: center.boardWeek, recent, commits, battles };
+  return {
+    period: center.boardWeek,
+    recent,
+    commits,
+    battles,
+    classes: center.tables?.[0],
+  };
 }
 export type News = ReturnType<typeof buildNews>;
 export type NewsFeed = News & {

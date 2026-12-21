@@ -1,7 +1,8 @@
 import { gameLine, type Review } from "./dynasty";
 
 export function weeklyReport(review: Review) {
-  const { rows, week, queue } = review;
+  const { week, queue } = review;
+  const rows = review.rows.filter((r) => !r.cpuOnly);
   const ready = rows.filter((r) => r.roomReady).length;
   const additions = rows.filter((r) => r.eligible).length;
   const holds = rows.filter((r) => r.note);

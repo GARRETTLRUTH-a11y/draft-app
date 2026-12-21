@@ -1,4 +1,5 @@
 "use client";
+import { cpuMatch } from "@/lib/autopilot";
 import { SchoolName, Score } from "@/components/School";
 import { WagerEditor } from "./WagerEditor";
 import { useEffect, useState } from "react";
@@ -30,8 +31,16 @@ export type Live = {
   guild?: string;
   genesis?: boolean;
 };
-export function Team({ name, player }: { name: string; player?: boolean }) {
-  return <SchoolName name={name} player={player} board />;
+export function Team({
+  name,
+  player,
+  auto,
+}: {
+  name: string;
+  player?: boolean;
+  auto?: boolean;
+}) {
+  return <SchoolName name={name} auto={auto} player={player} board />;
 }
 export function Draft({
   room,
@@ -428,7 +437,9 @@ export function Picks({
     const timer = window.setTimeout(() => setNotice(""), 5500);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  const all = room.genesisPicks?.matchups || [];
+  const all = (room.genesisPicks?.matchups || []).filter(
+    (m) => !cpuMatch(room, m),
+  );
   const selected = all.find((m) => encodeURIComponent(m.id) === target);
   const [tab, setTab] = useState(
     live?.genesis && target === "leaderboard"

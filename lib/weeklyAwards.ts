@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type { Game, GameSide } from "cfb27-dynasty";
 import { teamKey, weekNumber, ReviewError } from "./dynasty";
 import type { connectDynasty, snapshotFrom } from "./readDynasty";
@@ -217,10 +218,16 @@ export async function readWeeklyAwards(
       !["user_vs_user", "user_vs_cpu"].includes(g.kind)
     )
       continue;
-    const group = g.kind === "user_vs_user" ? pvp : cpu;
+    const group =
+      g.kind === "user_vs_user" &&
+      ![g.home, g.away].some((s) => cpuAt(room, s.team, week + 1))
+        ? pvp
+        : cpu;
     const eligible = new Map<number, string>();
     const human = (s: GameSide) =>
-      s.user_id >= 0 && s.user_name?.toLowerCase() !== "pc-sync-01";
+      !cpuAt(room, s.team, week + 1) &&
+      s.user_id >= 0 &&
+      s.user_name?.toLowerCase() !== "pc-sync-01";
     for (const side of [g.away, g.home]) {
       if (!human(side)) continue;
       const school = news.rankings.find(

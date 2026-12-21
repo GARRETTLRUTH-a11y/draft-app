@@ -1,3 +1,4 @@
+import { cpuAt, cpuMatch } from "./autopilot";
 import { teamKey, type WeekGame } from "./dynasty";
 import {
   formatWeekLabel,
@@ -63,6 +64,11 @@ export function rosterCheck(players: readonly { team?: string | null }[]) {
   return (school: string) => teams.has(teamKey(school));
 }
 
+export function activeRoster(room: SeasonData) {
+  return rosterCheck(
+    room.players.filter((p) => !cpuAt(room, p.team, room.currentWeek)),
+  );
+}
 export function schedule(
   room: SeasonData,
   games: WeekGame[],
@@ -70,11 +76,11 @@ export function schedule(
   viewer?: string,
 ) {
   const matches = (room.genesisPicks?.matchups ?? []).filter(
-    (m) => thisWeek(room, m) && m.status !== "voided",
+    (m) => thisWeek(room, m) && !cpuMatch(room, m) && m.status !== "voided",
   );
   const key = (a: string, h: string) =>
     [teamKey(a), teamKey(h)].sort().join("|");
-  const assigned = rosterCheck(room.players);
+  const assigned = activeRoster(room);
   const rows = new Map<
     string,
     WeekGame & { pvp: boolean; match?: GenesisPickMatchup }

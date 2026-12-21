@@ -1,4 +1,5 @@
 "use client";
+import { ClassLeaders } from "@/components/ClassLeaders";
 import {
   Score as Points,
   SchoolName,
@@ -412,7 +413,11 @@ function Breakdown({ t }: { t: Row }) {
           <small>W{g.week}</small>
           <div>
             {g.home ? "vs" : "at"}{" "}
-            <SchoolName name={g.opponent} player={g.opponentPlayer} />{" "}
+            <SchoolName
+              name={g.opponent}
+              auto={g.opponentAuto}
+              player={g.opponentPlayer}
+            />{" "}
             {g.pvp && "· PvP"}
             <small>
               Other games {g.oppWins}–{g.oppLosses}
@@ -521,7 +526,13 @@ function Score({ g }: { g: Game }) {
           }
           key={s.key}
         >
-          <SchoolName name={s.name} rank={s.poll} player={s.player} size={27} />
+          <SchoolName
+            name={s.name}
+            auto={s.auto}
+            rank={s.poll}
+            player={s.player}
+            size={27}
+          />
           <b>
             <Points player={s.player} value={s.score} />
           </b>
@@ -540,6 +551,7 @@ function Recruiting({ d }: { d: NewsFeed }) {
       </div>
       {c ? (
         <>
+          <ClassLeaders table={c.classes} />
           {(
             [
               ["Latest changes · " + c.period, c.recent],

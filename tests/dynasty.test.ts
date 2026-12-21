@@ -3489,3 +3489,56 @@ test("One RTA message carries the reviewed card only on a verified week change",
   assert.notDeepEqual(p.data.check.recap, updated.data.check.recap);
   assert.throws(() => verifyApproval(updated, p.data.revision));
 });
+
+import { cpuAt, cpuMatch, seedHouston, setCpu } from "../lib/autopilot";
+import { wagerClosed } from "../lib/weeklyWager";
+import { saveGenesisPick } from "../lib/pickLedger";
+import { schedule as playerSchedule } from "../lib/playerWeek";
+
+test("CPU* reclassifies the schedule and excludes both line generation and pick paths", () => {
+  const f = teamFixture();
+  const game = f.schedule.data[0];
+  f.schedule.data = [game, f.schedule.data[1]];
+  assert.ok(buildBook(f.room, f, 4242, Date.parse(stamp)).events.length);
+  f.room = setCpu(f.room, "LSU", true);
+  const d = project(f);
+  const matchup = d.details.games.find(g => g.away === "Baylor");
+  assert.equal(matchup?.kind, "CPU");
+  assert.equal(matchup?.cpu, "home");
+  assert.ok(matchup?.override);
+  assert.equal(d.review.queue.length, 0);
+  assert.ok(!buildBook(f.room, f, 4242, Date.parse(stamp)).events.some(e => e.home.name === "LSU"));
+  const m = { seasonYear: 2029, seasonWeek: 1, id: "123", awayTeam: "Baylor", homeTeam: "LSU", status: "open", picks: {} } as import("../lib/season").GenesisPickMatchup;
+  f.room.genesisPicks = { matchups: [m] };
+  assert.ok(wagerClosed(f.room, m));
+  assert.equal(saveGenesisPick(f.room, m.id, {} as import("../lib/season").GenesisPick).ok, false);
+  const rows = playerSchedule(f.room, d.details.games);
+  assert.equal(rows.find(g => g.away === "Baylor")?.pvp, false);
+  assert.ok(!rows.some(g => g.match));
+  assert.ok(!buildWeekSummary(f.room, 1).ready.some(p => p.team === "LSU"));
+  game.kind = "user_vs_cpu";
+  game.home.user_id = -1;
+  assert.equal(project(f).details.games.find(g => g.home === "LSU")?.cpu, "home");
+  const restored = setCpu(f.room, "LSU", false);
+  assert.equal(cpuMatch(restored, m), false);
+});
+
+test("Houston correction is idempotent, keeps prior weeks, expires and respects manual restore", () => {
+  const f = fixture();
+  assert.equal(seedHouston(f.room), f.room);
+  f.room.currentWeek = 4;
+  const m = { seasonYear: 2029, seasonWeek: 4, id: "123", awayTeam: "Houston", homeTeam: "LSU", status: "open", picks: {} } as import("../lib/season").GenesisPickMatchup;
+  f.room.genesisPicks = { matchups: [m, {...m,seasonWeek:3}, {...m,status:"settled"}, {...m,awayTeam:"Baylor"}] };
+  const room = seedHouston(f.room);
+  assert.equal(seedHouston(room), room);
+  assert.deepEqual(room.genesisPicks?.matchups.map(g=>g.status), ["voided","open","settled","open"]);
+  assert.equal(m.status, "open");
+  assert.equal(cpuAt(room, "Houston", 3), false);
+  assert.equal(cpuAt(room, "Houston", 4), true);
+  assert.equal(cpuAt(room, "Houston", 19), true);
+  assert.equal(cpuAt({...room, seasonYear:2030}, "Houston", 4), false);
+  const restored = setCpu({...room,currentWeek:6}, "Houston", false);
+  assert.equal(cpuAt(restored, "Houston", 5), true);
+  assert.equal(cpuAt(restored, "Houston", 6), false);
+  assert.equal(seedHouston(restored), restored);
+});

@@ -1,4 +1,5 @@
 "use client";
+import { ClassLeaders } from "@/components/ClassLeaders";
 import { Score, Scores, SchoolName, ScheduleKey } from "@/components/School";
 import { RecruitStars, RecruitingText } from "@/components/RecruitStars";
 import { RecapPreview } from "./RecapPreview";
@@ -434,6 +435,7 @@ function Paper({ d }: { d: Issue }) {
       </div>
       <section>
         <h2>On the trail</h2>
+        <ClassLeaders table={d.recruiting?.classes} />
         {d.recruiting?.steal && (
           <article>
             <small>Recruiting steal of the week</small>

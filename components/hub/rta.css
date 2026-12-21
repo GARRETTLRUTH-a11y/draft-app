@@ -160,3 +160,24 @@
     flex-basis: 100%;
   }
 }
+.rt-grid article.rt-away {
+  background: #10243f;
+  border-color: #3976bc;
+  --rt-accent: #97ccff;
+}
+.rt-grid article.rt-missing {
+  background: #38171d;
+  border-color: #bb4853;
+  --rt-accent: #ff9e9e;
+}
+.rt-grid article.rt-auto {
+  background: #22232a;
+  border-color: #6c6e78;
+  --rt-accent: #e5e6eb;
+}
+.rt-board
+  .rt-grid
+  :is(.rt-away, .rt-missing, .rt-auto)
+  :is(.rt-row h3, .rt-row b, .rt-flags) {
+  color: var(--rt-accent);
+}

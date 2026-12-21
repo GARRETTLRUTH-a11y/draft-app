@@ -1,3 +1,5 @@
+import { classTables, classLines } from "./classMovement";
+import { cpuAt } from "./autopilot";
 import type { RecruitEvent, RecruitingClass, Recruit } from "cfb27-dynasty";
 import { ReviewError, teamKey } from "./dynasty";
 import type { recruitingFeeds } from "./readRecruiting";
@@ -153,8 +155,10 @@ function classRow(r: RecruitingClass, lookup: TeamLookup) {
   };
 }
 export function buildCenter(
-  raw: Awaited<ReturnType<typeof recruitingFeeds>>,
-  room: Pick<SeasonData, "players" | "seasonYear">,
+  raw: Omit<Awaited<ReturnType<typeof recruitingFeeds>>, "history"> & {
+    history?: import("cfb27-dynasty").RecruitingClassesResponse[];
+  },
+  room: Pick<SeasonData, "players" | "seasonYear" | "cpuTerms">,
   expected: number,
   now = Date.now(),
 ) {
@@ -233,16 +237,21 @@ export function buildCenter(
   const commits = rows.filter(
     (r) => r.committed && r.school && lookup(r.school),
   );
-  const leaders = ranks.filter((r) => r.genesis && r.rank > 0).slice(0, 3);
+  const tables = classTables(classes, raw.history ?? [], (week, school) =>
+    cpuAt(room, school, week + 1) ? undefined : lookup(school),
+  );
+  const leaders = tables[0];
   const digest = [
     "**Genesis Recruiting · " + clean(board.period.season_text) + "**",
     commits.length +
       " commitments across " +
       schools.length +
       " Genesis schools",
-    leaders.length && classes.period.id === board.period.id
-      ? "Top classes · " +
-        leaders.map((t) => clean(t.name) + " #" + t.rank).join("  /  ")
+    leaders && classes.period.id === board.period.id
+      ? "**Top classes · Genesis top " +
+        leaders.rows.length +
+        " · National rank (weekly change)**\n" +
+        classLines(leaders).join("\n")
       : "",
     battles.length ? "**Shared targets**" : "",
     ...battles
@@ -273,6 +282,7 @@ export function buildCenter(
     schools,
     rows,
     ranks,
+    tables,
     news: [...updates.values()],
     digest,
     commitCount: commits.length,

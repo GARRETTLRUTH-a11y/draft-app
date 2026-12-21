@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type { SeasonData } from "./season";
 import type { readSnapshot } from "./readDynasty";
 import { buildWeeklyPreview } from "./weeklyPreview";
@@ -29,8 +30,11 @@ export function weeklyBundle(
     year,
     stage,
     syncedAt,
-    ready: review.rows.filter((row) => row.roomReady || inGame.includes(row))
-      .length,
+    ready: review.rows.filter(
+      (row) =>
+        !cpuAt(room, row.team, stage) &&
+        (row.roomReady || inGame.includes(row)),
+    ).length,
     games: details.games.map(({ away, home, final }) => ({
       away,
       home,

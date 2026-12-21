@@ -1,4 +1,5 @@
 "use client";
+import { ClassLeaders } from "@/components/ClassLeaders";
 import { SchoolName } from "@/components/School";
 import { RecruitStars } from "@/components/RecruitStars";
 import { useMemberView } from "@/components/hub/MemberView";
@@ -310,6 +311,7 @@ function Dashboard({ data: d }: { data: CenterResult }) {
           )}
         </section>
       )}
+      {tab === "Classes" && <ClassLeaders table={d.tables?.[0]} />}
       {tab === "Classes" && (
         <section className="rc-list">
           <div className="rc-title">
@@ -403,15 +405,25 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               <option value="">All weeks</option>
               {[
                 ...new Set(
-                  [d.week, ...d.news.map((n) => n.period), period].filter(
-                    Boolean,
-                  ),
+                  [
+                    d.week,
+                    ...(d.tables ?? []).map((t) => "Week " + t.week),
+                    ...d.news.map((n) => n.period),
+                    period,
+                  ].filter(Boolean),
                 ),
               ].map((w) => (
                 <option key={w}>{w}</option>
               ))}
             </select>
           </div>
+          <ClassLeaders
+            table={
+              period
+                ? d.tables?.find((t) => "Week " + t.week === period)
+                : d.tables?.[0]
+            }
+          />
           {!changes.length && (
             <p className="rc-empty">
               No Genesis signings, flips or commitment changes for this period

@@ -1,4 +1,5 @@
 // Pure play-money rules shared by the Discord bot and league dashboard.
+import { cpuMatch } from "./autopilot";
 import type {
   GenesisPick,
   GenesisPickMatchup,
@@ -108,6 +109,8 @@ export function saveGenesisPick(
     return { ok: false, error: "That Genesis matchup could not be found." };
   }
 
+  if (cpuMatch(seasonData, matchup) || matchup.cpuOnly)
+    return { ok: false, error: "CPU* matchup. Picks are unavailable." };
   if (matchup.status === "locked") {
     return {
       ok: false,

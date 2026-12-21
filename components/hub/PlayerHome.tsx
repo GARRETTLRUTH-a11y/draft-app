@@ -1,3 +1,4 @@
+import { cpuAt } from "@/lib/autopilot";
 import { SchoolName, Scores, ScheduleKey } from "@/components/School";
 import { useState } from "react";
 import Image from "next/image";
@@ -10,7 +11,7 @@ import {
   type SeasonPlayer,
 } from "@/lib/season";
 import { genesisAvailableBankroll } from "@/lib/pickLedger";
-import { gameStatus, plays, schedule, rosterCheck } from "@/lib/playerWeek";
+import { gameStatus, plays, schedule, activeRoster } from "@/lib/playerWeek";
 import { Team } from "./Sections";
 import { WeeklyHighlights } from "./WeeklyHighlights";
 
@@ -57,15 +58,25 @@ export function PlayerHome({
   const [filter, setFilter] = useState("All");
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
   const team = player?.team;
+  const activePlayers = room.players.filter(
+    (p) => !cpuAt(room, p.team, room.currentWeek),
+  );
   const snapshot = memberWeek ?? currentDynastyWeek(room, week);
   const games = schedule(room, snapshot?.games ?? [], team, viewer);
   const mine = games.find((g) => plays(team, g.away, g.home));
-  const assigned = rosterCheck(room.players);
+  const assigned = activeRoster(room);
   const bye = team && memberWeek?.byes?.includes(team);
   const ids = room.readyPlayerIdsByWeek[room.currentWeek] ?? [];
   const checked = player && ids.includes(player.id);
   const ready = checked || memberWeek?.readyInGame;
-  const count = memberWeek?.ready ?? ids.length;
+  const count =
+    memberWeek?.ready ?? activePlayers.filter((p) => ids.includes(p.id)).length;
+  const auto = cpuAt(room, team, room.currentWeek);
+  const opponent = mine
+    ? teamKey(team) === teamKey(mine.away)
+      ? mine.home
+      : mine.away
+    : "";
   const extension = room.extensionRequests.find(
     (r) =>
       r.playerId === player?.id &&
@@ -76,17 +87,19 @@ export function PlayerHome({
     (g) => !g.final && g.match && gameStatus(g.match, team, viewer) === "open",
   );
   const saved = games.filter((g) => viewer && g.match?.picks[viewer]);
-  const status = checked
-    ? "Ready on RTA"
-    : memberWeek?.readyInGame
-      ? "Ready in game"
-      : extension?.status === "pending"
-        ? "Extension requested"
-        : extension
-          ? "Extension granted"
-          : !player
-            ? "Choose your team"
-            : "Check in when finished";
+  const status = auto
+    ? "CPU* · Autopilot"
+    : checked
+      ? "Ready on RTA"
+      : memberWeek?.readyInGame
+        ? "Ready in game"
+        : extension?.status === "pending"
+          ? "Extension requested"
+          : extension
+            ? "Extension granted"
+            : !player
+              ? "Choose your team"
+              : "Check in when finished";
   const lines = open.length === 1 ? "1 open line" : open.length + " open lines";
   const visible = games.filter(
     (g) => filter === "All" || (filter === "PvP" ? g.pvp : g.final),
@@ -104,7 +117,7 @@ export function PlayerHome({
           {team && (
             <div className="pl-match">
               <strong>
-                <SchoolName name={team} size={30} player />
+                <SchoolName name={team} size={30} player={!auto} auto={auto} />
               </strong>
               {mine ? (
                 <>
@@ -116,13 +129,10 @@ export function PlayerHome({
                   </span>
                   <strong>
                     <SchoolName
-                      name={
-                        teamKey(team) === teamKey(mine.away)
-                          ? mine.home
-                          : mine.away
-                      }
+                      name={opponent}
+                      auto={cpuAt(room, opponent, room.currentWeek)}
                       size={30}
-                      player={mine.pvp}
+                      player={assigned(opponent)}
                     />
                   </strong>
                 </>
@@ -138,7 +148,8 @@ export function PlayerHome({
                         ? mine.final
                         : mine.final.split("–").reverse().join("–")
                     }
-                    second={mine.pvp}
+                    first={!auto}
+                    second={assigned(opponent)}
                   />
                 </small>
               )}
@@ -167,20 +178,24 @@ export function PlayerHome({
               {status}
             </b>
             <span>
-              {count} of {room.players.length} ready
+              {count} of {activePlayers.length} ready
             </span>
           </div>
           <progress
-            max={room.players.length || 1}
+            max={activePlayers.length || 1}
             value={count}
             aria-label="Coaches ready to advance"
           />
           <div className="pl-buttons">
             <a className={"pl-go" + (ready ? " pl-quiet" : "")} href={checkIn}>
-              {ready ? "View check-ins" : player ? "Check in" : "Claim team"}{" "}
+              {auto || ready
+                ? "View check-ins"
+                : player
+                  ? "Check in"
+                  : "Claim team"}{" "}
               <Mark icon="arrow" />
             </a>
-            {player && !ready && !extension ? (
+            {player && !auto && !ready && !extension ? (
               <a href={checkIn + "#extension"}>Need more time?</a>
             ) : (
               <span>{memberWeek ? "RTA + game" : "RTA only"}</span>
@@ -280,9 +295,17 @@ export function PlayerHome({
                 }
               >
                 <div className="gh-pair">
-                  <Team name={away} player={awayPlayer} />
+                  <Team
+                    auto={cpuAt(room, away, room.currentWeek)}
+                    name={away}
+                    player={awayPlayer}
+                  />
                   <small>{match?.neutral ? "vs" : "at"}</small>
-                  <Team name={home} player={homePlayer} />
+                  <Team
+                    auto={cpuAt(room, home, room.currentWeek)}
+                    name={home}
+                    player={homePlayer}
+                  />
                 </div>
                 <div className="pl-type">
                   {match?.isGameOfWeek

@@ -245,6 +245,9 @@ export function prepareWeek({
         nextWeek ? null : awards,
         1948 - (message.content?.length ?? 0),
         nextWeek,
+        !!recap &&
+          options.recap !== false &&
+          !!recruiting?.tables?.some((t) => t.week === news.week - 1),
       );
       if (edition && (message.content?.length ?? 0) + edition.length < 1950)
         message.content += "\n\n" + edition;

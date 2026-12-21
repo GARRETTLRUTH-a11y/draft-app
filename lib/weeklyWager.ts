@@ -1,3 +1,4 @@
+import { cpuMatch } from "./autopilot";
 import type { GenesisPick, GenesisPickMatchup, SeasonData } from "./season";
 import { formatWeekLabel } from "./season";
 import { currentDynastyWeek, teamKey, type WeekGame } from "./dynasty";
@@ -35,6 +36,7 @@ export function wagerClosed(
 ) {
   if (
     !thisWeek(room, m) ||
+    cpuMatch(room, m) ||
     m.status !== "open" ||
     kickoffClosed(m, now) ||
     m.finalAwayScore != null ||

@@ -1,4 +1,5 @@
 "use client";
+import { cpuAt } from "@/lib/autopilot";
 import { SchoolName } from "@/components/School";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -67,6 +68,9 @@ export function RtaPanel({
     window.addEventListener("hashchange", reveal);
     return () => window.removeEventListener("hashchange", reveal);
   }, [player?.id]);
+  const total = room.players.filter(
+    (p) => !cpuAt(room, p.team, room.currentWeek),
+  ).length;
   const source = player && readyLabel(room, player, feed);
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
   return (
@@ -91,16 +95,14 @@ export function RtaPanel({
         {countdown && <strong>{countdown}</strong>}
         <div className="pl-metric">
           <b>
-            {count} of {room.players.length} ready
+            {count} of {total} ready
           </b>
           <span>{feed ? "RTA + game" : "RTA only"}</span>
         </div>
-        <progress
-          max={room.players.length || 1}
-          value={count}
-          aria-label="Coaches ready"
-        />
-        {player ? (
+        <progress max={total || 1} value={count} aria-label="Coaches ready" />
+        {cpuAt(room, player?.team, room.currentWeek) ? (
+          <p>{player?.team} · CPU* · No check-in needed.</p>
+        ) : player ? (
           <>
             <div className="pl-mine">
               <div>

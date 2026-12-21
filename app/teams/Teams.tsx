@@ -183,15 +183,18 @@ function Dashboard({
           <TeamLogo name={team.name} size={70} />{" "}
           {team.rank && <em>#{team.rank} </em>}
           {team.name}
+          {team.cpu ? " CPU*" : ""}
         </h1>
         <div className="td-sub">
           {team.nickname}
           <span className={team.ready ? "gw-good" : ""}>
-            {team.ready === null
-              ? "EA status unknown"
-              : team.ready
-                ? "EA · Ready to advance"
-                : "EA · Not ready"}
+            {team.cpu
+              ? "Autopilot"
+              : team.ready === null
+                ? "EA status unknown"
+                : team.ready
+                  ? "EA · Ready to advance"
+                  : "EA · Not ready"}
           </span>
         </div>
         <dl>
@@ -246,6 +249,7 @@ function Dashboard({
                 <h2>
                   {next.home ? "vs" : "at"}{" "}
                   <SchoolName
+                    auto={next.autopilot}
                     name={next.opponent}
                     rank={next.stats?.rank}
                     player={next.kind !== "CPU"}
@@ -314,6 +318,7 @@ function Dashboard({
               <p className="td-note">
                 {current.label} ·{" "}
                 <SchoolName
+                  auto={current.autopilot}
                   name={current.opponent}
                   player={current.kind !== "CPU"}
                 />{" "}
@@ -369,6 +374,7 @@ function score(g: Game) {
       </span>{" "}
       <Scores
         final={g.score.us + "–" + g.score.them}
+        first={!g.ownCpu}
         second={g.kind !== "CPU"}
       />
     </>
@@ -416,10 +422,18 @@ function Schedule({
             <span>{g.home ? "vs" : "at"}</span>
             {g.related ? (
               <button onClick={() => choose(g.opponent)}>
-                <SchoolName name={g.opponent} player={g.kind !== "CPU"} />
+                <SchoolName
+                  auto={g.autopilot}
+                  name={g.opponent}
+                  player={g.kind !== "CPU"}
+                />
               </button>
             ) : (
-              <SchoolName name={g.opponent} player={g.kind !== "CPU"} />
+              <SchoolName
+                auto={g.autopilot}
+                name={g.opponent}
+                player={g.kind !== "CPU"}
+              />
             )}
           </div>
           <b>

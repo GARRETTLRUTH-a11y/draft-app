@@ -202,6 +202,11 @@ test("Recruiting endpoints require the room owner or cron secret and perform onl
         period: f.league.data.current_period,
         data: [],
       },
+      "/v1/periods": {
+        league_id: 444,
+        data_version: 32,
+        data: [f.classes.period],
+      },
       "/v1/recruits": f.board,
       "/v1/recruits/classes": f.classes,
       "/v1/recruits/commits": f.changes,
@@ -238,7 +243,7 @@ test("Recruiting endpoints require the room owner or cron secret and perform onl
     owner = true;
     const response = await GET(req("owner"));
     assert.equal(response.status, 200);
-    assert.equal(reads, 6);
+    assert.equal(reads, 7);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.doesNotMatch(await response.text(), /fixture-|Private Coach/);
     assert.deepEqual(await (await scheduled(req("fixture-cron"))).json(), {
@@ -254,4 +259,56 @@ test("Recruiting endpoints require the room owner or cron secret and perform onl
     process.env = env;
     global.fetch = original;
   }
+});
+
+import { classTables, classLines } from "../lib/classMovement";
+import type { RecruitingClassesResponse } from "cfb27-dynasty";
+
+test("Top ten user classes show changes in national rank only against the preceding week", () => {
+  const f = fixture();
+  const teams = [
+    "CPU",
+    "Houston",
+    "Baylor",
+    "LSU",
+    ...Array.from({ length: 10 }, (_, i) => "Team" + i),
+  ];
+  const now: RecruitingClassesResponse = {
+    ...f.classes,
+    data: teams
+      .map((name, i) => ({
+        ...f.classes.data[0],
+        name,
+        team_key: 21 + i,
+        class_year: 2029,
+        rank: i + 2,
+      }))
+      .reverse(),
+  };
+  const past = {
+    ...now,
+    period: { ...now.period, id: 29, season_text: "2029 Wk 2" },
+    data: now.data.map((t) => ({
+      ...t,
+      rank: t.name === "Baylor" ? 7 : t.name === "LSU" ? 3 : t.rank,
+    })),
+  };
+  const lookup = (_week: number, team: string) =>
+    ["CPU", "Houston"].includes(team) ? undefined : team;
+  const table = classTables(now, [past], lookup)[0];
+  assert.equal(table.rows.length, 10);
+  assert.deepEqual(classLines(table).slice(0, 3), [
+    "Baylor #4 (+3)",
+    "LSU #5 (-2)",
+    "Team0 #6 (0)",
+  ]);
+  for (const other of [
+    { ...past, period: { ...past.period, season_text: "2029 Wk 1" } },
+    { ...past, league_id: 20 },
+    { ...past, data: past.data.map((t) => ({ ...t, class_year: 2028 })) },
+  ])
+    assert.equal(
+      classLines(classTables(now, [other], lookup)[0])[0],
+      "Baylor #4 (—)",
+    );
 });

@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import { currentDynastyWeek, gameLine, type DynastyWeek } from "./dynasty";
 import type { DiscordWeekSummary } from "@/lib/discord";
 
@@ -84,6 +85,7 @@ export type GenesisPick = {
 };
 
 export type GenesisPickMatchup = {
+  cpuOnly?: boolean;
   forecast?: import("./gameDay").Forecast;
   watch?: import("./pvpWatch").Watch;
   id: string;
@@ -209,6 +211,7 @@ export type ReminderSchedule = {
 };
 
 export type SeasonData = {
+  cpuTerms?: { team: string; season: number; from: number; until?: number }[];
   dynastyWeek?: DynastyWeek;
   seasonTitle: string;
   // Optional parent League Hub. Linked seasons open directly from that
@@ -581,6 +584,7 @@ export function buildWeekSummary(
   };
 
   seasonData.players.forEach((player) => {
+    if (cpuAt(seasonData, player.team, week)) return;
     const person = { name: player.name, team: player.team };
 
     if (readyIds.has(player.id)) {

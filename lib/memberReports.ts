@@ -100,7 +100,7 @@ async function reportData(
   week?: number,
 ) {
   const key =
-    "genesis-member-v8/" +
+    "genesis-member-v9/" +
     league +
     "/" +
     source.league.data_version +
@@ -109,6 +109,7 @@ async function reportData(
       .update(
         JSON.stringify([
           room.seasonYear,
+          room.cpuTerms,
           room.currentWeek,
           room.players.map((p) => [p.name, p.team]),
           room.genesisHistory,
@@ -125,13 +126,18 @@ async function reportData(
         ]),
       )
       .digest("hex");
+  const archiveWeek =
+    kind === "sportscenter" || kind === "recruiting" ? week : undefined;
   const center = () =>
-    cached(key + "/recruiting", async () =>
+    cached(key + "/recruiting/" + (archiveWeek ?? "now"), async () =>
       buildCenter(
-        await recruitingFrom({
-          ...source,
-          calendar: () => source.calendar(true),
-        }),
+        await recruitingFrom(
+          {
+            ...source,
+            calendar: () => source.calendar(true),
+          },
+          archiveWeek,
+        ),
         room,
         league,
       ),
@@ -239,7 +245,10 @@ export async function memberReport(request: Request, kind: Report) {
       process.env.DYNASTY_API_KEY!.trim(),
     );
     const requested =
-      kind === "awards" || kind === "gameday" || kind === "sportscenter"
+      kind === "awards" ||
+      kind === "gameday" ||
+      kind === "sportscenter" ||
+      kind === "recruiting"
         ? new URL(request.url).searchParams.get("week")
         : null;
     if (requested !== null && !/^(?:[0-9]|1[0-5])$/.test(requested))

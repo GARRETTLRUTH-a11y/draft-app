@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import type {
   LeagueResponse,
   MembersResponse,
@@ -29,6 +30,7 @@ export type Review = {
     roomReady: boolean;
     eaReady: boolean | null;
     autoPilot?: boolean;
+    cpuOnly?: boolean;
     eligible: boolean;
     note: string;
     result: string;
@@ -194,7 +196,8 @@ export function reviewDynasty(
         (e.status === "pending" || e.status === "granted"),
     );
     const autoPilot =
-      !!m && !/^(off|none|0|false|disabled)?$/i.test(m.auto_pilot.trim());
+      cpuAt(room, team, room.currentWeek) ||
+      (!!m && !/^(off|none|0|false|disabled)?$/i.test(m.auto_pilot.trim()));
     const note = !m
       ? "Check team"
       : extension
@@ -222,6 +225,7 @@ export function reviewDynasty(
       roomReady: ready.has(p.id),
       eaReady: m?.ready_to_advance ?? null,
       autoPilot,
+      ...(cpuAt(room, team, room.currentWeek) ? { cpuOnly: true } : {}),
       eligible: !note && !!m?.ready_to_advance && !ready.has(p.id),
       note,
       result: m?.game_result || m?.opponent || "",
@@ -246,6 +250,8 @@ export function reviewDynasty(
       g.season !== year ||
       weekNumber(g.displayed_week, year) !== week ||
       g.kind !== "user_vs_user" ||
+      cpuAt(room, g.away.team, week + 1) ||
+      cpuAt(room, g.home.team, week + 1) ||
       g.away.user_id < 0 ||
       g.home.user_id < 0
     )

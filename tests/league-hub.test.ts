@@ -1,3 +1,4 @@
+import { leagueReturnUrl } from "../lib/leagueNavigation";
 import {
   discordThread,
   gameStatus,
@@ -130,4 +131,21 @@ test("Discord links target only valid league threads and reject the testing serv
   assert.equal(discordThread(guild, "../test"), null);
   assert.equal(discordThread(undefined, thread), null);
   assert.equal(discordThread("1584385921405554800", thread), null);
+});
+
+test("External sign-in keeps league destinations separate from authentication fragments", () => {
+  const origin = "https://example.test";
+  assert.equal(
+    leagueReturnUrl("/#picks/mine", origin),
+    origin + "/?leagueSection=picks%2Fmine",
+  );
+  assert.equal(
+    leagueReturnUrl("/season/room/test?view=player#extension", origin),
+    origin + "/season/room/test?view=player&leagueSection=extension",
+  );
+  assert.equal(
+    leagueReturnUrl("/commissioner", origin),
+    origin + "/commissioner",
+  );
+  assert.equal(leagueReturnUrl("//other.example/#draft", origin), origin + "/");
 });

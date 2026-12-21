@@ -4,6 +4,15 @@ import LoginForm from "./LoginForm";
 import Link from "next/link";
 import "@/components/hub/genesis.css";
 
+export function generateMetadata() {
+  if (!isGenesisPreview() && !memberRelease()) return {};
+  return {
+    title: "League sign-in | Genesis Dynasty",
+    description: "Sign in to check in for the week and review your picks.",
+    robots: { index: false, follow: false },
+  };
+}
+
 export default function LoginPage() {
   const preview = isGenesisPreview();
   if (!preview && !memberRelease()) return <LoginForm preview={false} />;

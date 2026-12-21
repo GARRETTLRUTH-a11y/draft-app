@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { supabase } from "@/lib/supabaseClient";
 import type { SeasonData } from "@/lib/season";
 import { Hub } from "./Hub";
@@ -60,6 +61,7 @@ export function MemberHub({
         setError("Sign in to open your league.");
         return;
       }
+      if (genesis) restoreLeagueSection();
       let id = seasonId;
       let commissioner = false;
       let token = "";

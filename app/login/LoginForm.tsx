@@ -4,6 +4,7 @@ import { destination, returnKey, callbackPath } from "@/lib/previewLogin";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { leagueReturnUrl } from "@/lib/leagueNavigation";
 import { supabase } from "@/lib/supabaseClient";
 
 type Props = { preview: boolean; genesis?: boolean };
@@ -78,7 +79,7 @@ function LoginPageContent({ preview, genesis }: Props) {
       options: {
         emailRedirectTo:
           typeof window !== "undefined"
-            ? `${window.location.origin}${redirectTarget}`
+            ? leagueReturnUrl(redirectTarget, window.location.origin)
             : undefined,
       },
     });
@@ -135,8 +136,10 @@ function LoginPageContent({ preview, genesis }: Props) {
         return;
       }
     }
-    const redirectTo =
-      window.location.origin + (preview ? callbackPath : redirectTarget);
+    const redirectTo = leagueReturnUrl(
+      preview ? callbackPath : redirectTarget,
+      window.location.origin,
+    );
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",

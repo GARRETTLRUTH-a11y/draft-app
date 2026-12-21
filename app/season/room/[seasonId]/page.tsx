@@ -8,6 +8,7 @@ import { DynastyPanel, useGenesisRoom } from "@/components/DynastyPanel";
 import type { Selection, WeekGame } from "@/lib/dynasty";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
   CFB_TEAMS,
@@ -361,6 +362,7 @@ export default function SeasonRoomPage() {
       return;
     }
 
+    if (genesis) restoreLeagueSection();
     await loadDiscordLink(userData.user.id);
 
     const { data, error } = await supabase
@@ -381,7 +383,7 @@ export default function SeasonRoomPage() {
     }
 
     setIsLoading(false);
-  }, [seasonId, loadParticipants, loadDiscordLink]);
+  }, [seasonId, loadParticipants, loadDiscordLink, genesis]);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -397,7 +399,9 @@ export default function SeasonRoomPage() {
 
   useEffect(() => {
     if (!isLoading && !userEmail && seasonId) {
-      const returnTo = "/season/room/" + seasonId + (genesis ? "?view=" + adminView : "");
+      const hash = window.location.hash;
+      const section = hash === "#extension" || hash === "#matchup-form" ? hash : "";
+      const returnTo = "/season/room/" + seasonId + (genesis ? "?view=" + adminView + section : "");
       router.replace("/login?redirect=" + encodeURIComponent(returnTo));
     }
   }, [isLoading, userEmail, seasonId, router, genesis, adminView]);
@@ -3221,8 +3225,23 @@ export default function SeasonRoomPage() {
     setIsSaving(false);
   }
 
-  if (isLoading && genesis) {
-    return <main className="genesis pl-entry"><div><span className="genesis-logo mx-auto mb-8" /><h1>Loading check-ins…</h1></div></main>;
+  if (genesis && (isLoading || !userEmail || !season || !seasonData)) {
+    return (
+      <main className="genesis pl-entry">
+        <div role="status">
+          <span className="genesis-logo mx-auto mb-8" />
+          <h1>{isLoading ? "Loading check-ins…" : !userEmail ? "Opening sign-in…" : "Room unavailable"}</h1>
+          {!isLoading && userEmail && (
+            <>
+              <p>{message || "The season could not be loaded."}</p>
+              <div className="mt-6 flex justify-center">
+                <Link href="/" className="pl-go">Player home</Link>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    );
   }
   if (isLoading) {
     return (

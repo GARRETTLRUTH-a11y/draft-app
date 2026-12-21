@@ -1,3 +1,4 @@
+import { rehearse } from "@/lib/weekRehearsal";
 import { BlobPreconditionFailedError } from "@vercel/blob";
 import { reply, withPreviewRoom } from "@/lib/previewRoom";
 import { roomConsole, type Input } from "@/lib/roomConsole";
@@ -71,6 +72,22 @@ function handle(request: Request, write: boolean) {
         { error: "Picks are paused. Review commissioner controls." },
         409,
       );
+    if (input.action === "rehearse") {
+      if (result.data.staging)
+        return reply({ error: "Switch to the current roster first." }, 409);
+      const roster = await scope.audit(state.data);
+      const configured = !!(
+        process.env.GENESIS_TEST_DISCORD_PUBLIC_KEY &&
+        process.env.GENESIS_TEST_DISCORD_GUILD_ID
+      );
+      let report = null;
+      try {
+        if (snapshot) report = rehearse(room, board, snapshot, league);
+      } catch {
+        /* Allow the roster audit while the feed is unavailable. */
+      }
+      return reply({ report, roster, configured });
+    }
     if (input.action === "quote")
       return reply(
         result.quote(input.away || "", input.home || "", !!input.neutral),

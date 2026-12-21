@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { when, type Props } from "./Room";
+import type { Rehearsal } from "@/lib/weekRehearsal";
+import { submit, when, type Props } from "./Room";
 import {
   destinations,
   weekButtons,
@@ -25,6 +26,7 @@ export function Bot({ d, run }: Props) {
         <Outbox d={d} run={run} />
       </div>
       <div>
+        <RehearsalPanel key={d.revision} d={d} />
         <section>
           <h2>Message drafts</h2>
           <div className="op-chips">
@@ -505,6 +507,104 @@ function Outbox({ d }: Props) {
           </details>
         </details>
       ))}
+    </section>
+  );
+}
+function RehearsalPanel({ d }: Pick<Props, "d">) {
+  const [result, set] = useState<{
+    report: Rehearsal | null;
+    roster: { team: string; linked: boolean; approved: boolean }[];
+    configured: boolean;
+  } | null>(null);
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  const r = result?.report;
+  const missing = result?.roster.filter((x) => !x.linked) ?? [];
+  return (
+    <section>
+      <h2>Week rehearsal</h2>
+      <p>
+        Test {d.label} on a temporary copy. Simulate cleared holds, kickoffs,
+        check-ins, scores and advancement. Nothing is saved or sent.
+      </p>
+      <button
+        className="op-primary"
+        disabled={busy || d.staging}
+        onClick={async () => {
+          wait(true);
+          fail("");
+          set(null);
+          try {
+            set(await submit(d, { action: "rehearse" }));
+          } catch (e) {
+            fail((e as Error).message);
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {busy ? "Checking…" : "Run rehearsal"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {result && (
+        <div aria-live="polite">
+          <h3 className={r?.passed ? "op-ok" : "op-warn"}>
+            {r?.passed
+              ? "Rehearsal passed"
+              : r
+                ? "Review incomplete steps"
+                : "Waiting for a current sync"}
+          </h3>
+          {r && (
+            <>
+              <p>
+                {r.ready}/{r.teams} ready · {r.threads} threads · {r.tickets}{" "}
+                tickets graded
+              </p>
+              <p>
+                {r.simulated} simulated finals ·{" "}
+                {r.rollover ? "Week reset verified" : "Week reset pending"}
+              </p>
+              <details>
+                <summary>Rehearsal log</summary>
+                <pre>{r.steps.join("\n")}</pre>
+              </details>
+            </>
+          )}
+          <h3>Discord access</h3>
+          <p>
+            {result.configured
+              ? "Test settings present"
+              : "Test server setup pending"}{" "}
+            · {result.roster.filter((x) => x.approved).length}/
+            {result.roster.length} approved
+          </p>
+          {missing.length > 0 && (
+            <p className="op-warn">
+              Verify Discord links for {missing.map((x) => x.team).join(", ")}.
+            </p>
+          )}
+          {d.unmapped.length > 0 && (
+            <p>Missing roles · {d.unmapped.join(", ")}</p>
+          )}
+          <details>
+            <summary>Coach checklist</summary>
+            {result.roster.map((c) => (
+              <div key={c.team} className="op-list op-row">
+                <b>{c.team}</b>
+                <small>
+                  {c.approved
+                    ? "Approved"
+                    : c.linked
+                      ? "Needs approval"
+                      : "Check link"}
+                </small>
+              </div>
+            ))}
+          </details>
+          <a href="/coach">Review coach access →</a>
+        </div>
+      )}
     </section>
   );
 }

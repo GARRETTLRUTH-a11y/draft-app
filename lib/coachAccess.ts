@@ -155,3 +155,51 @@ export function manage(
   }
   return { ...state, access, version: state.version + 1 };
 }
+
+// Owner-only diagnostics. Check missing /link rows against the signed-in
+// provider without turning a name match into permission to play.
+export async function discordAudit(
+  admin: SupabaseClient,
+  id: string,
+  room: SeasonData,
+  p: Patch,
+) {
+  const links = await rosterLinks(admin, id, room);
+  const missing = room.players.filter(
+    (c) => !links.find((l) => l.player === c.id)?.discord,
+  );
+  const { data: participants } = missing.length
+    ? await admin
+        .from("season_participants")
+        .select("user_id,player_name")
+        .eq("season_id", id)
+    : { data: [] };
+  return Promise.all(
+    room.players.map(async (c) => {
+      const link = links.find((l) => l.player === c.id);
+      let code = link?.discord ? link.code : undefined;
+      if (link && !code) {
+        const rows = participants?.filter((t) => t.player_name === c.name);
+        if (rows?.length === 1) {
+          try {
+            const { data } = await admin.auth.admin.getUserById(
+              rows[0].user_id,
+            );
+            if (!data.user || data.user.id !== rows[0].user_id)
+              throw Error("Missing account");
+            const account = await resolveIdentity(admin, id, data.user);
+            if (account.discord)
+              code = identity(id, data.user.id, account.discord).code;
+          } catch {
+            /* No verified fallback. */
+          }
+        }
+      }
+      return {
+        team: c.team || c.name,
+        linked: !!code,
+        approved: !!code && assigned(room, p, code)?.id === c.id,
+      };
+    }),
+  );
+}

@@ -1,3 +1,5 @@
+import { discordAudit } from "./coachAccess";
+import type { Patch } from "./roomPreview";
 import { loadBoard, type Board } from "./roomDraft";
 import { readOperations } from "./roomStore";
 import { overlay } from "./roomPreview";
@@ -24,6 +26,7 @@ export async function withPreviewRoom(
     id: string;
     operations?: Awaited<ReturnType<typeof readOperations>>;
     loadDraft: () => Promise<Board>;
+    audit: (p: Patch) => ReturnType<typeof discordAudit>;
   }) => Promise<Response>,
 ) {
   if (!isGenesisPreview()) return reply({}, 404);
@@ -97,6 +100,7 @@ export async function withPreviewRoom(
     return await handle({
       room,
       operations,
+      audit: (p) => discordAudit(admin, id, base, p),
       loadDraft: () => loadBoard(admin, owner, base),
       league,
       apiKey,

@@ -2040,3 +2040,14 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
     process.env = old;
   }
 });
+
+import { rehearse } from "../lib/weekRehearsal";
+test("Disposable week settles three markets and rolls over without changing the source", () => {
+  const { f, original, now } = operations();
+  const before = JSON.stringify(f);
+  const report = rehearse(f.room, original, f, 4242, now);
+  assert.equal(report.tickets, 3);
+  assert.equal(report.passed, true, JSON.stringify(report));
+  assert.equal(JSON.stringify(f), before);
+  assert.deepEqual(rehearse(f.room, original, f, 4242, now), report);
+});

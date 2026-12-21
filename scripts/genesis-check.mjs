@@ -1,3 +1,5 @@
+import { rehearse } from "../lib/weekRehearsal.ts";
+import { discordAudit } from "../lib/coachAccess.ts";
 import { gameButtons, weekButtons, payloads } from "../lib/discordCards.ts";
 import { rosterLinks } from "../lib/coachAccess.ts";
 import { readOperations, writeOperations } from "../lib/roomStore.ts";
@@ -118,6 +120,24 @@ async function check() {
     const run = (patch) => roomConsole(scope.room, patch, board, snap, id);
     const current = run(state.data);
     const d = current.data;
+    try {
+      const audit = await discordAudit(admin, scope.id, scope.room, state.data);
+      console.log(
+        "Genesis Discord roster " +
+          JSON.stringify({
+            unlinkedSchools: audit.filter((c) => !c.linked).map((c) => c.team),
+            missingRoles: d.unmapped,
+            approved: audit.filter((c) => c.approved).length,
+          }),
+      );
+      const { steps, ...report } = rehearse(scope.room, board, snap, id);
+      console.log(
+        "Genesis Discord rehearsal " +
+          JSON.stringify({ ...report, cards: steps.length }),
+      );
+    } catch {
+      console.log("Genesis Discord rehearsal unavailable");
+    }
     // Simulate all three markets on a disposable copy. Never place a
     // test ticket in a saved account, open a real line, or send a message.
     try {

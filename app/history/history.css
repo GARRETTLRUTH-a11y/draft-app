@@ -514,3 +514,21 @@
 .hb-cards details[open] summary {
   margin-bottom: 9px;
 }
+.hb-duel .hb-last {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.hb-rival-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #ffffff07;
+  font-size: 14px;
+}
+.hb-rival-facts b {
+  color: var(--gold);
+}

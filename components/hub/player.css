@@ -970,7 +970,7 @@
 }
 .pl-highlights {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -1005,6 +1005,7 @@
   color: #c7c9ce;
   margin-top: auto;
 }
+@media (min-width:721px) and (max-width:920px){.pl-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width: 720px) {
   .pl-highlights {
     grid-template-columns: 1fr;

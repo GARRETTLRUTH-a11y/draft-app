@@ -10,6 +10,8 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/newsroom"
     | "/api/genesis/history"
     | "/api/genesis/stats"
+    | "/api/genesis/awards"
+    | `/api/genesis/awards?week=${number}`
     | "/api/genesis/legacy"
     | "/api/genesis/commissioner"
     | "/api/genesis/launch"

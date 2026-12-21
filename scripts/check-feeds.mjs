@@ -1,3 +1,5 @@
+import { buildBook } from "../lib/bookSnapshot.ts";
+import { weekNumber } from "../lib/dynasty.ts";
 import { readWeeklyAwards } from "../lib/weeklyAwards.ts";
 import { readStats } from "../lib/memberReports.ts";
 import { buildTeams } from "../lib/teamDashboard.ts";
@@ -33,6 +35,9 @@ export async function checkFeeds(room, env) {
       d.rows.length,
       d.ranks.length,
       d.news.length,
+      d.news
+        .map((e) => e.kind)
+        .reduce((n, k) => ({ ...n, [k]: (n[k] || 0) + 1 }), {}),
       d.boardWeek,
       d.classWeek,
       d.week,
@@ -40,6 +45,59 @@ export async function checkFeeds(room, env) {
   });
   await check("weekly awards", async () => {
     const a = await readWeeklyAwards(source, snap, room, league, null);
+    const b = buildBook(room, snap, league);
+    const flags = b.events
+      .filter(
+        (e) =>
+          e.week === a.week && (e.status === "review" || e.status === "void"),
+      )
+      .map((e) => e.status);
+    const checks = snap.schedule.data
+      .filter(
+        (g) =>
+          g.kind === "user_vs_user" &&
+          g.played &&
+          weekNumber(g.displayed_week, a.season) === a.week,
+      )
+      .map(
+        (g) =>
+          [g.away, g.home].filter((t) =>
+            snap.members.data.some(
+              (m) =>
+                m.user_id === t.user_id &&
+                m.team_key === t.team_key &&
+                m.user_name.toLowerCase() !== "pc-sync-01",
+            ),
+          ).length,
+      );
+    console.log(
+      "Genesis member previous PvP coverage",
+      JSON.stringify({ flags, checks }),
+    );
+    if (a.current !== a.week) {
+      const current = await readWeeklyAwards(
+        source,
+        snap,
+        room,
+        league,
+        null,
+        a.current,
+      );
+      console.log(
+        "Genesis member active week",
+        JSON.stringify([
+          current.week,
+          ...[current.pvp, current.cpu].map((d) => [
+            d.games,
+            d.covered,
+            d.review,
+            d.waiting,
+            d.offense.length,
+            d.defense.length,
+          ]),
+        ]),
+      );
+    }
     return [
       a.week,
       ...[a.pvp, a.cpu].map((d) => [

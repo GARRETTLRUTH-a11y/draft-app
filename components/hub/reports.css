@@ -31,6 +31,9 @@
     gap: 6px;
     margin-top: 14px;
   }
+  .report-menu a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .report-menu a {
     padding: 10px 3px;
     font-size: clamp(11px, 3vw, 13px);

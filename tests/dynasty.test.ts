@@ -2454,7 +2454,11 @@ test("Member week shares team signals with no identities and counts overlapping 
   assert.equal(summary.readyInGame, false);
   assert.ok(!("gameReady" in summary));
   // Florida State has an extension and a real check-in. Keep both visible.
-  assert.deepEqual(summary.readyTeams, ["Baylor","Florida State","California"]);
+  assert.deepEqual(summary.readyTeams, [
+    "Baylor",
+    "Florida State",
+    "California",
+  ]);
   assert.equal(summary.ready, 4);
   assert.equal(room.extensionRequests[0].status, "pending");
   assert.equal(summary.games.length, 2);
@@ -2518,7 +2522,11 @@ test("Discord, website and commissioner check-ins are week-scoped and reversible
   const web = setReadySource(room, 1, 1, "Website");
   const discord = withPlayerMarkedReady(web, 5, 1);
   const host = setReadySource(discord, 4, 1, "Commissioner");
-  assert.deepEqual(host.readySourcesByWeek?.[1], { 1: "Website", 4: "Commissioner", 5: "Discord" });
+  assert.deepEqual(host.readySourcesByWeek?.[1], {
+    1: "Website",
+    4: "Commissioner",
+    5: "Discord",
+  });
   assert.equal(memberWeek(host, snap, league, now)?.ready, 5);
   const cleared = setReadySource(host, 1, 1, null);
   assert.equal(cleared.readySourcesByWeek?.[1]?.[1], undefined);
@@ -2550,7 +2558,11 @@ test("Register only the missing /rta command in the verified guild", async () =>
   const request: typeof fetch = async (url, init) => {
     assert.equal(
       url,
-      "https://discord.com/api/v10/applications/" + app + "/guilds/" + guild + "/commands",
+      "https://discord.com/api/v10/applications/" +
+        app +
+        "/guilds/" +
+        guild +
+        "/commands",
     );
     if (init?.method === "GET") return Response.json(commands);
     assert.equal(init?.method, "POST");
@@ -2565,13 +2577,17 @@ test("Register only the missing /rta command in the verified guild", async () =>
     commands.map((c) => c.name),
     ["stream", "rta"],
   );
-  await assert.rejects(ensureRtaCommand("1584385921405554800", app, "demo", request));
+  await assert.rejects(
+    ensureRtaCommand("1584385921405554800", app, "demo", request),
+  );
 });
 
 test("The ratings timer is production-only and requires the private scheduler secret", async () => {
   const { GET } = await import("../app/api/genesis/ratings/scheduled/route");
-  const result = await GET(new Request("https://example.invalid/api/genesis/ratings/scheduled"));
-  assert.equal(result.status,404);
+  const result = await GET(
+    new Request("https://example.invalid/api/genesis/ratings/scheduled"),
+  );
+  assert.equal(result.status, 404);
 });
 
 import { initial as pvpFixture } from "../components/hub/sample";
@@ -2964,6 +2980,7 @@ test("Member reports authorize before cache, select the correct school and keep 
     teams: teamsGet,
     history: historyGet,
     stats: statRead,
+    awards: awardsRead,
     legacy: legacyRead,
     newsroom: newsGet,
     recruiting: recruitRead,
@@ -2998,4 +3015,190 @@ test("Member reports authorize before cache, select the correct school and keep 
   assert.equal(reads, before);
   assert.equal((await legacyWrite(request())).status, 404);
   assert.ok(calls.every((m) => m === "GET"));
+});
+
+import { GET as awardsRead } from "../app/api/genesis/awards/route";
+import { readWeeklyAwards, recruitingLeader } from "../lib/weeklyAwards";
+import { gameLeaders, topPlayers } from "../lib/playerAwards";
+
+function awardsFixture() {
+  const { f, game, build } = newsFixture();
+  f.schedule.data = [
+    game(1, 1, 0, 1, 35, 31),
+    game(2, 1, 2, 6, 21, 13),
+    { ...game(3, 1, 7, 3, 10, 24), kind: "user_vs_cpu" },
+    game(4, 1, 8, 9, 31, 3),
+  ].map((g) => ({ ...g, has_box_score: true }));
+  f.schedule.data[0].home.rank_at_game = 2;
+  const calls: number[] = [];
+  const response = (g: Game) => ({
+    league_id: 4242,
+    data_version: f.league.data_version,
+    season: g.season,
+    data: {
+      ...g,
+      box_score: {
+        Success: true,
+        Home: { Name: g.home.team, Score: g.home.score, Abbrev: "H" },
+        Away: { Name: g.away.team, Score: g.away.score, Abbrev: "A" },
+        Players: [
+          {
+            Name: "Runner " + g.key,
+            TeamAbbrev: "H",
+            Position: "RB",
+            Stats: { rushYards: g.home.user_id === -1 ? 900 : 150, rushTD: 2 },
+          },
+          {
+            Name: "Passer " + g.key,
+            TeamAbbrev: "A",
+            Position: "QB",
+            Stats: {
+              passYards: g.away.user_id === -1 ? 1500 : 300,
+              passTD: g.key === 2 ? 5 : 3,
+              passINT: 1,
+            },
+          },
+          {
+            Name: "DL " + g.key,
+            TeamAbbrev: "H",
+            Position: "DE",
+            Stats: {
+              defenseTotalTackles: 7,
+              defenseSacks: g.home.user_id === -1 ? 12 : 1.5,
+              defenseTacklesForLoss: 2,
+            },
+          },
+          {
+            Name: "DB " + g.key,
+            TeamAbbrev: "A",
+            Position: "CB",
+            Stats: {
+              defenseTotalTackles: 3,
+              defenseInterceptions: g.away.user_id === -1 ? 10 : 1,
+            },
+          },
+        ],
+      },
+    },
+  });
+  const source = {
+    api: {
+      getGame: async (id: number) => {
+        calls.push(id);
+        return response(f.schedule.data.find((g) => g.key === id)!);
+      },
+    },
+  } as unknown as Parameters<typeof readWeeklyAwards>[0];
+  const read = (week = 1) =>
+    readWeeklyAwards(
+      source,
+      f,
+      f.room,
+      4242,
+      null,
+      week,
+      undefined,
+      Date.parse(stamp),
+    );
+  return { f, read, build, calls, response };
+}
+test("Separate PvP and CPU awards count only the human sides, accept home or away and score half sacks", async () => {
+  const { read, calls, build, f } = awardsFixture();
+  const a = await read();
+  assert.deepEqual(calls, [1, 2, 3]);
+  assert.equal(a.pvp.offense[0].name, "Runner 1");
+  assert.equal(a.pvp.offense[0].points, 27);
+  assert.equal(a.pvp.defense[0].points, 13.5);
+  assert.equal(a.cpu.offense[0].name, "Passer 2");
+  assert.equal(a.cpu.defense[0].name, "DL 3");
+  assert.equal(a.cpu.defense[0].school, "California");
+  assert.equal(
+    a.extras.find((e) => e.title === "Biggest upset")?.name,
+    "Baylor",
+  );
+  assert.equal(
+    topPlayers([...a.pvp.offense, { ...a.pvp.offense[0], name: "Shared" }])
+      .length,
+    2,
+  );
+  const edition = weeklyEdition(build(), null, a);
+  assert.match(edition, /PvP O · Runner 1/);
+  assert.match(edition, /vs CPU D · DL 3/);
+  assert.doesNotMatch(edition, /Runner 2|Passer 3/);
+  assert.doesNotMatch(
+    weeklyEdition(build(), null, { ...a, week: 0 }),
+    /Runner 1/,
+  );
+  f.schedule.data[0].has_box_score = false;
+  const missing = await read();
+  assert.equal(missing.pvp.covered, 0);
+  assert.doesNotMatch(weeklyEdition(build(), null, missing), /PvP O/);
+  assert.equal((await read(2)).pvp.offense.length, 0);
+  await assert.rejects(read(3), /Choose a week/);
+});
+test("Box scores from another sync, the wrong side or unverified games cannot supply awards", async () => {
+  const { f, response, read, build } = awardsFixture();
+  const g = f.schedule.data[0],
+    res = response(g);
+  const eligible = new Map([
+    [100, "Baylor"],
+    [101, "LSU"],
+  ]);
+  const check = () =>
+    gameLeaders(g, res, 4242, f.league.data_version, eligible);
+  assert.ok(check());
+  res.data.box_score.Home.Score++;
+  assert.equal(check(), null);
+  res.data.box_score.Home.Score--;
+  res.data_version++;
+  assert.equal(check(), null);
+  g.home.user_id = 999;
+  const a = await read();
+  assert.equal(a.pvp.review, 1);
+  assert.doesNotMatch(weeklyEdition(build(), null, a), /Runner 1/);
+});
+test("Recruiter honors follow the destination and count new arrivals once per week", () => {
+  const e = {
+    period: "Week 1",
+    prospect: 1,
+    stars: 4,
+    destination: "Baylor",
+    headline: "P. Player commits to Baylor",
+    schools: ["Baylor"],
+  };
+  const c = {
+    news: [
+      e,
+      e,
+      { ...e, prospect: 2, stars: 5, destination: "LSU" },
+      { ...e, destination: "Baylor", period: "Week 0", prospect: 8 },
+    ],
+    season: 2029,
+  } as unknown as Center;
+  assert.equal(recruitingLeader(c, 1)?.name, "LSU");
+  assert.equal(recruitingLeader(c, 2), null);
+});
+test("Rivalries keep cross-school coaching streaks separate from school series", () => {
+  const { old, past, go } = historical();
+  old.push(
+    { ...past, stage: "Week 3", scoreA: 33 },
+    {
+      ...past,
+      stage: "Week 2",
+      teamA: "LSU",
+      teamB: "Colorado",
+      playerA: "Coach 1",
+      playerB: "Coach 0",
+      scoreA: 24,
+      scoreB: 31,
+    },
+  );
+  const games = go().games.reverse();
+  const schools = rivalries(games, "Schools")[0],
+    coach = rivalries(games, "Coaches")[0];
+  assert.equal(schools.streak, 3);
+  assert.equal(schools.biggest.margin, 16);
+  assert.equal(schools.last.winner, "Colorado");
+  assert.equal(coach.games.length, 4);
+  assert.equal(coach.last.stage, "2029 · Week 0");
 });

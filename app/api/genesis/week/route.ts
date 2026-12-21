@@ -5,6 +5,8 @@ import { isGenesisPreview } from "@/lib/previewScope";
 import { getPause } from "@/lib/previewControls";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
 import { recruitingFrom } from "@/lib/readRecruiting";
+import { cached } from "@/lib/memberReports";
+import { readWeeklyAwards } from "@/lib/weeklyAwards";
 import { buildCenter } from "@/lib/recruiting";
 import { checkBot } from "@/lib/launchRoster";
 import { promptStatus } from "@/lib/rtaPrompt";
@@ -67,6 +69,22 @@ async function prepare(
           },
           bot,
         );
+  const awards =
+    save &&
+    prompt?.checked &&
+    !prompt.postedAt &&
+    week > 0 &&
+    (input.options?.prompt ?? stage > room.currentWeek)
+      ? await readWeeklyAwards(
+          source,
+          snap,
+          room,
+          league,
+          recruiting,
+          week - 1,
+          cached,
+        ).catch(() => null)
+      : null;
   const plan = prepareWeek({
     purpose: input.purpose,
     room,
@@ -77,6 +95,7 @@ async function prepare(
     patch: state?.data,
     options: input.options,
     recruiting,
+    awards,
   });
   if (
     (input.purpose !== "lines" && pauses[0]) ||

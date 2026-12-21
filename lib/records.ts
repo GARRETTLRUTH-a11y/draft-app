@@ -108,12 +108,46 @@ export function rivalries(games: Result[], mode: Mode) {
     else r.losses++;
     pairs.set(key, r);
   }
-  return [...pairs.values()].sort(
-    (a, b) =>
-      b.games.length - a.games.length ||
-      Math.abs(a.wins - a.losses) - Math.abs(b.wins - b.losses) ||
-      a.left.localeCompare(b.left),
-  );
+  return [...pairs.values()]
+    .map((r) => {
+      const games = [...r.games].sort(
+        (a, b) => a.year - b.year || a.order - b.order,
+      );
+      const history = games.map((game) => {
+        const { a, b } = game;
+        const [w, l] = a.score > b.score ? [a, b] : [b, a];
+        return {
+          winner: label(w, mode)!,
+          margin: w.score - l.score,
+          score: w.score + "–" + l.score,
+          stage: game.year + " · " + game.stage,
+        };
+      });
+      const last = history[history.length - 1];
+      let streak = 0;
+      for (
+        let i = history.length - 1;
+        i >= 0 && history[i].winner === last.winner;
+        i--
+      )
+        streak++;
+      return {
+        ...r,
+        games,
+        last,
+        streak,
+        margin: history.reduce((sum, g) => sum + g.margin, 0) / history.length,
+        biggest: history.reduce((best, g) =>
+          g.margin >= best.margin ? g : best,
+        ),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.games.length - a.games.length ||
+        Math.abs(a.wins - a.losses) - Math.abs(b.wins - b.losses) ||
+        a.left.localeCompare(b.left),
+    );
 }
 export function conferences(games: Result[]) {
   const all = new Map<

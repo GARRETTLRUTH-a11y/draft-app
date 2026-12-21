@@ -78,7 +78,10 @@ function Dashboard({ data: d }: { data: CenterResult }) {
   const [tab, setTab] = useState<Tab>(
     member && window.location.hash === "#updates" ? "Updates" : "Board",
   );
-  const [period, setPeriod] = useState(d.week);
+  const [period, setPeriod] = useState(() => {
+    const w = new URLSearchParams(location.search).get("week");
+    return w && /^(?:[0-9]|1[0-5])$/.test(w) ? "Week " + w : d.week;
+  });
   const changes = d.news.filter((n) => !period || n.period === period);
   const [school, setSchool] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("school");
@@ -394,11 +397,15 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               onChange={(e) => setPeriod(e.target.value)}
             >
               <option value="">All weeks</option>
-              {[...new Set([d.week, ...d.news.map((n) => n.period)])].map(
-                (w) => (
-                  <option key={w}>{w}</option>
+              {[
+                ...new Set(
+                  [d.week, ...d.news.map((n) => n.period), period].filter(
+                    Boolean,
+                  ),
                 ),
-              )}
+              ].map((w) => (
+                <option key={w}>{w}</option>
+              ))}
             </select>
           </div>
           {!changes.length && (
@@ -415,7 +422,13 @@ function Dashboard({ data: d }: { data: CenterResult }) {
           {changes.map((n) => (
             <article className="report-event" key={n.id}>
               <small>
-                {n.period} · {n.kind} · {n.stars}★
+                {n.period} · {n.kind} · {n.stars}★ {n.position}
+                {!!n.nationalRank &&
+                  n.nationalRank > 0 &&
+                  " · " +
+                    (n.transfer ? "Portal" : "National") +
+                    " #" +
+                    n.nationalRank}
               </small>
               <h3>{n.headline}</h3>
               <div>

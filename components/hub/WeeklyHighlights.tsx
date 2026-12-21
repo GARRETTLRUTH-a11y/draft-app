@@ -54,6 +54,11 @@ export function WeeklyHighlights({
         <strong>{update?.headline ?? "Commitments & flips"}</strong>
         <small>{update?.detail ?? "See the recruiting board"} →</small>
       </Link>
+      <Link href="/awards">
+        <span>Weekly awards</span>
+        <strong>Players of the week</strong>
+        <small>PvP, CPU & league honors →</small>
+      </Link>
       <Link href="/teams">
         <span>{team ? "My team" : "Teams"}</span>
         <strong>{team || "Scout the league"}</strong>

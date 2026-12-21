@@ -14,8 +14,15 @@ import { buildNews, headlines, rankingWeeks } from "./newsroom";
 import { leagueStats } from "./leagueStats";
 import { ReviewError } from "./dynasty";
 
+import { readWeeklyAwards } from "./weeklyAwards";
 type Report =
-  "teams" | "recruiting" | "newsroom" | "stats" | "history" | "legacy";
+  | "teams"
+  | "recruiting"
+  | "newsroom"
+  | "stats"
+  | "history"
+  | "legacy"
+  | "awards";
 const response = (body: object, status = 200) =>
   Response.json(body, {
     status,
@@ -24,7 +31,10 @@ const response = (body: object, status = 200) =>
 const pending = new Map<string, Promise<unknown>>();
 // Share only projected league results. Keep the full room, raw API and individual
 // membership out of the runtime cache, even when a coach navigates across tabs.
-async function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
+export async function cached<T>(
+  key: string,
+  read: () => Promise<T>,
+): Promise<T> {
   const cache = getCache();
   const entry = await cache.get(key).catch(() => null);
   if (typeof entry === "string") {
@@ -42,7 +52,7 @@ async function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
     .then(async (value) => {
       await cache
         .set(key, gzipSync(JSON.stringify(value)).toString("base64"), {
-          ttl: 240,
+          ttl: key.startsWith("genesis-box-") ? 86400 : 240,
         })
         .catch(() => {});
       return value;
@@ -81,9 +91,10 @@ async function reportData(
   room: SeasonData,
   league: number,
   source: Source,
+  week?: number,
 ) {
   const key =
-    "genesis-member-v2/" +
+    "genesis-member-v3/" +
     league +
     "/" +
     source.league.data_version +
@@ -99,6 +110,9 @@ async function reportData(
             m.id,
             m.status,
             m.isGameOfWeek,
+            m.awayLine,
+            m.finalAwayScore,
+            m.finalHomeScore,
             m.scheduledKickoffAt,
             m.neutral,
           ]),
@@ -117,6 +131,14 @@ async function reportData(
       ),
     );
   if (kind === "recruiting") return { ...(await center()), poll: null };
+  if (kind === "awards")
+    return cached(key + "/awards/" + (week ?? "last"), async () => {
+      const [snap, board] = await Promise.all([
+        snapshotFrom(source, true),
+        center().catch(() => null),
+      ]);
+      return readWeeklyAwards(source, snap, room, league, board, week, cached);
+    });
   if (kind === "newsroom")
     return cached(key + "/news", async () => {
       const [snap, board] = await Promise.all([
@@ -172,7 +194,17 @@ export async function memberReport(request: Request, kind: Report) {
       league,
       process.env.DYNASTY_API_KEY!.trim(),
     );
-    const result = await reportData(kind, room, league, source);
+    const requested =
+      kind === "awards" ? new URL(request.url).searchParams.get("week") : null;
+    if (requested !== null && !/^(?:[0-9]|1[0-5])$/.test(requested))
+      return response({ error: "Choose a regular season week." }, 400);
+    const result = await reportData(
+      kind,
+      room,
+      league,
+      source,
+      requested === null ? undefined : Number(requested),
+    );
     if (kind === "teams") {
       const matches = room.players.filter(
         (p) =>

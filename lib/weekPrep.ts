@@ -1,3 +1,4 @@
+import type { WeeklyAwards } from "./weeklyAwards";
 import { weeklyEdition } from "./weeklyEdition";
 import { buildNews } from "./newsroom";
 import type { Center } from "./recruiting";
@@ -52,6 +53,7 @@ type Input = {
   bot: Awaited<ReturnType<typeof checkBot>>;
   prompt: Awaited<ReturnType<typeof promptStatus>> | null;
   recruiting?: Center | null;
+  awards?: WeeklyAwards | null;
   options?: Options;
   now?: number;
 };
@@ -120,6 +122,7 @@ export function prepareWeek({
   bot,
   prompt,
   recruiting,
+  awards,
   options = {},
   now = Date.now(),
 }: Input) {
@@ -223,6 +226,8 @@ export function prepareWeek({
       const edition = weeklyEdition(
         buildNews(target, snap, league, now),
         recruiting,
+        awards,
+        1948 - (message.content?.length ?? 0),
       );
       if (edition && (message.content?.length ?? 0) + edition.length < 1950)
         message.content += "\n\n" + edition;

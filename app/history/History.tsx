@@ -65,7 +65,10 @@ export function History() {
                 query: {
                   redirect:
                     "/history" +
-                    (window.location.hash === "#rankings" ? "#rankings" : ""),
+                    window.location.search +
+                    (["#rankings", "#rivalries"].includes(location.hash)
+                      ? location.hash
+                      : ""),
                 },
               }}
             >
@@ -96,10 +99,16 @@ function Book({
   refresh: () => void;
 }) {
   const [tab, setTab] = useState<Tab>(() =>
-    window.location.hash === "#rankings" ? "Rankings" : "Records",
+    window.location.hash === "#rankings"
+      ? "Rankings"
+      : location.hash === "#rivalries"
+        ? "Rivalries"
+        : "Records",
   );
   const [year, select] = useState("");
-  const [mode, setMode] = useState<Mode>("Coaches");
+  const [mode, setMode] = useState<Mode>(() =>
+    new URLSearchParams(location.search).has("school") ? "Schools" : "Coaches",
+  );
   const [pvp, setPvp] = useState(false);
   const years = Array.from(
     new Set([
@@ -118,7 +127,12 @@ function Book({
     window.history.replaceState(
       window.history.state,
       "",
-      window.location.pathname + (t === "Rankings" ? "#rankings" : ""),
+      window.location.pathname +
+        (t === "Rankings"
+          ? "#rankings"
+          : t === "Rivalries"
+            ? window.location.search + "#rivalries"
+            : ""),
     );
   };
   return (
@@ -427,21 +441,47 @@ function Leaders({ games, mode }: { games: Result[]; mode: Mode }) {
 }
 function Series({ games, mode }: { games: Result[]; mode: Mode }) {
   const pairs = rivalries(games, mode);
-  const [a, setA] = useState(""),
+  const [a, setA] = useState(() =>
+      mode === "Schools"
+        ? new URLSearchParams(location.search).get("school") || ""
+        : "",
+    ),
     [b, setB] = useState("");
+  const [sort, setSort] = useState("meetings");
   const choices = Array.from(
     new Set(pairs.flatMap((p) => [p.left, p.right])),
   ).sort();
   const has = (p: (typeof pairs)[number], s: string) =>
     !s || p.left === s || p.right === s;
+  if (a && !choices.includes(a)) choices.push(a);
   const opponents = choices.filter(
     (c) => c !== a && pairs.some((p) => has(p, a) && has(p, c)),
   );
-  const rows = pairs.filter((p) => has(p, a) && has(p, b));
+  const rows = pairs.filter(
+    (p) => has(p, a) && has(p, b) && (sort !== "close" || p.games.length > 1),
+  );
+  if (sort === "streak") rows.sort((x, y) => y.streak - x.streak);
+  if (sort === "close") rows.sort((x, y) => x.margin - y.margin);
+  if (sort === "recent")
+    rows.sort(
+      (x, y) =>
+        y.games.at(-1)!.year - x.games.at(-1)!.year ||
+        y.games.at(-1)!.order - x.games.at(-1)!.order,
+    );
   return (
     <section>
       <div className="hb-row">
-        <h2>Head-to-head</h2>
+        <h2>Rivalry tracker</h2>
+        <select
+          aria-label="Sort rivalries"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="meetings">Most meetings</option>
+          <option value="streak">Longest active streak</option>
+          <option value="close">Closest series · 2+ games</option>
+          <option value="recent">Latest meeting</option>
+        </select>
         <div className="hb-controls">
           <select
             aria-label="First rival"
@@ -470,8 +510,8 @@ function Series({ games, mode }: { games: Result[]; mode: Mode }) {
         </div>
       </div>
       <p>
-        Most meetings first. The series score follows the names from left to
-        right.
+        PvP wins in recorded meetings, left to right. Expand a matchup for every
+        final.
       </p>
       {rows.map((r) => (
         <details
@@ -486,11 +526,30 @@ function Series({ games, mode }: { games: Result[]; mode: Mode }) {
             </strong>
             <b>{r.right}</b>
             <i />
+            <small className="hb-last">
+              {r.last.winner}{" "}
+              {r.streak > 1
+                ? "has won " + r.streak + " straight"
+                : "won the last meeting"}{" "}
+              · {r.last.score} · {r.last.stage}
+            </small>
           </summary>
+          <div className="hb-rival-facts">
+            <span>
+              Average margin <b>{r.margin.toFixed(1)} pts</b>
+            </span>
+            <span>
+              Biggest win{" "}
+              <b>
+                {r.biggest.winner} {r.biggest.score}
+              </b>{" "}
+              · {r.biggest.stage}
+            </span>
+          </div>
           <Scores games={r.games} />
         </details>
       ))}
-      {!rows.length && <p>No recorded meetings.</p>}
+      {!rows.length && <p>No meetings match these filters.</p>}
     </section>
   );
 }

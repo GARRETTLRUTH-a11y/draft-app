@@ -1,3 +1,4 @@
+import type { WeeklyAwards } from "./weeklyAwards";
 import { weekNumber } from "./dynasty";
 import type { Center } from "./recruiting";
 import type { News } from "./newsroom";
@@ -17,7 +18,12 @@ const clean = (text: string) =>
 
 // Include the same short edition in the commissioner's review and the single
 // check-in post. The complete text participates in the week approval hash.
-export function weeklyEdition(news: News, center?: Center | null) {
+export function weeklyEdition(
+  news: News,
+  center?: Center | null,
+  awards?: WeeklyAwards | null,
+  limit = 1680,
+) {
   const lines: string[] = [];
   if (!news.fresh) return "";
   if (
@@ -47,6 +53,44 @@ export function weeklyEdition(news: News, center?: Center | null) {
       "**Power rankings** · Provisional while records are being verified.",
     );
   }
+  if (
+    awards?.fresh &&
+    awards.season === news.season &&
+    awards.current === news.week &&
+    awards.week === news.week - 1 &&
+    awards.version === news.version
+  ) {
+    const names: string[] = [];
+    for (const [label, d] of [
+      ["PvP", awards.pvp],
+      ["vs CPU", awards.cpu],
+    ] as const) {
+      if (d.review || d.games !== d.covered || d.waiting) continue;
+      for (const [unit, players] of [
+        ["O", d.offense],
+        ["D", d.defense],
+      ] as const) {
+        if (!players.length) continue;
+        const list = players
+          .map((p) => clean(p.name) + " (" + clean(p.school) + ")")
+          .join(" & ");
+        names.push(
+          label +
+            " " +
+            unit +
+            " · " +
+            (list.length > 105 ? players.length + " shared winners" : list),
+        );
+      }
+    }
+    if (names.length)
+      lines.push(
+        "**Week " +
+          awards.week +
+          " · Players of the week**\n" +
+          names.join("\n"),
+      );
+  }
   const h = news.highlight;
   if (h && !h.score)
     lines.push(
@@ -72,14 +116,24 @@ export function weeklyEdition(news: News, center?: Center | null) {
             weekNumber(a.period, news.season)! || b.stars - a.stars,
       );
     const top = moves[0];
-    if (top)
+    if (top) {
+      const group = moves.filter((m) => m.period === top.period);
+      const headlines = group
+        .slice(0, 4)
+        .map(
+          (e) =>
+            (e.stars ? e.stars + "★ " : "") +
+            (e.position ? clean(e.position) + " " : "") +
+            clean(e.headline),
+        );
+      if (group.length > headlines.length)
+        headlines.push(
+          "+" + (group.length - headlines.length) + " more in Recruiting",
+        );
       lines.push(
-        "**Recruiting · " +
-          clean(top.period) +
-          "** · " +
-          (top.stars ? top.stars + "★ " : "") +
-          clean(top.headline),
+        "**Recruiting · " + clean(top.period) + "**\n" + headlines.join("\n"),
       );
+    }
     const best = center.ranks.find(
       (c) => c.genesis && c.rank > 0 && c.commits > 0,
     );
@@ -102,14 +156,24 @@ export function weeklyEdition(news: News, center?: Center | null) {
           " shared targets across Genesis schools",
       );
   }
-  lines.push(
+  const links =
     "[Weekly news](<" +
-      leagueOrigin +
-      "/newsroom>) · [Recruiting](<" +
-      leagueOrigin +
-      "/recruiting#updates>) · [Stat leaders](<" +
-      leagueOrigin +
-      "/stats>)",
-  );
-  return lines.join("\n");
+    leagueOrigin +
+    "/newsroom>) · [Awards](<" +
+    leagueOrigin +
+    "/awards>) · [Recruiting](<" +
+    leagueOrigin +
+    "/recruiting#updates>) · [Stat leaders](<" +
+    leagueOrigin +
+    "/stats>)";
+  // Keep the check-in controls and links intact if a recap nears Discord's message limit.
+  const summary: string[] = [];
+  let left = limit - links.length;
+  for (const line of lines.flatMap((item) => item.split("\n"))) {
+    if (line.length + 1 > left) break;
+    summary.push(line);
+    left -= line.length + 1;
+  }
+  if (summary.at(-1)?.endsWith("**")) summary.pop();
+  return [...summary, links].join("\n");
 }

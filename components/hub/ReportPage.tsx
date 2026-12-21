@@ -15,10 +15,17 @@ const history = [
 ];
 const news = [
   ["/newsroom", "Power rankings & results"],
+  ["/awards", "Weekly awards"],
   ["/recruiting", "Recruiting center"],
 ];
 type Path =
-  "/history" | "/stats" | "/legacy" | "/teams" | "/newsroom" | "/recruiting";
+  | "/history"
+  | "/stats"
+  | "/legacy"
+  | "/teams"
+  | "/newsroom"
+  | "/recruiting"
+  | "/awards";
 export function ReportPage({
   path,
   style,
@@ -29,7 +36,11 @@ export function ReportPage({
   children: React.ReactNode;
 }) {
   const member = memberRelease();
-  if (!member && (!isGenesisPreview() || path === "/stats")) notFound();
+  if (
+    !member &&
+    (!isGenesisPreview() || path === "/stats" || path === "/awards")
+  )
+    notFound();
   const group = history.some(([p]) => p === path)
     ? "history"
     : path === "/teams"
@@ -45,7 +56,8 @@ export function ReportPage({
           checkIn={"/season/room/" + genesisRoom + "?view=player"}
         />
       ) : (
-        path !== "/stats" && <PreviewHeader active={path} />
+        path !== "/stats" &&
+        path !== "/awards" && <PreviewHeader active={path} />
       )}
       {member && !!links.length && (
         <div

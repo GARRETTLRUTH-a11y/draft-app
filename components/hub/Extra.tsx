@@ -1,4 +1,5 @@
 "use client";
+import { RecapPreview } from "./RecapPreview";
 import { useState } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "./useCommissionerFeed";
@@ -305,6 +306,18 @@ function Paper({ d }: { d: Issue }) {
       >
         <p>Genesis Dynasty</p>
       </Hero>
+      {d.discordPreview && (
+        <details id="discord" open={param("view") === "discord"}>
+          <summary>
+            <b>Discord preview · Week {d.week}</b>
+            <small>Read only</small>
+          </summary>
+          <RecapPreview card={d.discordPreview} />
+          <p>
+            Preview only. This page cannot send messages or advance the league.
+          </p>
+        </details>
+      )}
       <section>
         <small>TOP STORY</small>
         <h2>{d.lead}</h2>

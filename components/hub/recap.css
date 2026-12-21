@@ -1,0 +1,35 @@
+.gen-recap {
+  max-width: 520px;
+  font:
+    15px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: #e1e3ed;
+  background: #1b1c23;
+  border-radius: 5px;
+  border-left: 4px solid #c49e45;
+  padding: 15px 17px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.gen-recap.gen-recap a:not(.gh-btn) {
+  font-size: 17px;
+  font-weight: 700;
+  color: #79afff;
+}
+.gen-recap > div {
+  margin-top: 12px;
+  white-space: pre-line;
+}
+.gen-recap > div > span {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.gen-recap > footer {
+  color: #c0c5d1;
+  margin-top: 15px;
+  font-size: 12px;
+}

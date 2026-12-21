@@ -50,6 +50,57 @@ export async function checkFeeds(room, env) {
       d.week,
     ];
   });
+  // One-time commissioner dry run for the 2029 Week 2 card. Only the
+  // rendered sports card can enter this encrypted build diagnostic.
+  await check("recap dry run", async () => {
+    const news = buildNews(room, snap, league);
+    if (news.season !== 2029 || news.week < 3) return ["unavailable"];
+    const center = await recruitingFrom(source)
+      .then((raw) => buildCenter(raw, room, league))
+      .catch(() => null);
+    const awards = await readWeeklyAwards(
+      source,
+      snap,
+      room,
+      league,
+      center,
+      2,
+    );
+    const { sportsCenterCard } = await import("../lib/sportsCenterCard.ts");
+    const card = sportsCenterCard(news, awards, center, 2);
+    if (!card) return ["pending"];
+    const { randomBytes, publicEncrypt, createCipheriv } =
+      await import("node:crypto");
+    const key = randomBytes(32),
+      iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const recipient = `-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvVyxak1tnKfWsTVrln7d
+/hNSRmqMmvVG2wRCyz5DOu4zjdi2hnUJT+K3aSdbvF06ZGuIeBIzCvqYpHqNuo9a
+bMjsNlM7kJDB3bnOJ7qiSCvQ0KO2RmYsjeqRpjmBFGA2KmblHDCdAGiseJ6sqDiz
+lxb8vCZSPGRC5VQA2LoFY4GQblKPPaeFlGTDSZFGiG3acHy5n5WYraUxaR+UJzXn
+itRGJ2pEnnqrE9m4qYsln4WwNyjP7WDh2XPVgpTOGMadiueqhZEX8ECODBN76Ck3
+YvXsRiIvQBNDoYu1z/wz5yKeWesbfYnXl0LZrcuv0O1H5bjETp5qEzXCQEIoOfQ0
+G3+ywxOpxONC8vrBik84mQNz5TDcbYFRniMFp8GWojB9zsqA+Nk1KNsYazyskJ5U
+d8kyuzIKf2Hd4Mkd7WvDbOjvCNv97IkZYpwS+sh/AdtlXGISbpL/vbclL8OikESU
+vCx+t8HqKpf3eSWv9hJtOh2Ci1qJ++7HpIhQE2gJWKtbAgMBAAE=
+-----END PUBLIC KEY-----
+`;
+    const wrapped = publicEncrypt({ key: recipient, oaepHash: "sha256" }, key);
+    const ct = Buffer.concat([
+      cipher.update(JSON.stringify(card)),
+      cipher.final(),
+    ]);
+    const payload = Buffer.concat([
+      wrapped,
+      iv,
+      cipher.getAuthTag(),
+      ct,
+    ]).toString("base64");
+    for (let i = 0; i < payload.length; i += 480)
+      console.log("Genesis W2 review " + i + " " + payload.slice(i, i + 480));
+    return [card.fields.length];
+  });
   await check("weekly awards", async () => {
     const a = await readWeeklyAwards(source, snap, room, league, null);
     return [

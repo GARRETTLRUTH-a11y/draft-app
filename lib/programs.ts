@@ -1,3 +1,4 @@
+import { sportsCenterCard } from "./sportsCenterCard";
 import type { connectDynasty, snapshotFrom } from "./readDynasty";
 import type { TeamDashboard } from "./teamDashboard";
 import type { Center } from "./recruiting";
@@ -421,6 +422,7 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
             ...g.defense.map((p) => ({ kind: kind + " defense", ...p })),
           ],
     ),
+    discordPreview: sportsCenterCard(n, a, c, a.week),
     provisional:
       !a.fresh ||
       a.week === a.current ||

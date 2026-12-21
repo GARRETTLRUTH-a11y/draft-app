@@ -22,7 +22,11 @@ import {
   settleGenesisMatchupByScore,
   voidGenesisMatchup,
 } from "./genesisPicks";
-import { saveGenesisPick, genesisBankrollRows } from "./pickLedger";
+import {
+  saveGenesisPick,
+  genesisBankrollRows,
+  GENESIS_STARTING_BANKROLL,
+} from "./pickLedger";
 import { buildDiscordMessage } from "./discordMessages";
 import {
   overlay,
@@ -116,7 +120,7 @@ export function roomConsole(
     staging: !!next,
     baseLabel: base.periodLabel || formatWeekLabel(base.currentWeek),
   };
-  function apply(input: Input): Patch {
+  function apply(input: Input, verifiedDiscord?: string): Patch {
     if (input.action === "switchSeason") {
       requireThat(stored.board?.sealed);
       return { ...stored, version: stored.version + 1, showStaged: !next };
@@ -133,18 +137,18 @@ export function roomConsole(
         ].includes(input.action),
         "Return to the current season first.",
       );
-      const stagedRoom = current.apply(input);
+      const stagedRoom = current.apply(input, verifiedDiscord);
       delete stagedRoom.board;
       return { ...stored, version: stored.version + 1, stagedRoom };
     }
-    const result = current.apply(input);
+    const result = current.apply(input, verifiedDiscord);
     if (
       ["draftReset", "newDraft", "unseal", "stageRoster"].includes(input.action)
     )
       delete result.stagedRoom;
     return result;
   }
-  return { data, apply, quote: current.quote };
+  return { data, apply, quote: current.quote, ownBook: current.ownBook };
 }
 function workspace(
   base: SeasonData,
@@ -410,7 +414,7 @@ function workspace(
       settled: r.settledWagers,
     })),
   };
-  function apply(input: Input) {
+  function apply(input: Input, verifiedDiscord?: string) {
     const { action, player, value = "" } = input;
     requireThat(
       typeof action === "string" &&
@@ -500,7 +504,11 @@ function workspace(
         };
       case "reset":
         requireThat(input.confirm === true);
-        return { ...blank(season, base.currentWeek), version: change.version };
+        return {
+          ...blank(season, base.currentWeek),
+          access: stored.access,
+          version: change.version,
+        };
       case "draftReset":
         change.board = undefined;
         break;
@@ -736,8 +744,11 @@ function workspace(
         const result = saveGenesisPick(room, match.id, {
           side: input.side,
           wager: input.stake,
-          discordUserId: user?.discordUserId ?? "test-" + coach!.id,
-          discordUsername: user?.discordUsername ?? "Test · " + coach!.name,
+          discordUserId:
+            verifiedDiscord ?? user?.discordUserId ?? "test-" + coach!.id,
+          discordUsername: verifiedDiscord
+            ? coach!.name
+            : (user?.discordUsername ?? "Test · " + coach!.name),
           team: user
             ? all
                 .flatMap((m) => Object.values(m.picks))
@@ -812,6 +823,33 @@ function workspace(
   return {
     data,
     apply,
+    ownBook: (discord?: string) => {
+      const row = discord
+        ? ledger.find((r) => r.discordUserId === discord)
+        : null;
+      return {
+        available: discord
+          ? (row?.availableBankroll ?? GENESIS_STARTING_BANKROLL)
+          : null,
+        pending: row?.pendingWagers ?? 0,
+        lines: ticketList.map(
+          ({ key, away, home, display, status, kickoff, final, winner }, i) => {
+            const pick = discord ? matches[i].picks[discord] : undefined;
+            return {
+              key,
+              away,
+              home,
+              display,
+              status,
+              kickoff,
+              final,
+              winner,
+              pick: pick ? { side: pick.side, wager: pick.wager } : null,
+            };
+          },
+        ),
+      };
+    },
     quote: (a: string, h: string, n: boolean) => {
       requireThat(
         a &&

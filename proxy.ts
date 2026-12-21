@@ -1,16 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isGenesisPreview } from "./lib/previewScope";
 
-// This deployment can read the room only through the commissioner review.
+// Room access goes through the owner or scoped coach handlers.
 // Keep old bot handlers, direct editing pages and reminder jobs out of its UI.
 export function proxy(request: NextRequest) {
   if (!isGenesisPreview()) return NextResponse.next();
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) {
-    // Owner changes are isolated to preview controls and the private Hall register.
+    // Only preview-specific handlers may write to the private register.
     if (
       [
         "/api/genesis/room",
+        "/api/genesis/coach",
         "/api/genesis/commissioner",
         "/api/genesis/legacy",
       ].includes(path) &&
@@ -46,6 +47,7 @@ export function proxy(request: NextRequest) {
       "/recruiting",
       "/dynasty-preview",
       "/login",
+      "/coach",
       "/icon",
       "/apple-icon",
       "/opengraph-image",

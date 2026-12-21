@@ -126,12 +126,12 @@ export function Room() {
       <div className="ops">
         <Banner />
         <section>
-          <h2>Commissioner access</h2>
+          <h2>League access</h2>
           {login ? (
             <>
               <p>
-                Sign in with the Genesis room owner account to open the original
-                draft, check-ins, betting lines and bot controls.
+                Use Discord or your season account. Coaches can check in, draft
+                and make picks. The room owner can manage league settings.
               </p>
               <Link
                 className="op-primary"
@@ -141,6 +141,9 @@ export function Room() {
                 }}
               >
                 Open Genesis →
+              </Link>
+              <Link className="coach-entry" href="/coach">
+                Coach portal →
               </Link>
             </>
           ) : error ? (
@@ -166,6 +169,7 @@ export function Room() {
           {d.syncedAt ? "EA synced " + when(d.syncedAt) : "RTA only"} · Live
           room {d.baseLabel}
         </span>
+        <Link href="/coach">Coach access →</Link>
         <button
           disabled={busy || saving}
           onClick={() => {
@@ -505,7 +509,9 @@ function Weekly({ d, run }: Props) {
                             d.holds +
                             (d.holds === 1 ? " hold and " : " holds and ") +
                             (d.remaining ?? "unknown") +
-                            (d.remaining === 1 ? " game outstanding. " : " games outstanding. ")) +
+                            (d.remaining === 1
+                              ? " game outstanding. "
+                              : " games outstanding. ")) +
                         "This locks old picks, clears check-ins and extensions, and drafts a Discord announcement. EA and the live room stay unchanged.",
                     )
                   }

@@ -1441,3 +1441,211 @@ test("Resolving a hold restores the eligible EA signal without inventing an RTA 
   assert.equal(c.ready, true);
   assert.equal(c.rta, false);
 });
+
+import {
+  identity,
+  verifiedIdentity,
+  assigned,
+  manage,
+} from "../lib/coachAccess";
+import { coachView, coachChange } from "../lib/coachPortal";
+import {
+  GET as getCoach,
+  PUT as putCoach,
+} from "../app/api/genesis/coach/route";
+const first = identity("test", "one", "123456789012345678");
+const second = identity("test", "two", "223456789012345678");
+test("Coach pairing uses verified Discord or the original season account, scoped to this league", () => {
+  const user = {
+    id: "other",
+    identities: [
+      {
+        provider: "discord",
+        id: first.discord!,
+        user_id: "other",
+        identity_id: "fixture",
+      },
+    ],
+  };
+  assert.deepEqual(verifiedIdentity("test", user), first);
+  assert.deepEqual(
+    verifiedIdentity("test", { id: "one" }, first.discord),
+    first,
+  );
+  assert.throws(() => verifiedIdentity("test", user, second.discord));
+  assert.throws(() =>
+    verifiedIdentity("test", { ...user, is_anonymous: true }),
+  );
+  assert.notEqual(verifiedIdentity("different", user).code, first.code);
+  assert.notEqual(verifiedIdentity("test", { id: "one" }).code, first.code);
+});
+test("Access is opt-in, unique, revoked on demand and invalid after season or coach changes", () => {
+  const { f, run } = operations();
+  const p = blank(2029, 1);
+  assert.equal(assigned(f.room, p, first.code), undefined);
+  const q = manage(f.room, p, 1, first.code);
+  assert.equal(assigned(f.room, q, first.code)?.team, "Baylor");
+  assert.throws(() => manage(f.room, q, 2, first.code));
+  assert.throws(() => manage(f.room, q, 3, "invalid"));
+  assert.equal(
+    assigned(f.room, manage(f.room, q, 1, ""), first.code),
+    undefined,
+  );
+  assert.equal(
+    assigned({ ...f.room, seasonYear: 2030 }, q, first.code),
+    undefined,
+  );
+  assert.deepEqual(
+    run(q).apply({ action: "reset", confirm: true }).access,
+    q.access,
+  );
+  assert.deepEqual(
+    run(q).apply({ action: "advance", confirm: true }).access,
+    q.access,
+  );
+  f.room.players[0].team = "Clemson";
+  assert.equal(assigned(f.room, q, first.code), undefined);
+});
+test("Coaches see only their own readiness and cannot submit commissioner or other player actions", () => {
+  const { f, run, now } = operations();
+  const current = run(),
+    p = f.room.players[0];
+  const view = coachView(current, p, first.discord, false, now);
+  assert.equal(view.me.ea, true);
+  assert.doesNotMatch(
+    JSON.stringify(view),
+    /extensionRequests|requestedUntilDate|discordUserId|\.com|messages|ledger|votes|pending.*2029-10-02/,
+  );
+  for (const action of [
+    "reset",
+    "advance",
+    "grant",
+    "remove",
+    "deny",
+    "lock",
+    "quote",
+    "open",
+    "queue",
+    "discordReady",
+    "newDraft",
+    "switchSeason",
+    "resolve",
+    "final",
+    "void",
+    "skip",
+    "schedule",
+    "kickoff",
+  ])
+    assert.throws(() => coachChange(current, p, first, false, { action }, now));
+  assert.throws(() =>
+    coachChange(current, p, first, false, { action: "ready", player: 2 }, now),
+  );
+  const next = run(
+    coachChange(current, p, first, false, { action: "ready" }, now),
+  );
+  assert.equal(next.data.ready, current.data.ready);
+  assert.equal(next.data.coaches[0].rta, true);
+  assert.throws(() =>
+    coachChange(next, p, first, false, { action: "ready" }, now),
+  );
+  f.room.readyPlayerIdsByWeek[1] = [];
+  const req = { action: "request", value: "2029-10-02", reason: "Travel" };
+  assert.throws(() =>
+    coachChange(
+      run(),
+      f.room.players[1],
+      second,
+      false,
+      { ...req, value: "2029-09-04" },
+      now,
+    ),
+  );
+  const ext = coachChange(run(), f.room.players[1], second, false, req, now);
+  assert.equal(run(ext).data.coaches[1].ext?.status, "pending");
+  assert.doesNotMatch(
+    JSON.stringify(coachView(run(ext), p, first.discord, false, now)),
+    /Travel/,
+  );
+});
+test("Private picks use the linked play-money balance, enforce locks and settle independently", () => {
+  const { f, run, now } = operations();
+  const a = f.room.players[0],
+    b = f.room.players[1];
+  const original = structuredClone(f.room);
+  const line = run(
+    run().apply({ action: "open", away: "Baylor", home: "LSU", line: -3.5 }),
+  );
+  const game = line.data.lines[0].key;
+  const pick = { action: "pick", side: "home", stake: 25, game };
+  assert.throws(() => coachChange(line, a, first, true, pick, now));
+  assert.throws(() =>
+    coachChange(line, a, first, false, { ...pick, account: "other" }, now),
+  );
+  assert.throws(() =>
+    coachChange(line, a, identity("test", "one"), false, pick, now),
+  );
+  const taken = run(coachChange(line, a, first, false, pick, now));
+  assert.equal(taken.ownBook(first.discord).available, 475);
+  assert.equal(taken.ownBook(second.discord).lines[0].pick, null);
+  assert.equal(taken.ownBook(undefined).available, null);
+  assert.throws(() => coachChange(taken, a, first, false, pick, now));
+  const both = run(
+    coachChange(taken, b, second, false, { ...pick, side: "away" }, now),
+  );
+  const done = run(
+    both.apply({ action: "final", game, scoreA: 34, scoreH: 10 }),
+  );
+  // Baylor lost its $25 ticket and earned the existing $25 PvP win bonus.
+  assert.equal(done.data.ledger.find((r) => r.name === a.name)?.bonus, 25);
+  assert.equal(done.ownBook(first.discord).available, 500);
+  assert.equal(done.ownBook(second.discord).available, 525);
+  assert.throws(() =>
+    coachChange(
+      run(line.apply({ action: "lock", game })),
+      a,
+      first,
+      false,
+      pick,
+      now,
+    ),
+  );
+  assert.deepEqual(f.room, original);
+});
+test("Draft turns follow the new roster, respect pause and clock, and advance once", () => {
+  const { f, run, now } = operations();
+  const a = f.room.players[0],
+    b = f.room.players[1];
+  const select = { action: "select", value: "Clemson" };
+  const paused = run(run().apply({ action: "newDraft", value: "60" }));
+  assert.throws(() => coachChange(paused, a, first, false, select, now));
+  const live = run(paused.apply({ action: "pause" }));
+  assert.throws(() => coachChange(live, b, second, false, select, now));
+  assert.throws(() => coachChange(live, a, first, false, select, now + 60000));
+  const next = run(coachChange(live, a, first, false, select, now));
+  assert.equal(next.data.board.selected[0], "Clemson");
+  assert.throws(() =>
+    coachChange(next, a, first, false, { ...select, value: "Georgia" }, now),
+  );
+  assert.throws(() => coachChange(next, b, second, false, select, now));
+  assert.ok(coachView(next, b, second.discord, false, now).board.canDraft);
+});
+test("Coach API is disabled outside the exact preview and requires a signed-in user", async () => {
+  const old = { ...process.env },
+    url = "https://example.invalid/api/genesis/coach";
+  try {
+    for (const [env, branch, status] of [
+      ["production", "main", 404],
+      ["preview", "other", 404],
+      ["preview", "preview/genesis-dynasty-sync", 401],
+    ] as const) {
+      process.env.VERCEL_ENV = env;
+      process.env.VERCEL_GIT_COMMIT_REF = branch;
+      for (const handle of [getCoach, putCoach])
+        assert.equal((await handle(new Request(url))).status, status);
+    }
+    assert.equal(proxy(new NextRequest(url, { method: "POST" })).status, 403);
+    assert.equal(proxy(new NextRequest(url, { method: "PUT" })).status, 200);
+  } finally {
+    process.env = old;
+  }
+});

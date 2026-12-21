@@ -27,7 +27,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
   const target = searchParams.get("redirect");
   const redirectTarget = preview
     ? target &&
-      /^\/(?:commissioner|teams|newsroom|legacy|history|weekly-preview|recruiting|sportsbook)?(?:#[^\s]*)?$/.test(
+      /^\/(?:coach|commissioner|teams|newsroom|legacy|history|weekly-preview|recruiting|sportsbook)?(?:#[^\s]*)?$/.test(
         target,
       )
       ? target
@@ -144,7 +144,9 @@ function LoginPageContent({ preview }: { preview: boolean }) {
     setIsLoading(true);
     setMessage("");
 
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut(
+      preview ? { scope: "local" } : undefined,
+    );
 
     if (error) {
       setMessage(error.message);
@@ -176,7 +178,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
 
             <p className="mt-3 text-slate-400">
               {preview
-                ? "Use the account that owns the Genesis season room."
+                ? "Use Discord or your existing season account. Your team and access follow your sign-in."
                 : "This is the first step toward saving drafts to your account."}
             </p>
           </div>

@@ -11,6 +11,7 @@ import { settleGenesisMatchupByScore } from "./genesisPicks";
 import { teamKey, weekNumber } from "./dynasty";
 
 export type Patch = {
+  access?: import("./coachAccess").Grant[];
   version: number;
   season: number;
   stage: number;

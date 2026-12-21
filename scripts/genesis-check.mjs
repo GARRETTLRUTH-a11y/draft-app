@@ -1,3 +1,4 @@
+import { rosterLinks } from "../lib/coachAccess.ts";
 import { readOperations, writeOperations } from "../lib/roomStore.ts";
 import { roomConsole } from "../lib/roomConsole.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
@@ -58,6 +59,44 @@ async function check() {
     );
   } catch {
     console.log("Genesis draft needs review");
+  }
+  try {
+    const bindings = await rosterLinks(
+      admin,
+      env.GENESIS_ROOM_ID,
+      row.season_data,
+    );
+    console.log(
+      "Genesis coach matches " +
+        JSON.stringify({
+          participants: bindings.length,
+          discord: bindings.filter((b) => b.discord).length,
+          roster: row.season_data.players.length,
+        }),
+    );
+  } catch {
+    console.log("Genesis coach matches unavailable");
+  }
+  try {
+    const settings = await fetch(
+      new URL("/auth/v1/settings", env.NEXT_PUBLIC_SUPABASE_URL),
+      {
+        headers: { apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY },
+        redirect: "error",
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    if (!settings.ok) throw Error();
+    const { external } = await settings.json();
+    console.log(
+      "Genesis sign-in providers " +
+        JSON.stringify({
+          discord: !!external?.discord,
+          email: !!external?.email,
+        }),
+    );
+  } catch {
+    console.log("Genesis sign-in settings unavailable");
   }
   const recruiting = await recruitingCheck(id, row.season_data).catch(() => {
     console.log("Genesis recruiting unavailable");

@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabaseClient";
 export function useCommissionerFeed<Result>(
   endpoint:
     | "/api/genesis/room"
+    | "/api/genesis/coach"
+    | `/api/genesis/coach?view=${number}`
     | "/api/genesis/newsroom"
     | "/api/genesis/history"
     | "/api/genesis/legacy"
@@ -18,6 +20,7 @@ export function useCommissionerFeed<Result>(
   const [login, setLogin] = useState(false);
   const [busy, setBusy] = useState(true);
 
+  const currentUser = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
     if (active.current) return;
@@ -37,6 +40,7 @@ export function useCommissionerFeed<Result>(
         setLogin(true);
         return;
       }
+      currentUser.current = session.user.id;
       const r = await fetch(endpoint, {
         headers: { authorization: "Bearer " + session.access_token },
         cache: "no-store",
@@ -47,6 +51,11 @@ export function useCommissionerFeed<Result>(
       if (r.status === 401) {
         setResult(null);
         setLogin(true);
+        return;
+      }
+      if (r.status === 403 && endpoint === "/api/genesis/room") {
+        setResult(null);
+        window.location.replace("/coach");
         return;
       }
       if (!r.ok) {
@@ -77,8 +86,20 @@ export function useCommissionerFeed<Result>(
     document.addEventListener("visibilitychange", visible);
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (
+        event === "SIGNED_IN" &&
+        session &&
+        session.user.id !== currentUser.current
+      ) {
+        active.current?.abort();
+        active.current = null;
+        setResult(null);
+        currentUser.current = session.user.id;
+        setTimeout(refresh, 0);
+      }
       if (event === "SIGNED_OUT") {
+        currentUser.current = null;
         active.current?.abort();
         active.current = null;
         setResult(null);

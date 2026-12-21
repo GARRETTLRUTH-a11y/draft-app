@@ -229,7 +229,7 @@ function genesisPickSummaryContent(matchup: GenesisPickMatchup) {
 
   const statusLine =
     matchup.status === "open"
-      ? `🟢 **Picks open** · ${picks.length} submitted · Choose a side again to edit`
+      ? `🟢 **Picks open** · ${picks.length} submitted · Submitted picks and wagers are final`
       : matchup.status === "locked"
         ? `🔒 **Picks closed** · ${picks.length} locked in`
         : matchup.status === "voided"

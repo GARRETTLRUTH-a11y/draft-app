@@ -317,6 +317,7 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.equal(result.available, 100);
   assert.equal(result.pick.discordUserId, user);
   assert.match(content, /\$400/);
+  assert.match(content, /Submitted picks and wagers are final/);
   assert.equal(posts, 1);
   assert.ok(row.season_data.readyPlayerIdsByWeek[9].includes(1));
   const afterFirstSync = patches;

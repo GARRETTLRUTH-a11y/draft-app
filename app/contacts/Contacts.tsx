@@ -5,11 +5,7 @@ import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
 import { TeamLogo } from "@/components/School";
 import type { Directory } from "@/lib/coachDirectory";
-const zones = {
-  Eastern: "America/New_York",
-  Central: "America/Chicago",
-  Pacific: "America/Los_Angeles",
-};
+import { zones } from "@/lib/contactFields";
 function Copy({ label, value }: { label: string; value: string | null }) {
   const [status, set] = useState("");
   if (!value) return <span>Unconfirmed</span>;
@@ -139,7 +135,15 @@ export function Contacts() {
               label={r.tag ? "gamertag" : "Dynasty username"}
               value={r.tag ?? r.dynastyName}
             />
-            {!r.tag && r.dynastyName && <small>Console unconfirmed</small>}
+            {!r.platform && !r.tag && r.dynastyName && (
+              <small>Console unconfirmed</small>
+            )}
+            {r.tag && r.dynastyName && r.tag !== r.dynastyName && (
+              <>
+                <small>Dynasty username</small>
+                <Copy label="Dynasty username" value={r.dynastyName} />
+              </>
+            )}
           </div>
           <div className="gc-time">
             {r.zone ? (

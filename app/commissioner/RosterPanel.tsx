@@ -1,4 +1,5 @@
 "use client";
+import { ContactEditor } from "./ContactEditor";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -38,6 +39,7 @@ async function request(update?: { revision: string; edit: Edit }) {
 }
 const schools = CFB_TEAMS.map((t) => t.name).sort();
 export function RosterPanel({ room }: { room: string }) {
+  const [editing, editContact] = useState<Player>();
   const [data, set] = useState<Roster>(),
     [name, type] = useState(""),
     [team, choose] = useState(""),
@@ -97,6 +99,15 @@ export function RosterPanel({ room }: { room: string }) {
   }
   return (
     <section className="wp-panel gr-roster">
+      {editing && (
+        <ContactEditor
+          player={editing}
+          close={(message) => {
+            editContact(undefined);
+            if (message) tell(message);
+          }}
+        />
+      )}
       <div className="wp-tag">Commissioner · {players.length} coaches</div>
       <div className="wp-row">
         <h2>Manage coaches</h2>
@@ -227,6 +238,17 @@ export function RosterPanel({ room }: { room: string }) {
                   </form>
                 ) : (
                   <div className="gr-actions">
+                    {p.team && (
+                      <button
+                        onClick={() => {
+                          warn("");
+                          tell("");
+                          editContact(p);
+                        }}
+                      >
+                        Edit contact
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         move(p.id);

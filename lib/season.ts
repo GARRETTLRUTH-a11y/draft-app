@@ -225,6 +225,7 @@ export type CoachEvent = {
 };
 export type SeasonData = {
   coachEvents?: CoachEvent[];
+  contactEdits?: Record<number,string>;
   cpuTerms?: { team: string; season: number; from: number; until?: number }[];
   dynastyWeek?: DynastyWeek;
   seasonTitle: string;

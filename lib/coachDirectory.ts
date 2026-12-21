@@ -1,3 +1,4 @@
+import { readProfile } from "./contactEdits";
 import { teamKey } from "./dynasty";
 import { connectDynasty } from "./readDynasty";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -61,6 +62,7 @@ export function directory(
         match && matches.filter((m) => m === match).length === 1 ? match : null;
       return {
         team,
+        id: p.id,
         name: p.name,
         conference:
           teamConferenceWithOverrides(team, room.teamConferenceOverrides) ?? "",
@@ -70,6 +72,7 @@ export function directory(
         dynastyName: entry ? null : ea.get(teamKey(team)) || null,
         platform: entry?.[3] ?? null,
         zone: entry?.[4] ?? null,
+        ...readProfile(room, p.id),
       };
     })
     .sort((a, b) => a.team.localeCompare(b.team));

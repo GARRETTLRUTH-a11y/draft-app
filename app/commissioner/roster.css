@@ -91,3 +91,41 @@
     font-size: 14px;
   }
 }
+.gr-roster dialog.gr-contact {
+  margin: auto;
+  color: #f7f7f8;
+  background: #141518;
+  border: 1px solid #48494d;
+  border-top: 3px solid var(--gold);
+  border-radius: 12px;
+  width: min(620px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 28px);
+  overscroll-behavior: contain;
+}
+.gr-contact::backdrop {
+  background: #000b;
+}
+.gr-contact form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+}
+.gr-contact label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #ddd;
+  font-weight: 600;
+  font-size: 14px;
+}
+.gr-contact :is(input, select) {
+  width: 100%;
+}
+.gr-contact .gr-actions,
+.gr-contact [role="alert"] {
+  grid-column: 1/-1;
+  margin-top: 10px;
+}
+.gr-contact [role="alert"] {
+  color: #ffaaa5;
+}

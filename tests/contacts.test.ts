@@ -52,3 +52,59 @@ test("An unmatched EA name stays separate from a console tag", () => {
   assert.equal(d.rows[1].tag, null);
   assert.equal(d.rows[1].zone, null);
 });
+import { PUT } from "../app/api/genesis/contacts/route";
+import { updateProfile, revision, readProfile } from "../lib/contactEdits";
+test("Contact edits follow a coach across jobs, preserve identity, and reset to automatic values", (t) => {
+  const previous = process.env.GENESIS_CONTACT_KEY;
+  process.env.GENESIS_CONTACT_KEY = "test only";
+  t.after(() => {
+    if (previous === undefined) delete process.env.GENESIS_CONTACT_KEY;
+    else process.env.GENESIS_CONTACT_KEY = previous;
+  });
+  const changed = updateProfile(room, 1, {
+    name: "New nickname",
+    discord: "new.handle",
+    tag: "new id",
+    platform: "PS",
+    zone: "Mountain",
+    dynastyName: "EA name",
+  });
+  assert.notEqual(revision(changed), revision(room));
+  assert.doesNotMatch(JSON.stringify(changed), /new.handle|new id/);
+  assert.equal(changed.players[0].name, "Ace");
+  const moved = {
+    ...changed,
+    players: [{ ...room.players[0], team: "Kansas" }, room.players[1]],
+  };
+  const d = directory(moved, new Map([[1, "handle"]]), sample);
+  assert.equal(d.rows[0].name, "New nickname");
+  assert.equal(d.rows[0].zone, "Mountain");
+  assert.equal(d.rows[0].discord, "new.handle");
+  assert.equal(d.rows[0].tag, "new id");
+  assert.equal(d.rows[0].dynastyName, "EA name");
+  assert.equal(d.rows[0].platform, "PS");
+  assert.equal(d.rows[1].tag, null);
+  const cleared = updateProfile(moved, 1, { tag: "" });
+  assert.equal(readProfile(cleared, 1).tag, null);
+  assert.equal(readProfile(cleared, 1).name, "New nickname");
+  assert.equal(
+    directory(updateProfile(cleared, 1, null), new Map(), sample).rows[0].tag,
+    "game",
+  );
+});
+test("Only commissioner can edit contact fields and only for active coaches", async () => {
+  assert.equal(
+    (await PUT(new Request("https://example.org", { method: "PUT" }))).status,
+    403,
+  );
+  for (const changes of [
+    { team: "LSU" },
+    { name: " " },
+    { platform: "Other" },
+    { zone: "Mars" },
+    { discord: "<@123>" },
+    { tag: 42 },
+  ])
+    assert.throws(() => updateProfile(room, 1, changes), /contact|Check/);
+  assert.throws(() => updateProfile(room, 99, {}), /active coach/);
+});

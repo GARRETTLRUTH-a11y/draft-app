@@ -1,0 +1,424 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import type { WeekReview, Options } from "@/lib/weekPrep";
+
+type Receipt = {
+  label: string;
+  advanced: boolean;
+  threads: string[];
+  prompt: boolean;
+};
+const stamp = (s: string) =>
+  new Date(s).toLocaleString("en-US", {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+const signed = (n: number) => (n > 0 ? "+" + n : String(n));
+const defaults = (r: WeekReview): Options => ({
+  prompt: r.check.include,
+  deadline: r.deadline,
+  lines: r.games.flatMap((g) =>
+    g.draft && g.line
+      ? [
+          {
+            key: g.key,
+            include: g.draft.include,
+            neutral: g.draft.neutral,
+            spread: g.line.spread,
+          },
+        ]
+      : [],
+  ),
+});
+
+export function WeekPrep({
+  preview,
+  onSaved,
+}: {
+  preview: boolean;
+  onSaved?: () => Promise<unknown>;
+}) {
+  const [review, show] = useState<WeekReview>();
+  const [options, change] = useState<Options>({});
+  const [verified, verify] = useState(false);
+  const [receipt, done] = useState<Receipt>();
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [login, signIn] = useState(false);
+  const dirty =
+    review && JSON.stringify(options) !== JSON.stringify(defaults(review));
+  const mode = preview ? "Preview" : "Live";
+  async function run(action: "prepare" | "approve", edits: Options = {}) {
+    if (busy || (action === "approve" && (!verified || dirty || !review)))
+      return;
+    wait(true);
+    warn("");
+    signIn(false);
+    verify(false);
+    done(undefined);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        signIn(true);
+        throw Error("Sign in with the room owner account.");
+      }
+      const response = await fetch("/api/genesis/week", {
+        method: "PUT",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + session.access_token,
+        },
+        body: JSON.stringify({
+          action,
+          options: edits,
+          revision: action === "approve" ? review?.revision : undefined,
+        }),
+      });
+      const result = await response.json();
+      if (response.status === 401) signIn(true);
+      if (!response.ok)
+        throw Error(result.error || "Check the room and try again.");
+      if (result.preview !== preview)
+        throw Error("Environment changed. Reload before continuing.");
+      if (action === "approve" && result.approved) {
+        show(undefined);
+        done(result);
+        void onSaved?.();
+        return;
+      }
+      if (!result.revision)
+        throw Error("Couldn’t verify the response. Prepare again.");
+      show(result);
+      change(defaults(result));
+    } catch (e) {
+      show(undefined);
+      warn(
+        e instanceof Error && !(e instanceof TypeError)
+          ? e.message
+          : "Connection interrupted. Prepare again to confirm the current state.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  function edit(next: Options) {
+    verify(false);
+    change({ ...options, ...next });
+  }
+  function line(
+    key: string,
+    values: Partial<NonNullable<Options["lines"]>[number]>,
+  ) {
+    edit({
+      lines: options.lines?.map((l) =>
+        l.key === key ? { ...l, ...values } : l,
+      ),
+    });
+  }
+  return (
+    <section
+      id="prepare"
+      className="wp-panel"
+      aria-label="Week preparation"
+      aria-busy={busy}
+    >
+      <div className="wp-head">
+        <div>
+          <div className="wp-tag">{mode} · Weekly setup</div>
+          <h2>Week opener</h2>
+          <p>
+            Check RTA, find PvPs and price the lines. Review every Discord post
+            before approval.
+          </p>
+        </div>
+        <button
+          className="wp-main"
+          disabled={busy}
+          onClick={() => run("prepare")}
+        >
+          {busy ? "Checking…" : review ? "Prepare again" : "Prepare week"}
+        </button>
+      </div>
+      {error && (
+        <p className="wp-alert" role="alert">
+          {error}{" "}
+          {login && <Link href="/login?redirect=/commissioner">Sign in →</Link>}
+        </p>
+      )}
+      {receipt && (
+        <div className="wp-receipt" role="status">
+          <strong>
+            {receipt.label} ·{" "}
+            {preview ? "Saved to preview" : "Approved changes applied"}
+          </strong>
+          <p>
+            {receipt.advanced ? "RTA week opened." : "RTA week unchanged."}{" "}
+            {receipt.prompt
+              ? preview
+                ? "Check-in drafted."
+                : "Check-in posted."
+              : "Check-in skipped."}{" "}
+            {receipt.threads.length} PvP{" "}
+            {receipt.threads.length === 1 ? "thread" : "threads"}{" "}
+            {preview ? "drafted" : "posted"}.
+          </p>
+          {receipt.threads.map((t) => (
+            <div key={t}>{t}</div>
+          ))}
+          {preview && (
+            <p>
+              Live RTA and Discord are unchanged.{" "}
+              <Link href="/sportsbook">View sportsbook →</Link>
+            </p>
+          )}
+        </div>
+      )}
+      {review && (
+        <fieldset disabled={busy} className="wp-body">
+          <div className="wp-row">
+            <h3>
+              RTA {review.from} <span>→</span> Game {review.label}
+            </h3>
+            <small>
+              {review.year} · Synced {stamp(review.syncedAt)}
+            </small>
+          </div>
+          <p>
+            {review.move
+              ? "Open " +
+                review.label +
+                " in " +
+                mode.toLowerCase() +
+                " RTA and start a fresh check-in."
+              : "Keep the current check-ins."}{" "}
+            This never advances the console.
+          </p>
+          <p>
+            {review.verified}/{review.total} coaches matched · {review.ready}{" "}
+            ready via game or RTA · {review.games.length} PvP ·{" "}
+            {review.cpu.length} CPU · {review.byes.length} byes
+          </p>
+          {review.holds.length > 0 && (
+            <p>Coach holds · {review.holds.join(", ")}</p>
+          )}
+          {review.blockers.length > 0 && (
+            <div className="wp-alert" role="alert">
+              <strong>Review required</strong>
+              {review.blockers.map((b, i) => (
+                <p key={i}>{b}</p>
+              ))}
+            </div>
+          )}
+          {review.move && (
+            <label className="wp-deadline">
+              Next advance window (optional)
+              <input
+                value={options.deadline ?? ""}
+                placeholder="e.g. Tuesday, 9–10 PM ET"
+                maxLength={100}
+                onChange={(e) => edit({ deadline: e.target.value })}
+              />
+            </label>
+          )}
+          <div className="wp-check">
+            <div className="wp-tag">Discord · Weekly check-in</div>
+            {review.check.seen ? (
+              <p>
+                Already posted
+                {review.check.postedAt
+                  ? " · " + stamp(review.check.postedAt)
+                  : ""}
+                . Skipping this post.
+              </p>
+            ) : review.check.drafted ? (
+              <p>Check-in already drafted in preview. Skipping this post.</p>
+            ) : review.check.canPrompt ? (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!options.prompt}
+                    onChange={(e) => edit({ prompt: e.target.checked })}
+                  />{" "}
+                  Include check-in with Ready and Extension buttons
+                </label>
+                <p>
+                  No match in the last 25 messages. Verify the channel first. No
+                  @everyone ping.
+                </p>
+                {options.prompt && <pre>{review.check.text}</pre>}
+              </>
+            ) : (
+              <p>Check-in unavailable. Verify the Discord channel.</p>
+            )}
+          </div>
+          <div className="wp-row">
+            <h3>Head-to-head</h3>
+            <small>Play credits · Away team first</small>
+          </div>
+          {review.games.length === 0 && <p>No confirmed PvPs this week.</p>}
+          <div className="wp-grid">
+            {review.games.map((g) => {
+              const choice = options.lines?.find((l) => l.key === g.key);
+              return (
+                <article key={g.key} className="wp-game">
+                  <div className="wp-tag">
+                    {g.state || (choice?.include ? "New thread" : "Excluded")}
+                  </div>
+                  <h4>{g.title}</h4>
+                  {g.display && (
+                    <strong className="wp-price">{g.display}</strong>
+                  )}
+                  {g.line && (
+                    <p>
+                      Moneyline {signed(g.line.awayML)} /{" "}
+                      {signed(g.line.homeML)} · O/U {g.line.total}
+                    </p>
+                  )}
+                  {g.draft && choice && (
+                    <>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={choice.include}
+                          onChange={(e) =>
+                            line(g.key, { include: e.target.checked })
+                          }
+                        />{" "}
+                        Include line and Discord thread
+                      </label>
+                      {choice.include && (
+                        <>
+                          <div className="wp-controls">
+                            <label>
+                              Away spread{" "}
+                              <input
+                                type="number"
+                                min={-100}
+                                max={100}
+                                step={0.5}
+                                value={choice.spread ?? ""}
+                                onChange={(e) =>
+                                  line(g.key, {
+                                    spread:
+                                      e.target.value === ""
+                                        ? undefined
+                                        : Number(e.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={choice.neutral}
+                                onChange={(e) =>
+                                  line(g.key, {
+                                    neutral: e.target.checked,
+                                    spread: undefined,
+                                  })
+                                }
+                              />{" "}
+                              Neutral site
+                            </label>
+                          </div>
+                          <small>
+                            Model {signed(g.draft.model)} · Clear spread to
+                            recalculate
+                          </small>
+                          <details>
+                            <summary>Discord draft and projection</summary>
+                            <p>
+                              {g.draft.mapped
+                                ? "Tags Genesis, " +
+                                  g.away +
+                                  " and " +
+                                  g.home +
+                                  "."
+                                : "Team roles unverified."}{" "}
+                              Spread pick buttons included on live posts.
+                            </p>
+                            <pre>{g.draft.text}</pre>
+                          </details>
+                        </>
+                      )}
+                    </>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          <details className="wp-cpu">
+            <summary>
+              CPU games and byes ({review.cpu.length + review.byes.length})
+            </summary>
+            {review.cpu.map((g, i) => (
+              <p key={i}>
+                {g.away} at {g.home}
+                {g.final ? " · Final " + g.final : ""}
+              </p>
+            ))}
+            {review.byes.map((t) => (
+              <p key={t}>{t} · Bye</p>
+            ))}
+          </details>
+          <div className="wp-foot">
+            {dirty ? (
+              <>
+                <p>Update the review to recalculate your changes.</p>
+                <button
+                  className="wp-main"
+                  onClick={() => run("prepare", options)}
+                >
+                  Update review
+                </button>
+              </>
+            ) : review.blockers.length ? (
+              <p>Resolve the checks above, then prepare again.</p>
+            ) : !review.changes ? (
+              <strong>
+                Nothing to approve. No new posts or lines selected.
+              </strong>
+            ) : (
+              <>
+                <strong>
+                  {review.label} · {review.move ? "Open week" : "Keep week"} ·{" "}
+                  {review.check.include ? "1 check-in" : "No check-in"} ·{" "}
+                  {review.count} new {review.count === 1 ? "line" : "lines"}
+                </strong>
+                <p>
+                  {preview
+                    ? "Approval saves only to the private preview. Nothing goes to live RTA or Discord."
+                    : "Approval updates live RTA and sends the selected Discord posts. Each game tags Genesis and both schools."}
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={verified}
+                    onChange={(e) => verify(e.target.checked)}
+                  />{" "}
+                  I verified the week, matchups and selected posts.
+                </label>
+                <button
+                  className="wp-main"
+                  disabled={!verified}
+                  onClick={() => run("approve", options)}
+                >
+                  {preview ? "Approve preview" : "Approve and publish"}
+                </button>
+              </>
+            )}
+          </div>
+        </fieldset>
+      )}
+    </section>
+  );
+}

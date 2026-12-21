@@ -1,4 +1,5 @@
 "use client";
+import { WeekPrep } from "./WeekPrep";
 import { LiveWeek } from "@/components/room/LiveWeek";
 import type { LiveWeekInfo } from "@/lib/previewRoom";
 import Link from "next/link";
@@ -250,7 +251,13 @@ function Console({
         </button>
       </div>
       {tab === "Overview" && (
-        <LiveWeek key={d.live?.heading} live={d.live} game={w?.label} />
+        <>
+          <WeekPrep preview onSaved={refresh} />
+          <details className="wp-original">
+            <summary>Original RTA room and manual Discord checks</summary>
+            <LiveWeek key={d.live?.heading} live={d.live} game={w?.label} />
+          </details>
+        </>
       )}
       <div className="cc-tabs" id="cc-tabs">
         <Link className="cc-link" href="/commissioner/launch">

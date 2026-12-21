@@ -1,5 +1,5 @@
 import { periodHeading, type SeasonData } from "./season";
-import { genesisRoom } from "./genesisRelease";
+import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { isGenesisPreview } from "./previewScope";
 import { checkBot } from "./launchRoster";
 
@@ -50,7 +50,7 @@ export async function promptStatus(
   const channel = DISCORD_CHANNEL_ID?.trim();
   const unknown = { label, checked: false, postedAt: null };
   if (
-    !isGenesisPreview() ||
+    (!isGenesisPreview() && !weeklyRelease()) ||
     id !== genesisRoom ||
     !bot?.endpoint ||
     !channel ||

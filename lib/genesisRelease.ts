@@ -38,3 +38,10 @@ export function releaseIssues(e: Env) {
 export function memberRelease() {
   return releaseIssues(process.env).length === 0;
 }
+
+// Publishing is a separate, explicit opt-in even after the member site ships.
+export function weeklyRelease(env: Env = process.env) {
+  return (
+    env.GENESIS_WEEK_PUBLISH === "enabled" && releaseIssues(env).length === 0
+  );
+}

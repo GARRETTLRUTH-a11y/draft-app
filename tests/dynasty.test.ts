@@ -2270,3 +2270,169 @@ test("Discord delivery proof requires the current season, week, app and ready bu
   ])
     assert.equal(matchPrompt([{ ...message, ...patch }], "app", f.room), null);
 });
+
+import { prepareWeek, verifyApproval, type WeeklyRoom } from "../lib/weekPrep";
+import { previewWeek, publishWeek } from "../lib/weekDelivery";
+import { weeklyRelease } from "../lib/genesisRelease";
+function opener() {
+  const { f, now } = operations();
+  f.schedule.data = f.schedule.data.slice(0, 2);
+  f.members.data[4].opponent = "Bye";
+  f.room.discordTeamRoleIds = {
+    Baylor: "123456789012345678",
+    LSU: "123456789012345679",
+  };
+  const patch = blank(2029, 1);
+  patch.marks.push({
+    id: 1,
+    name: f.room.players[0].name,
+    team: "Baylor",
+    via: "Discord",
+  });
+  return {
+    room: f.room as WeeklyRoom,
+    league: 4242,
+    snap: {
+      league: f.league,
+      schedule: f.schedule,
+      members: f.members,
+      standings: f.standings,
+    },
+    patch,
+    now,
+    bot: {
+      endpoint: true,
+      roles: new Set(Object.values(f.room.discordTeamRoleIds)),
+    },
+    prompt: {
+      label: "Week 0 2029",
+      checked: true,
+      postedAt: stamp as null | string,
+    },
+  };
+}
+test("Prepare prices only missing PvPs, preserves marks and skips a check-in already on Discord", async () => {
+  const input = opener();
+  const before = structuredClone(input);
+  const plan = prepareWeek(input);
+  assert.deepEqual(plan.data.blockers, []);
+  assert.equal(plan.data.move, false);
+  assert.equal(plan.data.check.include, false);
+  assert.equal(plan.data.games.length, 2);
+  assert.equal(plan.jobs.length, 1);
+  assert.ok(plan.data.games[0].line?.total);
+  assert.match(plan.jobs[0].text, /Projected/);
+  assert.doesNotMatch(
+    JSON.stringify(plan.data),
+    /123456789012345678|Member0|Coach 0|user_id/,
+  );
+  assert.throws(() => previewWeek(plan, input.patch, "forged"));
+  const next = previewWeek(plan, input.patch, plan.data.revision);
+  assert.deepEqual(input, before);
+  assert.deepEqual(next.marks, input.patch.marks);
+  assert.equal(next.messages.length, 1);
+  assert.equal(next.games[0].displayLine, plan.data.games[0].display);
+  assert.equal(prepareWeek({ ...input, patch: next }).data.changes, false);
+  input.room.genesisPicks = {
+    matchups: [
+      {
+        ...next.games[0],
+        awayTeam: "LSU",
+        homeTeam: "Baylor",
+        status: "locked",
+      },
+    ],
+  };
+  assert.equal(prepareWeek(input).jobs.length, 0);
+  await assert.rejects(
+    publishWeek(plan, plan.data.revision, async () => assert.fail()),
+    /disabled/,
+  );
+});
+test("Advance follows the console stage once, requires resolved extensions and never resends a drafted prompt", () => {
+  const input = opener();
+  input.prompt.postedAt = null;
+  input.patch.stage = input.room.currentWeek = 0;
+  assert.match(prepareWeek(input).data.blockers.join(" "), /extensions/);
+  input.room.extensionRequests = [];
+  const plan = prepareWeek({
+    ...input,
+    options: { deadline: "Tuesday at 9 PM ET" },
+  });
+  assert.deepEqual(plan.data.blockers, []);
+  assert.equal(plan.data.move, true);
+  assert.match(plan.data.check.text, /Tuesday at 9 PM ET/);
+  assert.doesNotMatch(plan.data.check.text, /@everyone/);
+  assert.equal(plan.target.currentWeek, 1);
+  assert.deepEqual(plan.target.readyPlayerIdsByWeek[0], [4]);
+  assert.deepEqual(plan.target.readyPlayerIdsByWeek[1], []);
+  const next = previewWeek(plan, input.patch, plan.data.revision);
+  assert.equal(next.stage, 1);
+  assert.equal(next.marks.length, 0);
+  assert.equal(next.messages.length, 2);
+  const again = prepareWeek({ ...input, patch: next });
+  assert.equal(again.data.changes, false);
+  assert.equal(again.data.check.canPrompt, false);
+  assert.equal(input.room.currentWeek, 0);
+});
+test("Line edits, new check-ins, completed games or unverified bot routes invalidate approval", () => {
+  const input = opener();
+  const start = prepareWeek(input);
+  const draft = {
+    key: start.jobs[0].key,
+    spread: 7.5,
+    neutral: true,
+    include: true,
+  };
+  const edited = prepareWeek({ ...input, options: { lines: [draft] } });
+  assert.equal(edited.data.games[0].line?.spread, 7.5);
+  assert.equal(edited.jobs[0].line.neutral, true);
+  assert.throws(() => verifyApproval(edited, start.data.revision));
+  assert.equal(
+    prepareWeek({
+      ...input,
+      options: { lines: [{ ...draft, include: false }] },
+    }).jobs.length,
+    0,
+  );
+  assert.throws(() =>
+    prepareWeek({ ...input, options: { lines: [{ ...draft, spread: 7.2 }] } }),
+  );
+  assert.ok(
+    prepareWeek({ ...input, now: input.now + 3700000 }).data.blockers.length,
+  );
+  assert.ok(prepareWeek({ ...input, bot: null }).data.blockers.length);
+  input.room.readyPlayerIdsByWeek[1].push(1);
+  assert.throws(() => verifyApproval(prepareWeek(input), start.data.revision));
+  input.snap.schedule.data[0].played = true;
+  assert.equal(prepareWeek(input).jobs.length, 0);
+  input.room.weekDeliveries = { [draft.key]: "reserved" };
+  assert.match(prepareWeek(input).data.blockers.join(" "), /unconfirmed/);
+});
+test("Weekly route is private and disabled outside the preview and explicit release", async () => {
+  const { PUT } = await import("../app/api/genesis/week/route");
+  const previous = { ...process.env };
+  try {
+    const req = () =>
+      new Request("https://sample.test/api/genesis/week", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "prepare" }),
+      });
+    Object.assign(process.env, {
+      VERCEL_ENV: "preview",
+      VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
+      GENESIS_WEEK_PUBLISH: "enabled",
+    });
+    assert.equal(weeklyRelease(), false);
+    assert.equal((await PUT(req())).status, 401);
+    Object.assign(process.env, {
+      VERCEL_ENV: "production",
+      VERCEL_GIT_COMMIT_REF: "main",
+      GENESIS_WEEK_PUBLISH: "",
+    });
+    assert.equal((await PUT(req())).status, 404);
+  } finally {
+    process.env = previous;
+  }
+});

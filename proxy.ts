@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
     if (
       [
         "/api/genesis/launch",
+        "/api/genesis/week",
         "/api/genesis/room",
         "/api/genesis/coach",
         "/api/genesis/commissioner",

@@ -1,3 +1,5 @@
+import { WeekPrep } from "./WeekPrep";
+import { weeklyRelease } from "@/lib/genesisRelease";
 import { notFound } from "next/navigation";
 import { isGenesisPreview } from "@/lib/previewScope";
 import { PreviewHeader } from "@/components/hub/PreviewHeader";
@@ -5,6 +7,7 @@ import { Commissioner } from "./Commissioner";
 import "@/components/hub/hub.css";
 import "../weekly-preview/weekly.css";
 import "./commissioner.css";
+import "./week.css";
 
 import "@/components/hub/genesis.css";
 export const metadata = {
@@ -13,6 +16,17 @@ export const metadata = {
 };
 
 export default function Page() {
+  if (weeklyRelease())
+    return (
+      <div className="gh genesis">
+        <main className="gh-wrap gw cc">
+          <div className="cc-hero">
+            <h1>Commissioner</h1>
+          </div>
+          <WeekPrep preview={false} />
+        </main>
+      </div>
+    );
   if (!isGenesisPreview()) notFound();
   return (
     <div className="gh genesis">

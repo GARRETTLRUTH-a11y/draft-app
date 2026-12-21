@@ -28,6 +28,7 @@ export type Patch = {
   messages: import("./discordCards").Dispatch[];
   events?: string[];
   botStage?: number;
+  preparedPromptStage?: number;
   discordReceipts?: string[];
   previewRoles?: Record<string, string>;
 };

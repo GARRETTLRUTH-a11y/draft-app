@@ -1,0 +1,201 @@
+import { createClient } from "@supabase/supabase-js";
+import { reply, withPreviewRoom } from "@/lib/previewRoom";
+import { readOperations, writeOperations } from "@/lib/roomStore";
+import { isGenesisPreview } from "@/lib/previewScope";
+import { getPause } from "@/lib/previewControls";
+import { readSnapshot } from "@/lib/readDynasty";
+import { checkBot } from "@/lib/launchRoster";
+import { promptStatus } from "@/lib/rtaPrompt";
+import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
+import { ReviewError, weekNumber } from "@/lib/dynasty";
+import { prepareWeek, type WeeklyRoom, type Options } from "@/lib/weekPrep";
+import { previewWeek, publishWeek } from "@/lib/weekDelivery";
+
+export const maxDuration = 120;
+type Body = {
+  action: "prepare" | "approve";
+  revision?: string;
+  options?: Options;
+};
+type Scope = { id: string; room: WeeklyRoom; league: number; apiKey: string };
+async function prepare(
+  scope: Scope,
+  input: Body,
+  save?: (room: WeeklyRoom) => Promise<void>,
+) {
+  if (scope.id !== genesisRoom) return reply({}, 404);
+  const { league, room, apiKey } = scope;
+  const [snap, bot, state, pauses] = await Promise.all([
+    readSnapshot(league, apiKey, true),
+    checkBot(),
+    save ? null : readOperations(scope),
+    save
+      ? []
+      : Promise.all([
+          getPause(scope, "weekly"),
+          getPause(scope, "picks"),
+          getPause(scope, "sportsbook"),
+        ]),
+  ]);
+  const week = weekNumber(snap.league.data.season_text, room.seasonYear);
+  if (week === null)
+    throw new ReviewError("Confirm the regular-season week in Dynasty.");
+  const stage = week + 1;
+  const prompt = await promptStatus(
+    scope.id,
+    {
+      seasonYear: room.seasonYear,
+      currentWeek: stage,
+      periodLabel: stage === room.currentWeek ? room.periodLabel : null,
+    },
+    bot,
+  );
+  const plan = prepareWeek({
+    room,
+    league,
+    snap,
+    bot,
+    prompt,
+    patch: state?.data,
+    options: input.options,
+  });
+  if (pauses[0] || (plan.jobs.length && (pauses[1] || pauses[2])))
+    plan.data.blockers.push(
+      "Resume paused weekly, picks or sportsbook controls before approving.",
+    );
+  if (input.action === "prepare") return reply(plan.data);
+  if (input.revision !== plan.data.revision)
+    return reply(
+      {
+        error:
+          "A check-in, schedule, line or Discord post changed. Prepare again to review the latest week.",
+      },
+      409,
+    );
+  if (state && !save) {
+    const next = previewWeek(plan, state.data, input.revision);
+    try {
+      await writeOperations(scope, next, state.etag);
+    } catch {
+      return reply(
+        {
+          error:
+            "Couldn’t confirm the preview save. Prepare again to check what was saved.",
+        },
+        409,
+      );
+    }
+  } else if (save && !state) {
+    try {
+      await publishWeek(plan, input.revision, save);
+    } catch (e) {
+      if (e instanceof ReviewError) throw e;
+      return reply(
+        {
+          error:
+            "Delivery stopped. Check RTA and Discord for partial results before preparing again.",
+        },
+        409,
+      );
+    }
+  } else return reply({}, 403);
+  return reply({
+    approved: true,
+    preview: !!state,
+    label: plan.data.label,
+    advanced: plan.data.move,
+    threads: plan.jobs.map((j) => j.title),
+    prompt: plan.data.check.include,
+  });
+}
+
+async function live(request: Request, input: Body) {
+  if (!weeklyRelease()) return reply({}, 404);
+  const token = /^Bearer (\S+)$/i.exec(
+    request.headers.get("authorization") || "",
+  )?.[1];
+  if (!token) return reply({ error: "Sign in as commissioner." }, 401);
+  const admin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    },
+  );
+  const {
+    data: { user },
+    error,
+  } = await admin.auth.getUser(token);
+  if (error || !user) return reply({ error: "Sign in as commissioner." }, 401);
+  const { data: row } = await admin
+    .from("seasons")
+    .select("season_data,updated_at")
+    .eq("id", genesisRoom)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!row?.season_data || !row.updated_at)
+    return reply(
+      { error: "Only the Genesis room owner can prepare the week." },
+      403,
+    );
+  let version = row.updated_at;
+  return prepare(
+    {
+      id: genesisRoom,
+      room: row.season_data,
+      league: Number(process.env.GENESIS_LEAGUE_ID),
+      apiKey: process.env.DYNASTY_API_KEY!.trim(),
+    },
+    input,
+    async (room) => {
+      const updated = new Date(
+        Math.max(Date.now(), Date.parse(version) + 1),
+      ).toISOString();
+      const { data, error } = await admin
+        .from("seasons")
+        .update({ season_data: room, updated_at: updated })
+        .eq("id", genesisRoom)
+        .eq("user_id", user.id)
+        .eq("updated_at", version)
+        .select("updated_at")
+        .single();
+      if (error || !data?.updated_at || data.updated_at === version)
+        throw Error("Room changed");
+      version = data.updated_at;
+    },
+  );
+}
+
+export async function PUT(request: Request) {
+  if (!isGenesisPreview() && !weeklyRelease()) return reply({}, 404);
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    return reply({}, 415);
+  const body = await request.text();
+  if (body.length > 16000) return reply({}, 413);
+  let input: Body;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return reply({ error: "Invalid request." }, 400);
+  }
+  if (!input || !["prepare", "approve"].includes(input.action))
+    return reply({ error: "Invalid action." }, 400);
+  if (isGenesisPreview())
+    return withPreviewRoom(request, false, (scope) => prepare(scope, input));
+  try {
+    return await live(request, input);
+  } catch (e) {
+    return e instanceof ReviewError
+      ? reply({ error: e.message }, 422)
+      : reply(
+          {
+            error: "Week unavailable. Refresh the room and check Dynasty sync.",
+          },
+          502,
+        );
+  }
+}

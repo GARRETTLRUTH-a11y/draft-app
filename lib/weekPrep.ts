@@ -1,0 +1,343 @@
+import { createHash } from "node:crypto";
+import { buildWeeklyPreview } from "./weeklyPreview";
+import { buildBook } from "./bookSnapshot";
+import { buildDiscordMessage } from "./discordMessages";
+import { GENESIS_ROLE_ID } from "./discordPvpThreads";
+import { applyReview, ReviewError, teamKey } from "./dynasty";
+import {
+  buildGenesisLine,
+  genesisStarterMessage,
+  withGenesisAwayLine,
+} from "./genesisLines";
+import { signedAwayLine } from "./genesisPicks";
+import { genesisRoom } from "./genesisRelease";
+import { overlay, sameMatch, startWeek, type Patch } from "./roomPreview";
+import {
+  formatAdvanceWindow,
+  formatWeekLabel,
+  pendingExtensionRequests,
+  periodHeading,
+  type AdvanceWindow,
+  type SeasonData,
+} from "./season";
+import { prices } from "./sportsbook";
+import type { readSnapshot } from "./readDynasty";
+import type { checkBot } from "./launchRoster";
+import type { promptStatus } from "./rtaPrompt";
+
+export type WeeklyRoom = SeasonData & {
+  weekDeliveries?: Record<string, "reserved" | "posted">;
+};
+export type Options = {
+  prompt?: boolean;
+  deadline?: string;
+  lines?: {
+    key: string;
+    include: boolean;
+    neutral: boolean;
+    spread?: number;
+  }[];
+};
+type Input = {
+  room: WeeklyRoom;
+  patch?: Patch;
+  snap: Awaited<ReturnType<typeof readSnapshot>>;
+  league: number;
+  bot: Awaited<ReturnType<typeof checkBot>>;
+  prompt: Awaited<ReturnType<typeof promptStatus>>;
+  options?: Options;
+  now?: number;
+};
+export const fingerprint = (v: unknown) =>
+  createHash("sha256").update(JSON.stringify(v)).digest("hex");
+
+export function forStage(
+  room: WeeklyRoom,
+  stage: number,
+  window: AdvanceWindow | null = null,
+): WeeklyRoom {
+  if (room.currentWeek === stage) return room;
+  if (room.currentWeek + 1 !== stage)
+    throw new ReviewError("Only a single confirmed week can be opened.");
+  return {
+    ...room,
+    currentWeek: stage,
+    periodLabel: null,
+    advanceWindow: window,
+    readyPlayerIdsByWeek: { ...room.readyPlayerIdsByWeek, [stage]: [] },
+    extensionRequests: [],
+    dynastyWeek: undefined,
+  };
+}
+
+function choices(input: Options) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input) ||
+    (input.prompt !== undefined && typeof input.prompt !== "boolean") ||
+    (input.deadline !== undefined &&
+      (typeof input.deadline !== "string" ||
+        input.deadline.length > 100 ||
+        /[@<>\r\n]/.test(input.deadline))) ||
+    (input.lines !== undefined &&
+      (!Array.isArray(input.lines) ||
+        input.lines.length > 64 ||
+        input.lines.some(
+          (l) =>
+            !l ||
+            typeof l.key !== "string" ||
+            typeof l.include !== "boolean" ||
+            typeof l.neutral !== "boolean" ||
+            (l.spread !== undefined &&
+              (typeof l.spread !== "number" ||
+                Math.abs(l.spread) > 100 ||
+                !Number.isInteger(l.spread * 2))),
+        )))
+  )
+    throw new ReviewError(
+      "Check the deadline and use half-point spreads within ±100.",
+    );
+  return new Map(input.lines?.map((l) => [l.key, l]));
+}
+
+// Read-only. Build the review and the private dispatch from the same verified slate.
+// A new request always regenerates both, including on approval.
+export function prepareWeek({
+  room,
+  patch,
+  snap,
+  league,
+  bot,
+  prompt,
+  options = {},
+  now = Date.now(),
+}: Input) {
+  const edits = choices(options);
+  const { review, details: d } = buildWeeklyPreview(room, snap, league, now);
+  const { stage, year, label, syncedAt } = review.week;
+  const blockers: string[] = [];
+  if (d.ahead > 1)
+    blockers.push("The game is more than one week ahead. Reconcile RTA first.");
+  if (
+    patch &&
+    (patch.season !== year ||
+      patch.stage > stage ||
+      (patch.botStage ?? 0) > stage ||
+      patch.showStaged)
+  )
+    blockers.push(
+      "Return the preview to the original season and current game week first.",
+    );
+  if (now - Date.parse(syncedAt) > 3600000)
+    blockers.push("Refresh Dynasty. Last sync was over an hour ago.");
+  if (!d.verified)
+    blockers.push(
+      "Check the roster and schedule before opening the week.",
+      ...d.issues.map((i) => i.game + " · " + i.reason),
+    );
+  if (d.ahead && pendingExtensionRequests(room).length)
+    blockers.push("Resolve pending extensions in RTA before rolling over.");
+  const schools = d.games.flatMap((g) => [teamKey(g.away), teamKey(g.home)]);
+  if (new Set(schools).size !== schools.length)
+    blockers.push("A team appears twice in this week’s schedule.");
+  const missing = d.coaches
+    .filter((c) => c.game === "No confirmed game")
+    .map((c) => c.team);
+  if (missing.length)
+    blockers.push(
+      "Confirm missing games or byes for " + missing.join(", ") + ".",
+    );
+  const deadline = d.ahead ? options.deadline?.trim() || "" : "";
+  const window = deadline
+    ? { date: "", startHour: 0, endHour: 0, customText: deadline }
+    : null;
+  const target = d.ahead > 1 ? room : forStage(room, stage, window);
+  const preview = patch ? startWeek(patch, stage) : undefined;
+  const effective = preview ? overlay(room, preview) : target;
+  const rated = applyReview(effective, review, {
+    ready: [],
+    ratings: true,
+    schedule: false,
+  });
+  const book = buildBook(effective, snap, league, now);
+  const heading = periodHeading(target.periodLabel, stage, year);
+  const key = year + "/" + stage + "/";
+  const checkKey = key + "checkin";
+  const checked = prompt.checked && prompt.label === heading;
+  const postedAt = checked ? prompt.postedAt : null;
+  const seen = !!postedAt || room.weekDeliveries?.[checkKey] === "posted";
+  const drafted =
+    !!patch &&
+    (patch.preparedPromptStage === stage ||
+      patch.messages.some(
+        (m) =>
+          [
+            "Week opening",
+            "Week check-in",
+            "Week advance",
+            "announcement",
+            "nudge",
+          ].includes(m.name) &&
+          m.controls?.some((row) =>
+            row.some(
+              (b) => b.custom_id === "gd:" + year + ":" + stage + ":ready",
+            ),
+          ),
+      ));
+  const canPrompt =
+    checked && !seen && !drafted && !room.weekDeliveries?.[checkKey];
+  const sendPrompt = canPrompt && (options.prompt ?? !!d.ahead);
+  const message = buildDiscordMessage({
+    type: "nudge",
+    seasonId: genesisRoom,
+    periodHeading: heading,
+    plannedAdvanceTime: formatAdvanceWindow(target.advanceWindow),
+    pingEveryone: false,
+  })!;
+  if (!bot?.endpoint || !checked)
+    blockers.push(
+      "Couldn’t verify the Genesis bot and check-in channel. Prepare again.",
+    );
+  const pending = Object.entries(room.weekDeliveries ?? {}).some(
+    ([k, v]) => k.startsWith(key) && v === "reserved",
+  );
+  if (pending)
+    blockers.push(
+      "A previous delivery is unconfirmed. Reconcile it in Discord before retrying.",
+    );
+  const jobs = [];
+  const games = [];
+  for (const game of d.games.filter((g) => g.kind === "PvP")) {
+    const { away, home, final } = game;
+    const title = away + " at " + home;
+    const id = key + [teamKey(away), teamKey(home)].sort().join("|");
+    const match = (
+      m: NonNullable<SeasonData["genesisPicks"]>["matchups"][number],
+    ) => sameMatch(m, year, stage, away, home);
+    const live = room.genesisPicks?.matchups.find(match);
+    const existing = live ?? patch?.games.find(match);
+    const event = book.events.find(
+      (e) =>
+        e.week === stage - 1 && e.away.name === away && e.home.name === home,
+    );
+    const state = final
+      ? "Final · " + final
+      : existing
+        ? (live ? "On file" : "In preview") + " · " + existing.status
+        : room.weekDeliveries?.[id]
+          ? "Delivery recorded"
+          : event?.status !== "scheduled" || !event.line
+            ? "Check ratings or schedule"
+            : "";
+    const base = { key: id, title, away, home };
+    if (state || !event) {
+      games.push({
+        ...base,
+        state,
+        display: existing?.displayLine ?? "",
+        line: event?.line ?? null,
+        draft: null,
+      });
+      if (!existing && !final && !room.weekDeliveries?.[id])
+        blockers.push(title + " · Check ratings or schedule.");
+      continue;
+    }
+    const edit = edits.get(id);
+    const neutral = edit?.neutral ?? false;
+    const model = {
+      ...buildGenesisLine(rated, away, home, neutral),
+      stage: label,
+      seasonYear: year,
+    };
+    const spread = edit?.spread ?? signedAwayLine(model);
+    const line =
+      spread === signedAwayLine(model)
+        ? model
+        : withGenesisAwayLine(model, spread);
+    const market = prices(event.away, event.home, neutral, spread);
+    const roles = [away, home].map((t) => room.discordTeamRoleIds?.[t] ?? "");
+    const mapped = roles.every(
+      (r) =>
+        r !== GENESIS_ROLE_ID &&
+        bot?.roles.has(r) &&
+        Object.values(room.discordTeamRoleIds ?? {}).filter((v) => v === r)
+          .length === 1,
+    );
+    const text = genesisStarterMessage(title, line);
+    const include = edit?.include ?? true;
+    if (include) {
+      if (!mapped)
+        blockers.push(
+          title + " · Check both Discord roles or leave this matchup out.",
+        );
+      jobs.push({ key: id, title, model, line, text, roles });
+    }
+    games.push({
+      ...base,
+      state: "",
+      display: line.displayLine,
+      line: market,
+      draft: { include, neutral, text, model: signedAwayLine(model), mapped },
+    });
+  }
+  const move = d.ahead === 1 && (!patch || patch.stage < stage);
+  const changes = move || sendPrompt || jobs.length > 0;
+  const view = {
+    year,
+    label,
+    from: formatWeekLabel(room.currentWeek),
+    syncedAt,
+    move,
+    changes,
+    deadline,
+    preview: !!patch,
+    blockers,
+    verified: d.matched,
+    total: d.coaches.length,
+    ready: d.coaches.filter((c) => c.roomReady || c.eligible).length,
+    holds: d.coaches.filter((c) => c.note).map((c) => c.team + " · " + c.note),
+    cpu: d.games.filter((g) => g.kind === "CPU"),
+    byes: d.coaches.filter((c) => c.game === "Bye").map((c) => c.team),
+    games,
+    count: jobs.length,
+    check: {
+      seen,
+      postedAt,
+      drafted,
+      canPrompt,
+      include: sendPrompt,
+      text: message.content!,
+    },
+  };
+  const revision = fingerprint([
+    view,
+    room,
+    patch?.version,
+    snap.league.data_version,
+    jobs,
+    process.env.DISCORD_CHANNEL_ID,
+    process.env.DISCORD_APPLICATION_ID,
+  ]);
+  return {
+    data: { ...view, revision },
+    jobs,
+    message,
+    checkKey,
+    target,
+    stage,
+    window,
+  };
+}
+export type Plan = ReturnType<typeof prepareWeek>;
+export type WeekReview = Plan["data"];
+export function verifyApproval(plan: Plan, revision: unknown) {
+  if (
+    !plan.data.changes ||
+    plan.data.blockers.length ||
+    plan.data.revision !== revision
+  )
+    throw new ReviewError(
+      "The week changed or needs review. Prepare again before approving.",
+    );
+}

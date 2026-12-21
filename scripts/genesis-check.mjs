@@ -1,3 +1,4 @@
+import { prepareWeek } from "../lib/weekPrep.ts";
 import { promptStatus } from "../lib/rtaPrompt.ts";
 import { checkBackup } from "../lib/launchBackup.ts";
 import { launchRoster, checkBot } from "../lib/launchRoster.ts";
@@ -62,6 +63,7 @@ async function check() {
     .eq("id", env.GENESIS_ROOM_ID)
     .maybeSingle();
   if (!row?.season_data) return console.log("Genesis preview room unavailable");
+  let routing;
   const scopeForLaunch = {
     id: env.GENESIS_ROOM_ID,
     league: id,
@@ -120,6 +122,7 @@ async function check() {
       scopeForLaunch.room,
       bot,
     );
+    routing = { bot, prompt: result };
     console.log(
       "Genesis week audit " +
         JSON.stringify({
@@ -210,6 +213,40 @@ async function check() {
     const run = (patch) => roomConsole(scope.room, patch, board, snap, id);
     const current = run(state.data);
     const d = current.data;
+    if (routing) {
+      try {
+        const plan = prepareWeek({
+          room: scope.room,
+          league: id,
+          patch: state.data,
+          snap,
+          ...routing,
+        });
+        const view = plan.data;
+        console.log(
+          "Genesis prepare " +
+            JSON.stringify({
+              week: view.label,
+              move: view.move,
+              posted: view.check.seen,
+              threads: view.count,
+              slate: view.games.map((g) => [
+                g.title,
+                g.state || "draft",
+                g.display,
+                g.line?.total,
+              ]),
+              baylor: view.cpu.filter((g) =>
+                [g.away, g.home].includes("Baylor"),
+              ),
+              blockers: view.blockers.length,
+              first: view.blockers[0]?.slice(0, 64),
+            }),
+        );
+      } catch {
+        console.log("Genesis prepare unavailable");
+      }
+    }
     try {
       const audit = await discordAudit(admin, scope.id, scope.room, state.data);
       console.log(

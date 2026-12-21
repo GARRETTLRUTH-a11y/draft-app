@@ -1,3 +1,4 @@
+import { liveDirectory } from "../lib/coachDirectory.ts";
 import { checkFeeds } from "./check-feeds.mjs";
 // This check does not target the preview data store or write to the league.
 // A future member release must pass independently on the production build.
@@ -30,6 +31,8 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
+  const directory = await liveDirectory(admin,room);
+  console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length}));
   await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),

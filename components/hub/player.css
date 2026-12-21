@@ -918,7 +918,7 @@
 
 /* The annual draft stays beside the league switcher. */
 .pl-top .gh-bar nav {
-  gap: clamp(13px, 2vw, 32px);
+  gap: clamp(10px, 1.45vw, 24px);
 }
 .pl-top .pl-extra {
   display: flex;
@@ -948,7 +948,7 @@
     gap: 12px;
   }
 }
-@media (max-width: 840px) {
+@media (max-width: 940px) {
   .pl-top .gh-bar {
     height: auto;
     grid-template-columns: 1fr auto;
@@ -958,14 +958,16 @@
   .pl-top .gh-bar nav {
     grid-column: 1/-1;
     grid-row: 2;
-    gap: 0;
+    gap: 5px;
+    overflow-x: auto;
     height: 48px;
     justify-content: space-between;
   }
   .pl-top .gh-bar nav a {
     min-width: 0;
     padding: 0 2px;
-    font-size: clamp(11px, 3.4vw, 15px);
+    font-size: clamp(11px, 3vw, 15px);
+    flex-shrink: 0;
   }
 }
 .pl-highlights {

@@ -194,6 +194,11 @@ function Group({
           {d.waiting ? " · " + d.waiting + " awaiting finals" : ""}
         </small>
       </div>
+      {!!d.voided && (
+        <p>
+          {d.voided} voided {d.voided === 1 ? "matchup" : "matchups"} excluded.
+        </p>
+      )}
       {(pending > 0 || d.review > 0) && (
         <p className="gw-warning">
           Provisional ·{" "}

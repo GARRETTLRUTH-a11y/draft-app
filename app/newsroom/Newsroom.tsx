@@ -181,6 +181,18 @@ function Edition({
           Showing the last available results. Waiting for a fresh Dynasty sync.
         </p>
       )}
+      {d.rankings.some((t) => t.voidAdjusted) && (
+        <details className="gw-warning">
+          <summary>Voided PvP results excluded from Genesis rankings</summary>
+          {d.rankings
+            .filter((t) => t.voidAdjusted)
+            .map((t) => (
+              <p key={t.name}>
+                {t.name} · Genesis {record(t)} · Dynasty {record(t.standing)}
+              </p>
+            ))}
+        </details>
+      )}
       {!!d.mismatches && (
         <details className="gw-warning">
           <summary>
@@ -352,7 +364,9 @@ function Board({ d }: { d: NewsFeed }) {
           {d.issues.involvedGenesis + d.excluded === 0 ? "(CPU only)" : ""}{" "}
           because {d.skipped + d.excluded === 1 ? "it was" : "they were"} voided
           or could not be verified.{" "}
-          {d.mismatches === 0 ? "All Genesis records match the standings." : ""}
+          {d.mismatches === 0
+            ? "All Genesis records reconcile after exclusions."
+            : ""}
         </p>
       )}
     </section>

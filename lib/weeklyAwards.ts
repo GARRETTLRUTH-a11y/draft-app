@@ -20,6 +20,7 @@ export type Division = BoxLeaders & {
   covered: number;
   waiting: number;
   review: number;
+  voided: number;
 };
 export type WeeklyAwards = {
   season: number;
@@ -183,6 +184,7 @@ function division(): Division {
     covered: 0,
     waiting: 0,
     review: 0,
+    voided: 0,
     offense: [],
     defense: [],
   };
@@ -240,6 +242,17 @@ export async function readWeeklyAwards(
     const id = g.away.team_key + "/" + g.home.team_key;
     if (seen.has(id)) continue;
     seen.add(id);
+    if (
+      news.voided.some(
+        (e) =>
+          e.week === week &&
+          teamKey(e.away) === teamKey(g.away.team) &&
+          teamKey(e.home) === teamKey(g.home.team),
+      )
+    ) {
+      group.voided++;
+      continue;
+    }
     if (
       eligible.size !== (group === pvp ? 2 : 1) ||
       (group === cpu && [g.home, g.away].filter(human).length !== 1)

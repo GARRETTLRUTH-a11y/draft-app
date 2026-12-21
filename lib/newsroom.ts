@@ -271,7 +271,66 @@ function inputs(
       .map((e) => e.id),
   );
   const { finals, skipped, issues } = completed(snap, week, names, excluded);
-  return { ...book, week, schools, names, excluded, finals, skipped, issues };
+  // A void is an intentional exclusion. Compare with the provider's full
+  // record only when both sides and the exact win/loss outcome reconcile.
+  const voided = book.events
+    .filter((e) => e.status === "void")
+    .map((e) => ({ week: e.week, away: e.away.name, home: e.home.name }));
+  const explained = new Set<string>();
+  if (voided.length) {
+    const withVoids = completed(
+      snap,
+      week,
+      names,
+      new Set(
+        book.events.filter((e) => e.status === "review").map((e) => e.id),
+      ),
+    );
+    const counted = withVoids.finals.filter((g) =>
+      voided.some(
+        (e) =>
+          e.week === g.week && e.away === g.away.name && e.home === g.home.name,
+      ),
+    );
+    const verified = (s: School) => {
+      const ourGames = finals.filter(
+        (g) => g.away.key === s.team_key || g.home.key === s.team_key,
+      );
+      const wins = ourGames.filter((g) => winner(g).key === s.team_key).length;
+      const extraWins = counted.filter(
+        (g) => winner(g).key === s.team_key,
+      ).length;
+      const extraLosses = counted.filter(
+        (g) => loser(g).key === s.team_key,
+      ).length;
+      return (
+        extraWins + extraLosses > 0 &&
+        s.wins === wins + extraWins &&
+        s.losses === ourGames.length - wins + extraLosses
+      );
+    };
+    if (!withVoids.issues.involvedGenesis && counted.length === voided.length) {
+      const tiedTeams = schools.filter((s) =>
+        counted.some(
+          (g) => g.away.key === s.team_key || g.home.key === s.team_key,
+        ),
+      );
+      if (tiedTeams.every(verified))
+        for (const team of tiedTeams) explained.add(team.name);
+    }
+  }
+  return {
+    ...book,
+    week,
+    schools,
+    names,
+    excluded,
+    finals,
+    skipped,
+    issues,
+    voided,
+    explained,
+  };
 }
 
 export function rankingWeeks(
@@ -280,7 +339,7 @@ export function rankingWeeks(
   league: number,
   now = Date.now(),
 ) {
-  const { week, season, version, schools, finals } = inputs(
+  const { week, season, version, schools, finals, explained } = inputs(
     room,
     snap,
     league,
@@ -296,7 +355,9 @@ export function rankingWeeks(
       ({ name, wins, losses, score, rank, sos }) => {
         const official = schools.find((t) => t.name === name)!;
         const mismatch =
-          w === week && (official.wins !== wins || official.losses !== losses);
+          w === week &&
+          !explained.has(name) &&
+          (official.wins !== wins || official.losses !== losses);
         return {
           name,
           wins,
@@ -329,6 +390,8 @@ export function buildNews(
     finals,
     skipped,
     issues,
+    voided,
+    explained,
     ...book
   } = inputs(room, snap, league, now);
   const games = finals
@@ -348,7 +411,10 @@ export function buildNews(
       ...team,
       change: priorKnown ? then.rank - team.rank : null,
       standing: { wins: official.wins, losses: official.losses },
-      mismatch: official.wins !== team.wins || official.losses !== team.losses,
+      voidAdjusted: explained.has(team.name),
+      mismatch:
+        !explained.has(team.name) &&
+        (official.wins !== team.wins || official.losses !== team.losses),
     };
   });
   const mismatches = rankings.filter((t) => t.mismatch).length;
@@ -540,6 +606,7 @@ export function buildNews(
     upsets,
     skipped,
     issues,
+    voided,
     excluded: excluded.size,
     mismatches,
   };

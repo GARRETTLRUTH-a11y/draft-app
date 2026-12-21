@@ -3202,3 +3202,62 @@ test("Rivalries keep cross-school coaching streaks separate from school series",
   assert.equal(coach.games.length, 4);
   assert.equal(coach.last.stage, "2029 · Week 0");
 });
+test("Intentional voids do not hold awards or mask other standings differences", async () => {
+  const { read, build, f, calls } = awardsFixture();
+  f.room.genesisPicks = {
+    matchups: [
+      {
+        seasonYear: 2029,
+        seasonWeek: 2,
+        awayTeam: "Baylor",
+        homeTeam: "LSU",
+        status: "voided",
+        voidReason: "force_win",
+      },
+    ],
+  } as SeasonData["genesisPicks"];
+  const baylor = f.standings.data[0],
+    lsu = f.standings.data[1];
+  baylor.wins = 1;
+  baylor.losses = 0;
+  lsu.wins = 0;
+  lsu.losses = 1;
+  const n = build();
+  assert.equal(n.rankings.filter((t) => t.voidAdjusted).length, 2);
+  assert.equal(n.games.filter((g) => g.pvp).length, 0);
+  const data = await read();
+  assert.equal(data.pvp.voided, 1);
+  assert.equal(data.pvp.review, 0);
+  assert.deepEqual(calls, [2, 3]);
+  assert.equal(data.pvp.offense.length, 0);
+  baylor.wins++;
+  assert.equal(build().rankings.filter((t) => t.voidAdjusted).length, 0);
+  assert.ok(build().rankings.find((t) => t.name === "Baylor")?.mismatch);
+});
+test("Bad beat needs a matching settled line, excludes pushes and orients reversed matchups", async () => {
+  const { read, f } = awardsFixture();
+  f.room.genesisPicks = {
+    matchups: [
+      {
+        seasonYear: 2029,
+        seasonWeek: 2,
+        awayTeam: "LSU",
+        homeTeam: "Baylor",
+        finalHomeScore: 35,
+        finalAwayScore: 31,
+        awayLine: 3.5,
+        status: "settled",
+      },
+    ],
+  } as SeasonData["genesisPicks"];
+  const row = f.room.genesisPicks!.matchups[0];
+  const beat = async () =>
+    (await read()).extras.find((e) => e.title === "Bad beat");
+  assert.equal((await beat())?.name, "LSU +3.5");
+  row.awayLine = 4;
+  assert.equal(await beat(), undefined);
+  row.awayLine = 4.5;
+  assert.equal((await beat())?.name, "Baylor -4.5");
+  row.status = "open";
+  assert.equal(await beat(), undefined);
+});

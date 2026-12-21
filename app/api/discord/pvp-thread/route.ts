@@ -162,7 +162,7 @@ export async function POST(request: Request) {
         ? `📈 **Line movement:** Model **${generatedLine.displayLine}** → Final **${line.displayLine}**`
         : null;
     const starterMessage = line
-      ? `${payload.isGameOfWeek ? "⭐ **GENESIS GAME OF THE WEEK**\n\n" : ""}${genesisStarterMessage(threadName, line)}${lineMovement ? `\n\n${lineMovement}` : ""}\n\n🎯 **Make your pick and wager:** choose a side, then enter a whole-dollar wager from your available **$500 starting bankroll**. ${seasonId === genesisRoom && memberRelease() ? "You can edit your pick here or in [Genesis Betting](<" + leagueOrigin + "/#picks>) until picks close." : "🔒 Your side and wager lock immediately."}\n👀 **Public wagers:** after submission, your selected side and exact wager amount appear in the shared picks-and-wagers summary for everyone.\n💵 **Bankroll recovery:** your actual league team earns you **+$25 for a PvP win** or **+$5 for a CPU win**.\n🚫 If your team is playing in this matchup, you cannot wager on this game.`
+      ? `${payload.isGameOfWeek ? "⭐ **GENESIS GAME OF THE WEEK**\n\n" : ""}${genesisStarterMessage(threadName, line)}${lineMovement ? `\n\n${lineMovement}` : ""}\n\n🎯 **Make your pick and wager:** choose a side, then enter a whole-dollar wager from your available **$500 starting bankroll**. ${seasonId === genesisRoom && memberRelease() ? "Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.\nYou can edit your pick here or in [Genesis Betting](<" + leagueOrigin + "/#picks>) until picks close." : "🔒 Your side and wager lock immediately."}\n👀 **Public wagers:** after submission, your selected side and exact wager amount appear in the shared picks-and-wagers summary for everyone.\n💵 **Bankroll recovery:** your actual league team earns you **+$25 for a PvP win** or **+$5 for a CPU win**.\n🚫 If your team is playing in this matchup, you cannot wager on this game.`
       : undefined;
     const sidebarThreadName = genesisPvpSidebarThreadName(
       threadName,
@@ -261,6 +261,7 @@ export async function POST(request: Request) {
           starterMessageId: result.starterMessageId,
         }),
         teamRoleIds: result.taggedRoleIds,
+        watch: { since: Date.now() },
       };
 
       const summary = await syncGenesisPickSummary(matchup);

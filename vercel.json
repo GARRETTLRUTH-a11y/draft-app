@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
+    "genesis-pvp-watch": {
+      "schedule": "* * * * *",
+      "path": "/api/genesis/pvp/scheduled",
+      "requestMethod": "GET"
+    },
     "genesis-team-ratings": {
       "schedule": "8,18,28,38,48,58 * * * *",
       "path": "/api/genesis/ratings/scheduled",

@@ -2568,3 +2568,198 @@ test("The ratings timer is production-only and requires the private scheduler se
   const result = await GET(new Request("https://example.invalid/api/genesis/ratings/scheduled"));
   assert.equal(result.status,404);
 });
+
+import { initial as pvpFixture } from "../components/hub/sample";
+import {
+  advanceWatch,
+  verifiedResults,
+  respondToPrompt,
+  type Observation,
+} from "../lib/pvpWatch";
+import { streamProvider, findStream } from "../lib/pvpStream";
+
+function gameWatch() {
+  const f = opener();
+  const game = {
+    ...structuredClone(pvpFixture.genesisPicks!.matchups[1]),
+    id: "test-game",
+    threadId: "123456789012345679",
+    awayTeam: "Baylor",
+    homeTeam: "LSU",
+    awayLine: -3.5,
+    seasonYear: 2029,
+    seasonWeek: 1,
+    stage: "Week 0",
+    createdAt: new Date(f.now - 120000).toISOString(),
+    status: "open" as const,
+  };
+  const room = { ...f.room, genesisPicks: { matchups: [game] } };
+  return { ...f, room, game };
+}
+
+test("Only new links from eligible coaches in this thread lock the game", async () => {
+  const { game } = gameWatch();
+  for (const url of [
+    "https://youtu.be/1234567890_?si=test",
+    "https://youtube.com/live/1234567890-",
+    "https://www.youtube.com/watch?v=12345678901",
+    "https://youtube.com/@coach/live",
+  ])
+    assert.equal(streamProvider("Live <" + url + ">"), "YouTube");
+  for (const url of [
+    "https://twitch.tv.other.com/coach",
+    "https://twitch.tv/videos/123",
+    "https://twitch.tv@other.com/live",
+    "https://example.com/?link=https://twitch.tv/coach",
+    "https://youtube.com/shorts/12345678901",
+  ])
+    assert.equal(streamProvider(url), null);
+  const at = Date.now() - 1000;
+  const id = "123456789012345680";
+  const msg = {
+    timestamp: new Date(at).toISOString(),
+    type: 0,
+    author: { id },
+    channel_id: game.threadId,
+    id,
+    content: "Kickoff https://www.twitch.tv/coach_a?src=app",
+  };
+  const ignored = [
+    { ...msg, author: { id, bot: true } },
+    { ...msg, author: { id: game.threadId } },
+    { ...msg, webhook_id: id },
+    { ...msg, channel_id: id },
+    { ...msg, flags: 16384 },
+    { ...msg, timestamp: new Date(at - 1000).toISOString() },
+  ];
+  const ok = async (x: string) => x === id;
+  assert.equal(await findStream(ignored, game, at, ok), null);
+  assert.deepEqual(await findStream([...ignored, msg], game, at, ok), {
+    provider: "Twitch",
+    at,
+  });
+});
+
+test("Stream locks, Dynasty confirms one aligned final twice and settlement is idempotent", () => {
+  const { room, snap, game, league, now } = gameWatch();
+  const observe = () => verifiedResults(room, snap, league, now)(game);
+  assert.deepEqual(observe(), { unplayed: 1 });
+  const locked = advanceWatch(
+    room,
+    game,
+    now,
+    { provider: "Twitch", at: now },
+    observe(),
+  );
+  const m = locked.genesisPicks!.matchups[0];
+  assert.equal(m.status, "locked");
+  assert.equal(m.watch?.notice?.kind, "Twitch");
+  snap.schedule.data[0].played = true;
+  const result = observe();
+  assert.deepEqual(result, { key: 1, away: 24, home: 23, updated: now });
+  const first = advanceWatch(locked, m, now + 1000, null, result);
+  const pending = first.genesisPicks!.matchups[0];
+  assert.equal(pending.status, "locked");
+  assert.strictEqual(
+    advanceWatch(first, pending, now + 120000, null, result),
+    first,
+  );
+  const graded = advanceWatch(first, pending, now + 121000, null, observe());
+  const done = graded.genesisPicks!.matchups[0];
+  assert.equal(done.status, "settled");
+  assert.equal(done.gradedBy, "dynasty");
+  assert.equal(done.atsWinner, "home");
+  assert.equal(done.watch?.notice?.kind, "final");
+  assert.ok(
+    graded.genesisHistory?.games.some((g) => g.id === done.sourceGameId),
+  );
+  assert.strictEqual(
+    advanceWatch(graded, done, now + 240000, null, result),
+    graded,
+  );
+  assert.throws(() => verifiedResults(room, snap, league, now + 7200000));
+  for (const reason of ["Force Win", "simmed", "FORCE_WIN", "disconnect"]) {
+    snap.schedule.data[0].result = reason;
+    assert.equal(observe(), "review");
+  }
+});
+
+test("Conflicts, withdrawn finals and a different week cannot auto-grade", () => {
+  const { room, game, now } = gameWatch();
+  const final = { key: 1, away: 21, home: 23, updated: now };
+  const first = advanceWatch(room, game, now, null, final);
+  const pending = first.genesisPicks!.matchups[0];
+  for (const result of [
+    { ...final, away: 22 },
+    { unplayed: 1 },
+    { ...final, key: 2 },
+    "review",
+  ] as Observation[]) {
+    const conflict = advanceWatch(first, pending, now + 120000, null, result);
+    const m = conflict.genesisPicks!.matchups[0];
+    assert.ok(m.watch?.review);
+    assert.equal(
+      advanceWatch(conflict, m, now + 300000, null, final).genesisPicks!
+        .matchups[0].status,
+      "locked",
+    );
+  }
+  const old = advanceWatch(room, game, now, null, {
+    ...final,
+    updated: now - 10000,
+  });
+  assert.ok(old.genesisPicks!.matchups[0].watch?.review);
+  for (const m of [
+    { ...game, seasonWeek: 2 },
+    { ...game, status: "voided" as const },
+    { ...game, status: "settled" as const },
+  ])
+    assert.strictEqual(advanceWatch(room, m, now, null, final), room);
+});
+
+test("One hour prompt, snooze, delay and resume preserve closed lines and reject old controls", () => {
+  const { room, game, now } = gameWatch();
+  const locked = advanceWatch(room, game, now, {
+    provider: "YouTube",
+    at: now,
+  });
+  const m = locked.genesisPicks!.matchups[0];
+  delete m.watch!.notice;
+  assert.strictEqual(advanceWatch(locked, m, now + 3599999, null), locked);
+  const ask = advanceWatch(locked, m, now + 3600000, null);
+  const prompt = ask.genesisPicks!.matchups[0];
+  assert.equal(prompt.watch?.notice?.kind, "ask");
+  const token = String(now + 3600000);
+  const wait = respondToPrompt(ask, prompt, "wait", token, now + 3600000)!;
+  const waiting = wait.genesisPicks!.matchups[0];
+  assert.equal(
+    respondToPrompt(wait, waiting, "wait", token, now + 3600000),
+    null,
+  );
+  assert.strictEqual(advanceWatch(wait, waiting, now + 5399999, null), wait);
+  assert.equal(
+    advanceWatch(wait, waiting, now + 5400000, null).genesisPicks!.matchups[0]
+      .watch?.notice?.kind,
+    "ask",
+  );
+  const delay = respondToPrompt(ask, prompt, "delay", token, now + 3600000)!;
+  const paused = delay.genesisPicks!.matchups[0];
+  assert.strictEqual(
+    advanceWatch(delay, paused, now + 7200000, null, {
+      key: 1,
+      away: 28,
+      home: 21,
+      updated: now + 7200000,
+    }),
+    delay,
+  );
+  const resumed = respondToPrompt(
+    delay,
+    paused,
+    "resume",
+    token,
+    now + 7200000,
+  )!.genesisPicks!.matchups[0];
+  assert.equal(resumed.status, "locked");
+  assert.equal(resumed.watch?.nextAsk, now + 10800000);
+});

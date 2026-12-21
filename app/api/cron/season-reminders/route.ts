@@ -1,4 +1,5 @@
-import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
+import { thisWeek } from "@/lib/playerWeek";
+import { genesisRoom, memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { syncWager } from "@/lib/wagerStore";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -275,7 +276,10 @@ export async function GET(request: Request) {
           }
         }
 
+        // The live watcher owns locking and final reminders for current PvPs.
+        const managed = row.id === genesisRoom && weeklyRelease() && thisWeek(seasonData, matchup);
         const scheduledLockDue =
+          !managed &&
           matchup.status === "open" &&
           matchup.autoLockAtKickoff !== false &&
           Number.isFinite(kickoffMs) &&
@@ -303,6 +307,7 @@ export async function GET(request: Request) {
           : Number.NaN;
 
         const finalPromptDue =
+          !managed &&
           matchup.status === "locked" &&
           !matchup.resultPromptSentAt &&
           Number.isFinite(lockedMs) &&

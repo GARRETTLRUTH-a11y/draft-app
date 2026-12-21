@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCache } from "@vercel/functions";
 import type { SeasonData, GenesisPickMatchup } from "./season";
-import { genesisRoom } from "./genesisRelease";
+import { verifyThread, scanStream } from "./pvpStream";
+import { thisWeek } from "./playerWeek";
+import { advanceWatch } from "./pvpWatch";
+import { genesisRoom, memberRelease } from "./genesisRelease";
 import { syncGenesisPickSummary } from "./genesisPicks";
 import { applyWager, type WagerInput, type Coach } from "./weeklyWager";
 import type { WeekGame } from "./dynasty";
@@ -15,7 +18,7 @@ export async function readWagerRoom(db: SupabaseClient): Promise<Row | null> {
     .maybeSingle();
   return error ? null : data;
 }
-async function replace(db: SupabaseClient, row: Row, room: SeasonData) {
+export async function replace(db: SupabaseClient, row: Row, room: SeasonData) {
   const updated_at = new Date(
     Math.max(Date.now(), Date.parse(row.updated_at) + 1),
   ).toISOString();
@@ -67,6 +70,34 @@ export async function commitWager(
       match.homeTeam !== original.homeTeam
     )
       return { error: "Matchup changed. Refresh the week." } as const;
+    if (
+      memberRelease() &&
+      thisWeek(row.season_data, match) &&
+      match.watch &&
+      match.status === "open"
+    ) {
+      // Check immediately before both web and Discord submissions. A new link
+      // closes the line even if the next scheduled poll has not run yet.
+      try {
+        const guild = await verifyThread(match);
+        const stream = await scanStream(db, row.season_data, match, guild);
+        if (stream) {
+          const locked = advanceWatch(
+            row.season_data,
+            match,
+            Date.now(),
+            stream,
+          );
+          if (locked !== row.season_data && !(await replace(db, row, locked)))
+            continue;
+          return { error: "The stream is up. Picks are closed." } as const;
+        }
+      } catch {
+        return {
+          error: "Couldn’t verify the game thread. Try again shortly.",
+        } as const;
+      }
+    }
     const saved = applyWager(
       row.season_data,
       coach,

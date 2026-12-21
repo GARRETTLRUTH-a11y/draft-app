@@ -84,6 +84,7 @@ export type GenesisPick = {
 };
 
 export type GenesisPickMatchup = {
+  watch?: import("./pvpWatch").Watch;
   id: string;
   threadId: string;
   threadName: string;

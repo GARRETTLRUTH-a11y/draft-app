@@ -288,7 +288,7 @@ export function prepareWeek({
     );
     const text =
       genesisStarterMessage(title, line) +
-      "\n\n🎯 Choose a side here or in [Genesis Betting](<" + leagueOrigin + "/#picks>). You can change your public pick and play-money wager until picks close.";
+      "\n\n🎯 Choose a side here or in [Genesis Betting](<" + leagueOrigin + "/#picks>). You can change your public pick and play-money wager until picks close.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
     const include = edit?.include ?? true;
     if (include) {
       if (!mapped)

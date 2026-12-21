@@ -4,7 +4,9 @@ import { saveSeason } from "@/lib/saveSeason";
 import { after, NextResponse } from "next/server";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
 import { revision, wagerClosed, wagerLimit } from "@/lib/weeklyWager";
-import { commitWager, retryWager, syncWager } from "@/lib/wagerStore";
+import { promptButtons } from "@/lib/pvpDispatch";
+import { respondToPrompt } from "@/lib/pvpWatch";
+import { readWagerRoom, replace as replaceGameRoom, commitWager, retryWager, syncWager } from "@/lib/wagerStore";
 import crypto from "node:crypto";
 import { currentDynastyWeek, gameLine } from "@/lib/dynasty";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -1325,6 +1327,70 @@ export async function POST(request: Request) {
 
     if (customId === "link_account") {
       return createLinkToken(admin, discordUserId, discordUsername);
+    }
+
+    if (customId.startsWith("pvp:")) {
+      const [, action, gameId, token] = customId.split(":");
+      if (
+        !discordUserId ||
+        !interaction.guild_id ||
+        !memberRelease() ||
+        interaction.guild_id !== (await leagueServer())
+      )
+        return ephemeral("Use this control in the Genesis game thread.");
+      const resolved = await resolveGenesisMatchupById(
+        admin,
+        genesisRoom,
+        gameId,
+      );
+      if ("error" in resolved) return respondToResolveError(resolved);
+      if (resolved.matchup.threadId !== interaction.channel_id)
+        return ephemeral("Use the original game thread.");
+      const auth = await authorizeGenesisScheduleOrFinal(
+        admin,
+        resolved.matchup,
+        interaction.guild_id,
+        interaction.member?.roles,
+        resolved.seasonData.discordTeamRoleIds,
+        resolved.commissionerUserId,
+        discordUserId,
+      );
+      if (!auth.ok) return ephemeral(auth.error);
+      const row = await readWagerRoom(admin);
+      const game = row?.season_data.genesisPicks?.matchups.find(
+        (m) => m.id === gameId && m.threadId === interaction.channel_id,
+      );
+      if (
+        !row ||
+        !game ||
+        game.awayTeam !== resolved.matchup.awayTeam ||
+        game.homeTeam !== resolved.matchup.homeTeam
+      )
+        return ephemeral("The matchup changed. Refresh the game thread.");
+      const next = respondToPrompt(
+        row.season_data,
+        game,
+        action,
+        token,
+        Date.now(),
+      );
+      if (!next) return ephemeral("That prompt is no longer active.");
+      if (!(await replaceGameRoom(admin, row, next)))
+        return ephemeral("The game changed. Check the latest score and retry.");
+      const paused = action === "delay";
+      const note = paused
+        ? "Game delayed. Picks stay closed. Automatic grading is paused until Resume Game or a manual final."
+        : action === "wait"
+          ? "Still playing. Genesis will check again in 30 minutes if no result arrives."
+          : "Game resumed. Picks stay closed. Genesis will check for the final.";
+      return NextResponse.json({
+        type: 7,
+        data: {
+          content: `**${game.awayTeam} vs. ${game.homeTeam}** · ${note}`,
+          components: paused ? promptButtons(game, true) : [],
+          allowed_mentions: { parse: [] },
+        },
+      });
     }
 
     if (customId.startsWith("genesis_final_score:")) {

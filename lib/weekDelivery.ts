@@ -134,6 +134,7 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
         result.starterMessageId,
       ),
       teamRoleIds: result.taggedRoleIds,
+      watch: { since: Date.now() },
     };
     const picks = current.genesisPicks ?? { matchups: [] };
     await record(job.key, "posted", {

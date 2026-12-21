@@ -132,7 +132,8 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
     season_data: room,
     updated_at: new Date().toISOString(),
   };
-  let failOnce = false;
+  let failOnce = false,
+    watching = false;
   let posts = 0,
     patches = 0,
     content = "",
@@ -181,18 +182,41 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
             row = incoming;
             return Response.json([{ updated_at: row.updated_at }]);
           }
-          return Response.json([row]);
+          return Response.json([
+            watching ? { ...row, user_id: "person" } : row,
+          ]);
         }
       }
       if (url.host === "discord.com") {
         if (url.pathname === "/api/v10/channels/" + PVP_PARENT_CHANNEL_ID)
-          return Response.json({id:PVP_PARENT_CHANNEL_ID,guild_id:"123456789012345681"});
+          return Response.json({
+            id: PVP_PARENT_CHANNEL_ID,
+            guild_id: "123456789012345681",
+          });
         const path = "/api/v10/channels/" + thread;
+        if (
+          watching &&
+          req.method === "GET" &&
+          url.pathname === path + "/messages"
+        ) {
+          assert.ok(url.searchParams.get("after"));
+          return Response.json([
+            {
+              id: "123456789012345687",
+              channel_id: thread,
+              type: 0,
+              author: { id: user },
+              timestamp: new Date(Date.now() - 1000).toISOString(),
+              content: "https://twitch.tv/coach",
+            },
+          ]);
+        }
         if (url.pathname === path)
           return Response.json({
             id: thread,
             parent_id: PVP_PARENT_CHANNEL_ID,
-            guild_id: "999",
+            guild_id: watching ? "123456789012345681" : "999",
+            type: 11,
           });
         if (
           url.pathname === path + "/messages" ||
@@ -353,21 +377,46 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.equal(posts, 1);
   // Same signed bot and room as the picks above. Never post a public check-in.
   const before = structuredClone(row.season_data.genesisPicks);
-  row.season_data.readyPlayerIdsByWeek[9]=[2];
+  row.season_data.readyPlayerIdsByWeek[9] = [2];
   const command = { name: "rta" };
   const guild = "123456789012345681";
-  assert.match((await send(2,command)).data.content,/league server/);
-  linked=false;
-  assert.match((await send(2,command,guild)).data.content,/link/i);
-  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9],[2]);
-  linked=true;
-  const response=await send(2,command,guild);
-  assert.equal(response.data.flags,64);
-  assert.match(response.data.content,/Baylor is ready/);
-  assert.match((await send(2,command,guild)).data.content,/already/);
-  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9],[2,1]);
-  assert.equal(row.season_data.readySourcesByWeek?.[9]?.[1],"Discord");
-  assert.deepEqual(row.season_data.genesisPicks,before);
-  assert.equal(posts,1);
+  assert.match((await send(2, command)).data.content, /league server/);
+  linked = false;
+  assert.match((await send(2, command, guild)).data.content, /link/i);
+  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9], [2]);
+  linked = true;
+  const response = await send(2, command, guild);
+  assert.equal(response.data.flags, 64);
+  assert.match(response.data.content, /Baylor is ready/);
+  assert.match((await send(2, command, guild)).data.content, /already/);
+  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9], [2, 1]);
+  assert.equal(row.season_data.readySourcesByWeek?.[9]?.[1], "Discord");
+  assert.deepEqual(row.season_data.genesisPicks, before);
+  assert.equal(posts, 1);
+  watching = true;
+  const live = () => row.season_data.genesisPicks!.matchups[1];
+  live().watch = { since: Date.now() - 20000 };
+  live().createdAt = new Date(Date.now() - 30000).toISOString();
+  const tickets = structuredClone(live().picks);
+  const blocked = await commitWager(db, row, coach, input);
+  assert.match(blocked.error || "", /Picks are closed/);
+  assert.equal(live().status, "locked");
+  assert.equal(live().watch?.notice?.kind, "Twitch");
+  assert.deepEqual(live().picks, tickets);
+  delete live().watch!.notice;
+  const token = Date.parse(live().lockedAt!);
+  const pause = { custom_id: "pvp:delay:" + m.id + ":" + token };
+  assert.match(
+    (await send(3, pause, "999")).data.content,
+    /Genesis game thread/,
+  );
+  const paused = await send(3, pause, guild);
+  assert.equal(paused.type, 7, JSON.stringify(paused));
+  assert.equal(live().watch?.delayed, true);
+  const resume = paused.data.components[0].components[1].custom_id;
+  assert.equal((await send(3, { custom_id: resume }, guild)).type, 7);
+  assert.equal(live().watch?.delayed, false);
+  assert.match((await send(3, pause, guild)).data.content, /no longer active/);
+  assert.equal(posts, 1);
   assert.deepEqual(unknown, []);
 });

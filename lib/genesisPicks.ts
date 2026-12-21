@@ -696,6 +696,7 @@ export function settleGenesisMatchupByScore(
       ? {
           ...item,
           status: "settled" as const,
+          ...(item.watch ? { watch: undefined, gradedBy: undefined } : {}),
           finalAwayScore: awayScore,
           finalHomeScore: homeScore,
           atsWinner,
@@ -746,6 +747,7 @@ export function voidGenesisMatchup(
       ? {
           ...item,
           status: "voided",
+          watch: undefined,
           voidReason: reason,
           voidedAt,
         }
@@ -835,6 +837,7 @@ export async function postGenesisFinalToThread(input: {
   homeScore: number;
   atsWinner: GenesisPickSide | "push";
   corrected?: boolean;
+  nonce?: string;
 }) {
   const winnerText =
     input.atsWinner === "push"
@@ -928,6 +931,7 @@ export async function postGenesisFinalToThread(input: {
     {
       method: "POST",
       body: JSON.stringify({
+        ...(input.nonce ? {nonce:input.nonce,enforce_nonce:true} : {}),
         content: [
           input.corrected ? "✏️ **GENESIS FINAL CORRECTED**" : "🏁 **GENESIS FINAL**",
           ...(input.matchup.isGameOfWeek ? ["⭐ **GAME OF THE WEEK**"] : []),
@@ -940,9 +944,10 @@ export async function postGenesisFinalToThread(input: {
             ? [`Line movement: **${genesisLineMovementText(input.matchup)}**`]
             : []),
           `ATS result: **${winnerText}**`,
+          ...(input.nonce ? [`Dynasty confirmed · ${wagerResults.filter(w=>w.result==="win").length} winning wagers · ${wagerResults.length} total`] : []),
           input.corrected
             ? "The corrected score has been re-graded and the Genesis Picks leaderboard recalculated."
-            : "🔒 Picks are closed. The Genesis Picks leaderboard has been updated.",
+            : input.nonce ? "🔒 Picks closed. Results are recorded in Genesis Picks." : "🔒 Picks are closed. The Genesis Picks leaderboard has been updated.",
           "This final is now included in Genesis performance history for future lines.",
           wagerResults.length
             ? "Wager results and updated balances are shown below."
@@ -1013,7 +1018,7 @@ export function settleGenesisPicksFromHistory(seasonData: SeasonData) {
   const settledMatchupIds: string[] = [];
 
   const matchups = state.matchups.map((matchup) => {
-    if (matchup.status === "settled" || matchup.status === "voided") return matchup;
+    if (matchup.status === "settled" || matchup.status === "voided" || matchup.watch) return matchup;
 
     const game = matchingFinalGame(seasonData.genesisHistory!.games, matchup);
     if (!game) return matchup;
@@ -1960,7 +1965,8 @@ export async function syncGenesisLeaderboard(
         }
       );
 
-      if (!editResponse.ok) messageId = undefined;
+      if (editResponse.status === 404) messageId = undefined;
+      else if (!editResponse.ok) return {messageId, warning:"Leaderboard edit failed. Retry later."};
     }
 
     if (!messageId) {

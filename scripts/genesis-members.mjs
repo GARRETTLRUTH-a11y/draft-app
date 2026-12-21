@@ -1,3 +1,4 @@
+import { indexRules } from "./rule-index.mjs";
 import { readRules } from "../lib/leagueRules.ts";
 import { liveDirectory } from "../lib/coachDirectory.ts";
 import { checkFeeds } from "./check-feeds.mjs";
@@ -32,7 +33,7 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
-  await readRules(env).then(({posts,more})=>console.log("Genesis rules check",JSON.stringify({posts:posts.length,text:posts.filter(p=>p.text).length,files:posts.flatMap(p=>p.files).length,pinned:posts.filter(p=>p.pinned).length,more}))).catch(e=>console.warn("Genesis rules check unavailable", String(e.message).slice(0,55)));
+  await readRules(env).then(async (feed)=>{const {posts,more}=feed;console.log("Genesis rules check",JSON.stringify({posts:posts.length,text:posts.filter(p=>p.text).length,files:posts.flatMap(p=>p.files).length,pinned:posts.filter(p=>p.pinned).length,more}));await indexRules(feed)}).catch(()=>console.warn("Genesis rules check unavailable"));
   const directory = await liveDirectory(admin,room).catch(()=>null);
   if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
   else console.warn("Genesis member contacts unavailable");

@@ -3,45 +3,52 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
 import type { RulesFeed } from "@/lib/leagueRules";
-function inline(text: string) {
-  return text
-    .split(
-      /(https?:\/\/[^\s<>*]+|\*\*.+?\*\*|__.+?__|~~.+?~~|\x60[^\x60]+\x60)/g,
-    )
-    .map((s, i) => {
-      if (i % 2 === 0) return s;
-      if (/^https?:/.test(s))
+import { chapters, matches, normalize } from "@/lib/rulebook";
+function highlight(s: string, q: string) {
+  const words = normalize(q).split(" ").filter(Boolean);
+  if (!words.length) return s;
+  return s
+    .split(new RegExp("(" + words.join("|") + ")", "gi"))
+    .map((v, i) => (i % 2 ? <mark key={i}>{v}</mark> : v));
+}
+function inline(s: string, q: string) {
+  return s
+    .split(/(https?:\/\/[^\s<>*]+|~~.+?~~|\*\*.+?\*\*|__.+?__)/g)
+    .map((v, i) => {
+      if (i % 2 === 0) return <span key={i}>{highlight(v, q)}</span>;
+      if (/^https?:/.test(v))
         return (
-          <a key={i} href={s} target="_blank" rel="noopener noreferrer">
-            {s}
+          <a href={v} key={i} target="_blank" rel="noreferrer">
+            {highlight(v, q)}
           </a>
         );
-      if (s.startsWith("~~")) return <del key={i}>{s.slice(2, -2)}</del>;
-      if (s.startsWith("__")) return <u key={i}>{s.slice(2, -2)}</u>;
-      if (s.startsWith("*")) return <strong key={i}>{s.slice(2, -2)}</strong>;
-      return <code key={i}>{s.slice(1, -1)}</code>;
+      if (v.startsWith("~~"))
+        return <del key={i}>{highlight(v.slice(2, -2), q)}</del>;
+      return <strong key={i}>{highlight(v.slice(2, -2), q)}</strong>;
     });
 }
 export function Rules() {
   const { result, error, busy, login, refresh } =
     useCommissionerFeed<RulesFeed>("/api/genesis/rules");
-  const [query, type] = useState("");
-  const search = query.toLowerCase().trim();
-  const posts =
-    result?.posts.filter((p) =>
-      [p.text, ...p.files.map((f) => f.name)]
-        .join(" ")
-        .toLowerCase()
-        .includes(search),
-    ) ?? [];
+  const [query, type] = useState(""),
+    [section, select] = useState("");
+  const all = result ? chapters(result) : [];
+  const selected = all.some((c) => c.name === section) ? section : "";
+  const sections = all
+    .filter((c) => !selected || c.name === selected)
+    .map((c) => ({ ...c, rules: c.rules.filter((r) => matches(r, query)) }))
+    .filter((c) => c.rules.length);
+  const count = sections.reduce((n, c) => n + c.rules.length, 0);
+  const originals = result?.posts.flatMap((p) => p.files) ?? [];
+  const missing = originals.filter((f) => !f.transcript);
   return (
     <>
       <header>
-        <div className="gh-kicker">Genesis Dynasty · Discord #rules</div>
-        <h1>League rules</h1>
+        <div className="gh-kicker">Genesis Dynasty · League handbook</div>
+        <h1>Rulebook</h1>
         {result && (
           <a href={result.url} target="_blank" rel="noreferrer">
-            Open #rules in Discord ↗
+            Discord #rules ↗
           </a>
         )}
       </header>
@@ -60,76 +67,140 @@ export function Rules() {
           <div className="rule-tools">
             <input
               type="search"
+              maxLength={100}
               value={query}
-              aria-label="Search rules"
-              placeholder="Search rules and filenames"
-              onChange={(e) => type(e.target.value)}
+              aria-label="Search all rules"
+              placeholder="Search all rules, e.g. streaming or 4th down"
+              onChange={(e) => {
+                type(e.target.value);
+                select("");
+              }}
             />
-            <button onClick={refresh} disabled={busy}>
+            <button disabled={busy} onClick={refresh}>
               {busy ? "Updating…" : "Refresh ↻"}
             </button>
           </div>
-          {result.more && (
-            <p>
-              Showing the latest 500 messages.{" "}
-              <a href={result.url}>See earlier posts in Discord</a>
-            </p>
-          )}
-          {posts.length === 0 && (
-            <p>
-              No matching posts.{" "}
-              <button onClick={() => type("")}>Clear search</button>
-            </p>
-          )}
-          {posts.map((p) => (
-            <article key={p.id} id={"rule-" + p.id}>
-              <div className="rule-meta">
-                <span>
-                  {p.pinned ? "Pinned · " : ""}
-                  {new Date(p.updated).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </span>
-                <a href={p.url} rel="noreferrer" target="_blank">
-                  {p.embeddedImage
-                    ? "View graphic on Discord"
-                    : "Original post"}{" "}
-                  ↗
-                </a>
+          <div className="rb-layout">
+            <aside>
+              <div className="gh-kicker">Sections</div>
+              <div className="rb-index">
+                {["", ...all.map((c) => c.name)].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={selected === name}
+                    onClick={() => select(name)}
+                  >
+                    {name || "All rules"}
+                    <span>
+                      {
+                        all
+                          .filter((c) => !name || name === c.name)
+                          .flatMap((c) => c.rules)
+                          .filter((r) => matches(r, query)).length
+                      }
+                    </span>
+                  </button>
+                ))}
               </div>
-              {p.text.split("\n").map((line, i) =>
-                /^#{1,3} /.test(line) ? (
-                  <h2 key={i}>{inline(line.replace(/^#+ /, ""))}</h2>
-                ) : (
-                  <div key={i} className="rule-line">
-                    {inline(line.replace(/^[-*] /, "• "))}
-                  </div>
-                ),
-              )}
-              {p.files.map((f) => (
-                <a
-                  className="rule-file"
-                  href={f.url}
-                  key={f.url}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  {f.image && (
-                    // eslint-disable-next-line @next/next/no-img-element -- Signed Discord attachments expire and must bypass shared optimization.
-                    <img
-                      src={f.url}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      alt={f.name}
-                    />
+            </aside>
+            <div className="rb-content">
+              <div className="rule-meta">
+                <span aria-live="polite">
+                  {count} {count === 1 ? "entry" : "entries"}
+                </span>
+                {(selected || query) && (
+                  <button
+                    onClick={() => {
+                      select("");
+                      type("");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+              {!!originals.length && (
+                <details className="rb-originals" open={!!missing.length}>
+                  <summary>Original files · {originals.length}</summary>
+                  {missing.length > 0 && (
+                    <p>
+                      Some files have no searchable text yet. Check the
+                      originals below.
+                    </p>
                   )}
-                  {f.name} ↗
-                </a>
+                  {originals.map((f) => (
+                    <a
+                      className="rule-file"
+                      key={f.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      href={f.url}
+                    >
+                      {f.name} ↗
+                    </a>
+                  ))}
+                </details>
+              )}
+              {originals.some((f) => f.transcript) && (
+                <p className="rb-note">
+                  Text from graphics is machine-read. Check the original for
+                  exact wording and numbers.
+                </p>
+              )}
+              {result.more && (
+                <a href={result.url}>Earlier posts in Discord ↗</a>
+              )}
+              {!count && (
+                <p>
+                  No matching rules. Try a shorter search or clear the filters.
+                </p>
+              )}
+              {sections.map((c) => (
+                <section key={c.name}>
+                  <h2>{c.name}</h2>
+                  {c.rules.map((r) => (
+                    <article key={r.number} id={"rule-" + r.number}>
+                      <div className="rb-id">{r.number}</div>
+                      <div>
+                        {r.title && <h3>{highlight(r.title, query)}</h3>}
+                        {r.body && (
+                          <div className="rule-line">
+                            {inline(r.body, query)}
+                          </div>
+                        )}
+                        <footer>
+                          {r.post.pinned && <span>Pinned</span>}
+                          {r.file && (
+                            <a
+                              href={r.file.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Original graphic ↗
+                            </a>
+                          )}
+                          <a href={r.post.url} target="_blank" rel="noreferrer">
+                            Discord ↗
+                          </a>
+                          {new Date(r.post.updated).toLocaleDateString(
+                            "en-US",
+                            { month: "short", day: "numeric", year: "numeric" },
+                          )}
+                        </footer>
+                      </div>
+                    </article>
+                  ))}
+                </section>
               ))}
-            </article>
-          ))}
+              {result.posts
+                .filter((p) => p.embeddedImage)
+                .map((p) => (
+                  <a key={p.id} className="rule-file" href={p.url}>
+                    View embedded graphic on Discord ↗
+                  </a>
+                ))}
+            </div>
+          </div>
         </>
       )}
     </>

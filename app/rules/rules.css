@@ -79,3 +79,119 @@
   max-height: 85vh;
   margin-bottom: 8px;
 }
+.rb-layout {
+  display: grid;
+  grid-template-columns: minmax(215px, 24%) minmax(0, 1fr);
+  gap: clamp(22px, 4vw, 54px);
+  margin-top: 26px;
+}
+.rb-layout aside {
+  align-self: start;
+  position: sticky;
+  top: 105px;
+}
+.rb-index {
+  display: grid;
+  margin-top: 14px;
+  gap: 5px;
+}
+.rb-index button {
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  text-align: left;
+  color: #e0e0e4;
+  font-size: 14px;
+}
+.rb-index button span {
+  font-variant-numeric: tabular-nums;
+  color: #b7b8be;
+  font-size: 12px;
+}
+.rb-index button[aria-pressed="true"],
+.rb-index button:hover {
+  color: var(--gold);
+  border-color: #705833;
+  background: #211d16;
+}
+.g-rulebook article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  padding: clamp(15px, 2vw, 24px);
+  margin-top: 9px;
+}
+.rb-id {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+}
+.rb-content h2 {
+  margin: 30px 0 14px;
+}
+.rb-content h3 {
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.45;
+  margin: 0 0 5px;
+}
+.rb-content footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: #adb0ba;
+}
+.rb-content footer a {
+  color: #dfc68b;
+}
+.rb-originals summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 700;
+}
+.rb-originals {
+  overflow-wrap: anywhere;
+}
+.rb-note {
+  color: #bcbec6;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.g-rulebook mark {
+  background: #f6cf70;
+  color: #131313;
+}
+@media (max-width: 760px) {
+  .rb-layout {
+    display: block;
+  }
+  .rb-layout aside {
+    position: static;
+  }
+  .rb-index {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 10px 0 18px;
+  }
+  .rb-index button {
+    padding: 8px;
+    border-color: #383838;
+    font-size: 13px;
+  }
+  .rule-tools input {
+    width: 100%;
+  }
+  .rb-index button span {
+    display: none;
+  }
+}

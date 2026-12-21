@@ -100,6 +100,7 @@ export async function readRules(env = process.env, request = fetch) {
         )
         .map((a) => ({
           name: a.filename,
+          transcript: "",
           url: a.url,
           image: /^image\/(png|jpeg|webp|gif)$/.test(a.content_type || ""),
         }));

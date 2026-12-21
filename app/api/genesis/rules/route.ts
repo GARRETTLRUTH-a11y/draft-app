@@ -1,3 +1,4 @@
+import index from "@/lib/rule-index.json";
 import { memberAccess } from "@/lib/memberAccess";
 import { readRules, type RulesFeed } from "@/lib/leagueRules";
 import type { SeasonData } from "@/lib/season";
@@ -26,7 +27,18 @@ export async function GET(request: Request) {
     pending ??= readRules().finally(() => {
       pending = undefined;
     });
-    const feed = await pending;
+    const source = await pending;
+    const feed = {
+      ...source,
+      posts: source.posts.map((p) => ({
+        ...p,
+        files: p.files.map((f) => ({
+          ...f,
+          transcript:
+            (index as Record<string, string>)[new URL(f.url).pathname] || "",
+        })),
+      })),
+    };
     cache = { feed, until: Date.now() + 30000 };
     return reply(feed);
   } catch {

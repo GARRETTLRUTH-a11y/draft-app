@@ -44,7 +44,12 @@ export async function registerTestCommands(request = fetch) {
     env.GENESIS_TEST_DISCORD_PUBLIC_KEY === env.DISCORD_PUBLIC_KEY
   )
     return "check test credentials";
-  async function api(path: string, body?: object) {
+  let budget = 25000;
+  async function send(
+    path: string,
+    body?: object,
+    attempt = 0,
+  ): Promise<Response> {
     const response = await request("https://discord.com/api/v10" + path, {
       method: body ? "POST" : "GET",
       redirect: "error",
@@ -55,8 +60,34 @@ export async function registerTestCommands(request = fetch) {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (response.status === 429) {
+      const detail = await response.json().catch(() => null);
+      const seconds = Number(
+        response.headers.get("retry-after") ?? detail?.retry_after ?? 5,
+      );
+      const delay = Math.ceil(seconds * 1000) + 300;
+      if (
+        attempt >= 2 ||
+        !Number.isFinite(delay) ||
+        delay < 300 ||
+        delay > budget
+      ) {
+        console.log(
+          "Genesis Discord rate limit",
+          path === "/users/@me" ? "identity" : body ? "create" : "list",
+          Number.isFinite(seconds) ? seconds : "unknown",
+        );
+        throw Error("Discord HTTP 429");
+      }
+      budget -= delay;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return send(path, body, attempt + 1);
+    }
     if (!response.ok) throw Error("Discord HTTP " + response.status);
-    return response.json();
+    return response;
+  }
+  async function api(path: string, body?: object) {
+    return (await send(path, body)).json();
   }
   const me = await api("/users/@me");
   if (me.id !== app || !me.bot) return "wrong test bot";

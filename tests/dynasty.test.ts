@@ -2128,6 +2128,26 @@ test("Test registration checks identity, stays guild-only and avoids repeated wr
     process.env.VERCEL_ENV = "preview";
     assert.equal(await registerTestCommands(mock), "wrong test bot");
     client = app;
+    let calls = 0;
+    await assert.rejects(
+      registerTestCommands(async () => {
+        calls++;
+        return Response.json({ retry_after: 90 }, { status: 429 });
+      }),
+      /429/,
+    );
+    assert.equal(calls, 1);
+    let limited = true;
+    assert.equal(
+      await registerTestCommands(async (url, init) => {
+        if (limited) {
+          limited = false;
+          return Response.json({ retry_after: 0.001 }, { status: 429 });
+        }
+        return mock(url, init);
+      }),
+      "6 guild commands verified",
+    );
     for (let i = 0; i < 2; i++)
       assert.equal(
         await registerTestCommands(mock),

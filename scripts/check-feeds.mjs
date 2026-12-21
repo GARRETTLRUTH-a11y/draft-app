@@ -61,6 +61,51 @@ export async function checkFeeds(room, env) {
       ]),
     ];
   });
+  const season = snap.schedule.season;
+  const api = source.api;
+  await check("programs", async () => {
+    const count = async (p, more) => {
+      try {
+        const r = await p;
+        return [
+          r.data.length,
+          r.data_version === source.league.data_version,
+          r.season || r.period?.season,
+          more?.(r.data),
+        ];
+      } catch (e) {
+        return e.status || "absent";
+      }
+    };
+    const roster = await count(
+      api.listRosters({ season }),
+      (rows) => new Set(rows.map((r) => r.team_key)).size,
+    );
+    const skills = await count(api.listRosterSkills({ season }), (rows) =>
+      Math.max(...rows.map((p) => p.history.length)),
+    );
+    const careers = await count(
+      api.listCareers(),
+      (rows) => rows.filter((p) => p.seasons.length).length,
+    );
+    const grades = await count(api.listSchoolGrades());
+    const recent = await count(api.listRosters({ season: season - 1 }));
+    return { roster, skills, careers, grades, recent };
+  });
+  await check("quarter coverage", async () => {
+    const g = snap.schedule.data.find(
+      (g) => g.kind === "user_vs_user" && g.played && g.has_box_score,
+    );
+    const b = (await api.getGame(g.key, { season })).data.box_score;
+    const q = b.Home.Quarters;
+    return [
+      typeof q,
+      Array.isArray(q),
+      Object.keys(q ?? {}).slice(0, 10),
+      typeof q?.[0],
+      b.Home.Score === q?.reduce?.((a, b) => a + b, 0),
+    ];
+  });
   await check("leaders", async () => {
     const data = await readStats(source, buildTeams(room, snap, league));
     return [

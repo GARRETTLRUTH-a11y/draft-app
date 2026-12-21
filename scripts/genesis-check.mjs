@@ -1,7 +1,11 @@
 import { prepareWeek } from "../lib/weekPrep.ts";
 import { promptStatus } from "../lib/rtaPrompt.ts";
 import { checkBackup } from "../lib/launchBackup.ts";
-import { launchRoster, checkBot } from "../lib/launchRoster.ts";
+import {
+  launchRoster,
+  checkBot,
+  memberRosterChecks,
+} from "../lib/launchRoster.ts";
 import { registerTestCommands } from "../lib/testCommands.ts";
 import { rehearse } from "../lib/weekRehearsal.ts";
 import { discordAudit } from "../lib/coachAccess.ts";
@@ -139,6 +143,15 @@ async function check() {
       bindings,
       bot,
       state.etag,
+    );
+    const membership = memberRosterChecks(rows);
+    console.log(
+      "Genesis member checks " +
+        JSON.stringify({
+          verified: !membership.invalid,
+          direct: membership.direct,
+          missing: membership.needsLink,
+        }),
     );
     console.log(
       "Genesis launch " +

@@ -2436,3 +2436,20 @@ test("Weekly route is private and disabled outside the preview and explicit rele
     process.env = previous;
   }
 });
+
+import { memberWeek } from "../lib/memberWeek";
+test("Member week only shares aggregate, aligned readiness and verified matchups", () => {
+  const { room, snap, league, now } = opener();
+  const summary = memberWeek(room, snap, league, now)!;
+  assert.equal(summary.ready, 3);
+  assert.equal(summary.games.length, 2);
+  assert.doesNotMatch(
+    JSON.stringify(summary),
+    /Member0|Coach 0|user_id|discord|123456789012345/,
+  );
+  room.readyPlayerIdsByWeek[1].push(1);
+  assert.equal(memberWeek(room, snap, league, now)?.ready, 3);
+  assert.equal(memberWeek(room, snap, league, now + 3700000), null);
+  room.currentWeek = 0;
+  assert.equal(memberWeek(room, snap, league, now), null);
+});

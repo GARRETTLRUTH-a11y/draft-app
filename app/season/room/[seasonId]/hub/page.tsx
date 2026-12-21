@@ -1,3 +1,4 @@
+import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
 import { MemberHub } from "@/components/hub/MemberHub";
 import { redirect } from "next/navigation";
 export default async function LeagueHome({
@@ -7,5 +8,10 @@ export default async function LeagueHome({
 }) {
   if (process.env.VERCEL_ENV === "preview") redirect("/");
   const { seasonId } = await params;
-  return <MemberHub seasonId={seasonId} />;
+  return (
+    <MemberHub
+      seasonId={seasonId}
+      genesis={seasonId === genesisRoom && memberRelease()}
+    />
+  );
 }

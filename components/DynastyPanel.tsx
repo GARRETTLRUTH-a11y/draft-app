@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 import {
   gameLine,
@@ -9,16 +10,20 @@ import {
 } from "@/lib/dynasty";
 import { formatWeekLabel, type SeasonData } from "@/lib/season";
 
-const GenesisRoom = createContext(false);
+const GenesisRoom = createContext({ enabled: false, weekTools: false });
 export function GenesisProvider({
   children,
   enabled,
+  weekTools = false,
 }: {
+  weekTools?: boolean;
   children: React.ReactNode;
   enabled: boolean;
 }) {
   return (
-    <GenesisRoom.Provider value={enabled}>{children}</GenesisRoom.Provider>
+    <GenesisRoom.Provider value={{ enabled, weekTools }}>
+      {children}
+    </GenesisRoom.Provider>
   );
 }
 
@@ -41,7 +46,7 @@ export function DynastyPanel({
   onApply,
   sample,
 }: Props) {
-  const enabled = useContext(GenesisRoom);
+  const { enabled, weekTools } = useContext(GenesisRoom);
   const [review, setReview] = useState<Review | undefined>(sample);
   const [revision, setRevision] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,6 +105,14 @@ export function DynastyPanel({
             {room.sourceDraftId ? "Draft roster linked" : "Season roster"}
           </p>
         </div>
+        {!sample && weekTools && (
+          <Link
+            className="rounded-xl bg-amber-300 px-4 py-3 text-sm font-black text-slate-950"
+            href="/commissioner"
+          >
+            Prepare week and review PvPs →
+          </Link>
+        )}
         {(!sample || !review) && (
           <button className={action} disabled={busy} onClick={() => run(false)}>
             {busy

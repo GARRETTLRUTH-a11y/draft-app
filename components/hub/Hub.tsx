@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Anton } from "next/font/google";
+import type { MemberWeek } from "@/lib/memberWeek";
 import { SampleRoom } from "@/app/dynasty-preview/SampleRoom";
 import { formatWeekLabel, type SeasonData } from "@/lib/season";
 import { currentDynastyWeek } from "@/lib/dynasty";
@@ -82,11 +83,17 @@ export function Hub({
   live,
   start = "home",
   commissioner = false,
+  genesis = false,
+  weekTools = false,
+  memberWeek,
 }: {
   initialRoom: SeasonData;
   live?: Live;
   start?: Tab;
   commissioner?: boolean;
+  genesis?: boolean;
+  weekTools?: boolean;
+  memberWeek?: MemberWeek;
 }) {
   const [room, setRoom] = useState(initialRoom);
   const [tab, setTab] = useState<Tab>(start);
@@ -108,8 +115,11 @@ export function Hub({
     return () => window.removeEventListener("hashchange", navigate);
   }, [start]);
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
-  const snapshot = currentDynastyWeek(room, week);
-  const ready = room.readyPlayerIdsByWeek[room.currentWeek]?.length ?? 0;
+  const snapshot = memberWeek ?? currentDynastyWeek(room, week);
+  const ready =
+    memberWeek?.ready ??
+    room.readyPlayerIdsByWeek[room.currentWeek]?.length ??
+    0;
   const matches = (room.genesisPicks?.matchups ?? []).filter(
     (m) =>
       m.seasonYear === room.seasonYear &&
@@ -138,7 +148,12 @@ export function Hub({
       name: "weekly",
       title: "Weekly hub",
       desc: "Readiness, extensions and Discord updates.",
-      status: ready + " of " + room.players.length + " ready",
+      status:
+        ready +
+        " of " +
+        room.players.length +
+        " ready" +
+        (genesis ? (memberWeek ? " · RTA + game" : " · RTA only") : ""),
     },
     {
       name: "picks",
@@ -165,7 +180,14 @@ export function Hub({
       match: m,
     }));
   const extra = (snapshot?.games || [])
-    .filter((g) => !games.some((r) => r.away === g.away && r.home === g.home))
+    .filter(
+      (g) =>
+        !games.some(
+          (r) =>
+            (r.away === g.away && r.home === g.home) ||
+            (r.away === g.home && r.home === g.away),
+        ),
+    )
     .map((g) => ({ ...g, match: null }));
   const list = [...games, ...extra].sort(
     (a, b) =>
@@ -178,10 +200,18 @@ export function Hub({
     : "";
   const weeklyLink = live ? roomUrl : "#weekly";
   return (
-    <div className={"gh " + display.variable}>
+    <div className={genesis ? "gh genesis" : "gh " + display.variable}>
       <header className="gh-top">
         <div className="gh-wrap gh-bar">
-          <Brand />
+          {genesis ? (
+            <a
+              href="#home"
+              aria-label="Genesis Dynasty home"
+              className="genesis-logo"
+            />
+          ) : (
+            <Brand />
+          )}
           <nav aria-label="League sections">
             {tabs.map((t, i) => (
               <a
@@ -255,7 +285,7 @@ export function Hub({
                   <i />
                   College Football 27
                 </div>
-                {live ? (
+                {live && !genesis ? (
                   <h1 className={name.length > 19 ? "long" : ""}>{name}</h1>
                 ) : (
                   <h1 className="gh-wordmark">
@@ -282,12 +312,26 @@ export function Hub({
                     </Link>
                   </>
                 ) : (
-                  <a className="gh-btn" href={weeklyLink}>
-                    Weekly check-in <Icon name="arrow" />
-                  </a>
+                  <>
+                    <a className="gh-btn" href={weeklyLink}>
+                      Weekly check-in <Icon name="arrow" />
+                    </a>
+                    {weekTools && live?.owner && (
+                      <Link className="gh-api" href="/commissioner">
+                        Prepare week <Icon name="arrow" />
+                      </Link>
+                    )}
+                  </>
                 )}
               </div>
             </section>
+            {genesis && live && !viewer && (
+              <p className="gh-panel my-4 text-sm">
+                To use the RTA bot, run <strong>/link</strong> in the Genesis
+                Discord server while signed into this season account. You can
+                check in here anytime.
+              </p>
+            )}
             <div className="gh-cards">
               {cards.map((c) => (
                 <a

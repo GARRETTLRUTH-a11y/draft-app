@@ -2,7 +2,11 @@
 // A future member release must pass independently on the production build.
 import { createClient } from "@supabase/supabase-js";
 import { releaseIssues, genesisRoom } from "../lib/genesisRelease.ts";
-import { checkBot, launchRoster } from "../lib/launchRoster.ts";
+import {
+  checkBot,
+  launchRoster,
+  memberRosterChecks,
+} from "../lib/launchRoster.ts";
 import { compareWeek } from "../lib/launchReview.ts";
 import { rosterLinks } from "../lib/coachAccess.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
@@ -43,8 +47,26 @@ export async function verifyMembers(env) {
   );
   if (!bot?.endpoint || rows.some((r) => r.mapping !== "Original room"))
     errors.push("Check the existing Discord app, endpoint and team roles");
-  if (!rows.length || rows.some((r) => !r.linked || r.source !== "Bot link"))
-    errors.push("Complete the original bot account links");
+  const roster = memberRosterChecks(rows);
+  if (roster.invalid || links.length !== room.players.length)
+    errors.push(
+      "Check original season memberships and unique account mappings",
+    );
+  console.log(
+    "Genesis member roster",
+    JSON.stringify({
+      coaches: rows.length,
+      direct: roster.direct,
+      needsLink: roster.needsLink.length,
+      verified: !roster.invalid,
+      aligned: week.aligned,
+      fresh: week.fresh,
+      week: week.room,
+      game: week.dynasty,
+      bot: !!bot?.endpoint,
+      draft: board.source,
+    }),
+  );
   if (board.source !== "Original draft")
     errors.push("Review the original draft");
   if (!week.verified || !week.aligned || !week.fresh)

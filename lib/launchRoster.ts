@@ -183,3 +183,28 @@ export function approveSelected(
     );
   return next;
 }
+
+// Season membership authorizes the web dashboard. A Discord command still
+// requires its own verified link. Never infer one from an OAuth login or role.
+export function memberRosterChecks(
+  rows: ReturnType<typeof launchRoster>["rows"],
+) {
+  const unverified = rows.filter(
+    (r) =>
+      !["Season only", "Bot link", "Discord sign-in"].includes(r.source) ||
+      (r.source !== "Season only" && !r.linked),
+  );
+  const invalid =
+    !rows.length ||
+    unverified.length > 0 ||
+    new Set(rows.map((r) => r.player)).size !== rows.length ||
+    new Set(rows.map((r) => teamKey(r.team))).size !== rows.length ||
+    rows.some(
+      (r) => !r.team || r.team === "No team" || r.mapping !== "Original room",
+    );
+  return {
+    invalid,
+    direct: rows.filter((r) => r.source === "Bot link" && r.linked).length,
+    needsLink: rows.filter((r) => r.source !== "Bot link").map((r) => r.team),
+  };
+}

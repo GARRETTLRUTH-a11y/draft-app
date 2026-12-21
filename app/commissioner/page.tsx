@@ -1,4 +1,5 @@
-import { WeekPrep } from "./WeekPrep";
+import { OwnerWeek } from "./OwnerWeek";
+import Link from "next/link";
 import { weeklyRelease } from "@/lib/genesisRelease";
 import { notFound } from "next/navigation";
 import { isGenesisPreview } from "@/lib/previewScope";
@@ -20,10 +21,13 @@ export default function Page() {
     return (
       <div className="gh genesis">
         <main className="gh-wrap gw cc">
+          <Link className="cc-link" href="/">
+            ← Genesis Dynasty
+          </Link>
           <div className="cc-hero">
             <h1>Commissioner</h1>
           </div>
-          <WeekPrep preview={false} />
+          <OwnerWeek />
         </main>
       </div>
     );

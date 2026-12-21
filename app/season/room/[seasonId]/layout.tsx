@@ -1,4 +1,4 @@
-import { memberRelease } from "@/lib/genesisRelease";
+import { memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { GenesisProvider } from "@/components/DynastyPanel";
 import { redirect } from "next/navigation";
 
@@ -15,7 +15,10 @@ export default async function RoomLayout({
   if (enabled && process.env.VERCEL_ENV === "preview")
     redirect("/dynasty-preview");
   return (
-    <GenesisProvider enabled={enabled && memberRelease()}>
+    <GenesisProvider
+      enabled={enabled && memberRelease()}
+      weekTools={enabled && weeklyRelease()}
+    >
       {children}
     </GenesisProvider>
   );

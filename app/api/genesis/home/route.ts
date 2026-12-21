@@ -1,4 +1,8 @@
-import { memberRelease } from "@/lib/genesisRelease";
+import type { SeasonData } from "@/lib/season";
+import { getCache } from "@vercel/functions";
+import { memberWeek, type MemberWeek } from "@/lib/memberWeek";
+import { readSnapshot } from "@/lib/readDynasty";
+import { memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { createClient } from "@supabase/supabase-js";
 
 // Resolve the private home room only for members who can already read it.
@@ -26,11 +30,18 @@ export async function GET(request: Request) {
     data: { user },
   } = await client.auth.getUser(auth.slice(7));
   if (!user || user.is_anonymous) return denied();
-  const { data } = await client
-    .from("seasons")
-    .select("id,user_id")
-    .eq("id", id)
-    .maybeSingle();
+  const weekly = new URL(request.url).searchParams.get("weekly") === "1";
+  const { data } = weekly
+    ? await client
+        .from("seasons")
+        .select("id,user_id,season_data,updated_at")
+        .eq("id", id)
+        .maybeSingle()
+    : await client
+        .from("seasons")
+        .select("id,user_id,updated_at")
+        .eq("id", id)
+        .maybeSingle();
   if (data?.id !== id) return denied();
   if (data.user_id !== user.id) {
     const { data: member, error } = await client
@@ -41,5 +52,26 @@ export async function GET(request: Request) {
       .maybeSingle();
     if (error || member?.user_id !== user.id) return denied();
   }
-  return Response.json({ id }, { headers });
+  const commissioner = weeklyRelease() && data.user_id === user.id;
+  if (!weekly || !("season_data" in data) || !data.season_data)
+    return Response.json({ id, commissioner }, { headers });
+  const league = Number(process.env.GENESIS_LEAGUE_ID);
+  const key = ["genesis-members", id, league, data.updated_at].join("/");
+  let week: MemberWeek | null = null;
+  try {
+    const cache = getCache();
+    week = (await cache.get(key).catch(() => null)) as MemberWeek | null;
+    if (!week) {
+      const snap = await readSnapshot(
+        league,
+        process.env.DYNASTY_API_KEY!.trim(),
+        true,
+      );
+      week = memberWeek(data.season_data as SeasonData, snap, league);
+      if (week) await cache.set(key, week, { ttl: 60 }).catch(() => {});
+    }
+  } catch {
+    /* A coach can always use the original check-in while Dynasty refreshes. */
+  }
+  return Response.json({ id, updatedAt: data.updated_at, week }, { headers });
 }

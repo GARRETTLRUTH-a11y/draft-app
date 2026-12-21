@@ -235,3 +235,109 @@ test("Launch tools require the exact preview branch, owner login and approved HT
     process.env = env;
   }
 });
+
+import { memberRosterChecks } from "../lib/launchRoster";
+import { GET as home } from "../app/api/genesis/home/route";
+import { PUT as weekly } from "../app/api/genesis/week/route";
+test("Member release separates roster verification from bot permissions and rejects collisions", () => {
+  const verified = launchRoster(
+    {
+      ...room,
+      discordTeamRoleIds: { ...room.discordTeamRoleIds, Baylor: ids[2] },
+    },
+    state,
+    links,
+    { endpoint: true, roles: new Set(ids) },
+    null,
+  );
+  assert.deepEqual(memberRosterChecks(verified.rows), {
+    invalid: false,
+    direct: 1,
+    needsLink: ["SMU", "Baylor"],
+  });
+  for (const source of ["Check account", "Check participant"] as const) {
+    assert.equal(
+      memberRosterChecks(
+        verified.rows.map((r) => (r.player === 2 ? { ...r, source } : r)),
+      ).invalid,
+      true,
+    );
+  }
+  assert.ok(
+    memberRosterChecks(verified.rows.map((r) => ({ ...r, linked: false })))
+      .invalid,
+  );
+  assert.ok(memberRosterChecks([...verified.rows, verified.rows[0]]).invalid);
+  assert.ok(
+    memberRosterChecks(
+      launchRoster(
+        room,
+        state,
+        links,
+        { endpoint: true, roles: new Set(ids) },
+        null,
+      ).rows,
+    ).invalid,
+  );
+});
+test("Only the existing owner can open week tools. Members cannot approve, and nonmembers receive no room", async () => {
+  const env = process.env,
+    fetcher = globalThis.fetch;
+  const user = "10000000-0000-4000-8000-000000000000";
+  let role = "guest";
+  try {
+    process.env = {
+      NODE_ENV: "test",
+      ...environment,
+      GENESIS_WEEK_PUBLISH: "enabled",
+    };
+    globalThis.fetch = async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input))
+        .pathname;
+      assert.equal(init?.method ?? "GET", "GET");
+      if (path === "/auth/v1/user")
+        return Response.json({ id: user, is_anonymous: false });
+      if (path === "/rest/v1/seasons")
+        return Response.json([
+          { id: genesisRoom, user_id: role === "owner" ? user : "different" },
+        ]);
+      if (path === "/rest/v1/season_participants")
+        return Response.json(role === "member" ? [{ user_id: user }] : []);
+      throw Error("Unexpected request");
+    };
+    const req = () =>
+      new Request("https://example.test/api/genesis/home", {
+        headers: { authorization: "Bearer test" },
+      });
+    assert.equal((await home(req())).status, 404);
+    role = "member";
+    assert.deepEqual(await (await home(req())).json(), {
+      id: genesisRoom,
+      commissioner: false,
+    });
+    const r = await weekly(
+      new Request("https://example.test/api/genesis/week", {
+        method: "PUT",
+        headers: {
+          authorization: "Bearer test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "approve" }),
+      }),
+    );
+    assert.equal(r.status, 403);
+    role = "owner";
+    assert.deepEqual(await (await home(req())).json(), {
+      id: genesisRoom,
+      commissioner: true,
+    });
+    delete process.env.GENESIS_WEEK_PUBLISH;
+    assert.deepEqual(await (await home(req())).json(), {
+      id: genesisRoom,
+      commissioner: false,
+    });
+  } finally {
+    globalThis.fetch = fetcher;
+    process.env = env;
+  }
+});

@@ -26,6 +26,7 @@ const teams = [
   ["/programs", "Rosters & development"],
 ];
 type Path =
+  | "/markets"
   | "/gameday"
   | "/sportscenter"
   | "/coaches"
@@ -51,6 +52,7 @@ export function ReportPage({
     !member &&
     (!isGenesisPreview() ||
       [
+        "/markets",
         "/stats",
         "/awards",
         "/gameday",
@@ -60,12 +62,22 @@ export function ReportPage({
       ].includes(path))
   )
     notFound();
-  const group = history.some(([p]) => p === path)
-    ? "history"
-    : teams.some(([p]) => p === path)
-      ? "teams"
-      : "news";
-  const links = group === "history" ? history : group === "news" ? news : teams;
+  const group =
+    path === "/markets"
+      ? "picks"
+      : history.some(([p]) => p === path)
+        ? "history"
+        : teams.some(([p]) => p === path)
+          ? "teams"
+          : "news";
+  const links =
+    group === "picks"
+      ? []
+      : group === "history"
+        ? history
+        : group === "news"
+          ? news
+          : teams;
   return (
     <div className="gh genesis">
       {member ? (
@@ -75,6 +87,7 @@ export function ReportPage({
           checkIn={"/season/room/" + genesisRoom + "?view=player"}
         />
       ) : (
+        path !== "/markets" &&
         path !== "/stats" &&
         path !== "/awards" &&
         path !== "/programs" &&

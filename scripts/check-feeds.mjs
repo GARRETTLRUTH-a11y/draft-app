@@ -1,3 +1,5 @@
+import { bonusFeed } from "../lib/bonusFeed.ts";
+import { bettingReport } from "../lib/bonusBook.ts";
 import { readPrograms } from "../lib/programs.ts";
 import { gameDay } from "../lib/gameDay.ts";
 import { readWeeklyAwards } from "../lib/weeklyAwards.ts";
@@ -61,6 +63,22 @@ export async function checkFeeds(room, env) {
         d.offense.length,
         d.defense.length,
       ]),
+    ];
+  });
+  await check("betting coverage", async () => {
+    const feed = await bonusFeed(room, source, league);
+    const report = bettingReport(
+      room,
+      { id: "sample", team: feed.board.teams[0].name },
+      feed,
+    );
+    return [
+      report.synced,
+      report.splits.length,
+      report.standings.length,
+      report.options.length,
+      feed.watch.length,
+      report.futuresOpen,
     ];
   });
   await check("program coverage", async () => {

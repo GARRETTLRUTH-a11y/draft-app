@@ -237,6 +237,7 @@ export type SeasonData = {
   genesisHistory?: GenesisHistory;
   // Social ATS picks and the persistent Discord leaderboard.
   wagerVersion?: string;
+  bonusTickets?: import("./bonusBook").BonusTicket[];
   genesisPicks?: GenesisPicksState;
   // Commissioner-defined mapping from the dynasty team name used by the
   // season to the authoritative Discord role ID for that team.

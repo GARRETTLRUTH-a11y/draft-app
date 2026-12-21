@@ -1029,3 +1029,5 @@
   }
 }
 .pl-editions{display:flex;gap:12px 22px;flex-wrap:wrap;font-weight:650;font-size:14px;color:var(--gold);margin-top:18px}
+
+.gh .pl-markets {margin: 12px 0; font-size: 14px; min-height:42px; text-align: center; white-space: normal}

@@ -257,6 +257,7 @@ function Day({ d }: { d: GameDay }) {
               {g.away} {g.final?.away} <em>{g.final ? "–" : "at"}</em> {g.home}{" "}
               {g.final?.home}
             </h2>
+            {g.series && <small>{g.series}</small>}
             {g.angle && <p>Key matchup · {g.angle}</p>}
             {g.projection && (
               <p>
@@ -554,7 +555,11 @@ const tabs = [
   "Signing day",
   "Transfer portal",
 ] as const;
-function Roster({ data: d }: { data: Programs & { myTeam?: string | null } }) {
+function Roster({
+  data: d,
+}: {
+  data: Programs & { myTeam?: string | null; coaches?: Record<string, string> };
+}) {
   const [name, setName] = useState(param("school") || d.myTeam || ""),
     [tab, setTab] = useState<(typeof tabs)[number]>("Roster"),
     [filter, set] = useState(""),
@@ -659,7 +664,7 @@ function Roster({ data: d }: { data: Programs & { myTeam?: string | null } }) {
       )}
       {tab === "Development" && (
         <section>
-          <h2>Program development</h2>
+          <h2>Player development by coach</h2>
           <p>
             Average OVR change since the earliest available snapshot. Only
             players with two or more readings count.
@@ -669,7 +674,18 @@ function Roster({ data: d }: { data: Programs & { myTeam?: string | null } }) {
             .sort((a, b) => b.growth! - a.growth!)
             .map((s) => (
               <div className="gx-row" key={s.name}>
-                <b>{s.name}</b>
+                <b>
+                  {s.name}
+                  {d.coaches?.[s.name] && (
+                    <small>
+                      <Link
+                        href={"/coaches?school=" + encodeURIComponent(s.name)}
+                      >
+                        {d.coaches[s.name]} →
+                      </Link>
+                    </small>
+                  )}
+                </b>
                 <small>{s.tracked} players</small>
                 <strong>{signed(s.growth)} OVR</strong>
               </div>

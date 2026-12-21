@@ -1,4 +1,4 @@
-import { preview as gamePreview } from "./gameDay";
+import { preview as gamePreview, recordedSeries } from "./gameDay";
 import type { LeagueStats } from "./leagueStats";
 import { buildTeams } from "./teamDashboard";
 import type { WeeklyAwards } from "./weeklyAwards";
@@ -315,9 +315,11 @@ export function prepareWeek({
           .length === 1,
     );
     const report = gamePreview(roster, stats, away, home, spread, market.total);
+    const series = recordedSeries(room, away, home, stage - 1);
     const text =
       genesisStarterMessage(title, line) +
       (report ? "\n\n" + report.text : "") +
+      (series ? "\n" + series : "") +
       "\n\n🎯 Choose a side here or in [Genesis Betting](<" +
       leagueOrigin +
       "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";

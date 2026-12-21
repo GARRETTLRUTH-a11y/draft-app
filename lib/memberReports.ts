@@ -260,6 +260,15 @@ export async function memberReport(request: Request, kind: Report) {
       return response({
         ...result,
         myTeam: matches.length === 1 ? matches[0].team : null,
+        ...(kind === "programs"
+          ? {
+              coaches: Object.fromEntries(
+                room.players
+                  .filter((p) => p.team && !/[<>@]|\d{15}/.test(p.name))
+                  .map((p) => [p.team, p.name]),
+              ),
+            }
+          : {}),
       });
     }
     return response(result);

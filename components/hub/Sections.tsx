@@ -544,6 +544,11 @@ export function Picks({
           Link Discord to see your picks
         </Link>
       )}
+      {live?.genesis && (
+        <Link className="gh-btn pl-markets" href="/markets">
+          Parlays, futures &amp; betting stats →
+        </Link>
+      )}
       <div className="gh-row gh-actions">
         <div className="gh-buttons">
           {[

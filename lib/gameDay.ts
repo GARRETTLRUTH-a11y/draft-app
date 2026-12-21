@@ -102,6 +102,49 @@ export function forecast(a: Scout, h: Scout, spread: number, total: number) {
   };
 }
 export type Forecast = ReturnType<typeof forecast>;
+// Only count meetings with a known year and stage, before this fixture.
+// A duplicate import or conflicting report must not add another win.
+export function recordedSeries(
+  room: SeasonData,
+  away: string,
+  home: string,
+  week: number,
+) {
+  const a = teamKey(away),
+    h = teamKey(home);
+  const wins = new Map<string, string>();
+  for (const g of room.genesisHistory?.games ?? []) {
+    if (
+      g.gameType !== "pvp" ||
+      !g.seasonYear ||
+      g.seasonYear > room.seasonYear ||
+      !g.stage ||
+      ![g.scoreA, g.scoreB].every((s) => Number.isInteger(s) && s >= 0) ||
+      g.scoreA === g.scoreB
+    )
+      continue;
+    const x = teamKey(g.teamA),
+      y = teamKey(g.teamB);
+    if (!((x === a && y === h) || (x === h && y === a))) continue;
+    const n = weekNumber(g.stage, g.seasonYear);
+    if (g.seasonYear === room.seasonYear && (n == null || n >= week)) continue;
+    const id = g.seasonYear + "/" + (n ?? g.stage.toLowerCase().trim());
+    const winner = g.scoreA > g.scoreB ? x : y;
+    wins.set(id, wins.has(id) && wins.get(id) !== winner ? "" : winner);
+  }
+  const list = [...wins.values()].filter(Boolean);
+  const first = list.filter((k) => k === a).length;
+  return list.length
+    ? "Recorded PvP series · " +
+        tidy(away) +
+        " " +
+        first +
+        "–" +
+        (list.length - first) +
+        " " +
+        tidy(home)
+    : null;
+}
 export function preview(
   board: TeamDashboard,
   stats: LeagueStats | null | undefined,
@@ -123,6 +166,9 @@ export function preview(
     " OVR" +
     (Number.isFinite(t.values.OffPointsPerGame)
       ? " · " + t.values.OffPointsPerGame.toFixed(1) + " PPG"
+      : "") +
+    (Number.isFinite(t.values.DefPointsPerGame)
+      ? " · " + t.values.DefPointsPerGame.toFixed(1) + " allowed"
       : "") +
     (t.share !== null ? " · " + t.share + "% pass yards" : "");
   const [attack, defend] =
@@ -417,6 +463,7 @@ export async function gameDay(
               ? m.awayTeam
               : m.homeTeam
           : null,
+      series: recordedSeries(room, away, home, week),
       angle: draft?.angle,
       projection,
       saved: !!m?.forecast,

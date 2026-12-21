@@ -48,5 +48,11 @@ export async function memberAccess(request: Request, weekly = true) {
       if (data.user_id !== user.id) return null;
     } else playerName = member.player_name;
   }
-  return { id, data, playerName, owner: data.user_id === user.id };
+  return {
+    id,
+    data,
+    userId: user.id,
+    playerName,
+    owner: data.user_id === user.id,
+  };
 }

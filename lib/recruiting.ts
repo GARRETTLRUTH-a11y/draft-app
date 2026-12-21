@@ -16,6 +16,10 @@ export type News = {
   headline: string;
   body: string;
   schools: string[];
+  destination?: string;
+  prospect?: number;
+  position?: string;
+  nationalRank?: number;
   stars: number;
   transfer: boolean;
 };
@@ -79,6 +83,10 @@ export function eventDraft(e: RecruitEvent, lookup: TeamLookup): News | null {
     ].join("/"),
     kind,
     headline,
+    destination: e.kind !== "decommit" ? lookup(to) : undefined,
+    prospect: e.prospect_key,
+    position: clean(e.position),
+    nationalRank: e.national_rank,
     body:
       "**Genesis Recruiting · " +
       kind +

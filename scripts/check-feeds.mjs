@@ -1,3 +1,4 @@
+import { readWeeklyAwards } from "../lib/weeklyAwards.ts";
 import { readStats } from "../lib/memberReports.ts";
 import { buildTeams } from "../lib/teamDashboard.ts";
 // Read-only release check. Report aggregate coverage, never credentials or names.
@@ -37,39 +38,19 @@ export async function checkFeeds(room, env) {
       d.week,
     ];
   });
-  await check("game coverage", async () => {
-    const games = snap.schedule.data.filter(
-      (g) => g.played && g.kind !== "cpu_vs_cpu",
-    );
-    const types = {};
-    for (const g of games) {
-      const tag = [g.displayed_week, g.kind, g.has_box_score].join("/");
-      types[tag] = (types[tag] || 0) + 1;
-    }
-    const g =
-      games.find((g) => g.has_box_score && g.kind === "user_vs_user") ||
-      games.find((g) => g.has_box_score);
-    if (g) {
-      const res = await source.api.getGame(g.key, { season: g.season });
-      // The provider's box score has an untyped schema. Only log field names and array sizes.
-      const paths = [];
-      function schema(x, path, depth) {
-        if (!x || typeof x !== "object" || depth > 5 || paths.length >= 32)
-          return;
-        if (Array.isArray(x))
-          return schema(x[0], path + "[" + x.length + "]", depth + 1);
-        const keys = Object.keys(x).filter((k) =>
-          /^[a-zA-Z_][a-zA-Z0-9_]{0,45}$/.test(k),
-        );
-        if (!keys.length) return;
-        paths.push([path, keys.slice(0, 155).join(",")]);
-        for (const key of keys) schema(x[key], path + "." + key, depth + 1);
-      }
-      schema(res.data?.box_score, "game", 0);
-      for (const [path, keys] of paths)
-        console.log("Genesis member fields", path, keys);
-    }
-    return types;
+  await check("weekly awards", async () => {
+    const a = await readWeeklyAwards(source, snap, room, league, null);
+    return [
+      a.week,
+      ...[a.pvp, a.cpu].map((d) => [
+        d.games,
+        d.covered,
+        d.review,
+        d.waiting,
+        d.offense.length,
+        d.defense.length,
+      ]),
+    ];
   });
   await check("leaders", async () => {
     const data = await readStats(source, buildTeams(room, snap, league));

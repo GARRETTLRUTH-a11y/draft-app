@@ -1,3 +1,6 @@
+import { preview as gamePreview } from "./gameDay";
+import type { LeagueStats } from "./leagueStats";
+import { buildTeams } from "./teamDashboard";
 import type { WeeklyAwards } from "./weeklyAwards";
 import { weeklyEdition } from "./weeklyEdition";
 import { buildNews } from "./newsroom";
@@ -53,6 +56,7 @@ type Input = {
   bot: Awaited<ReturnType<typeof checkBot>>;
   prompt: Awaited<ReturnType<typeof promptStatus>> | null;
   recruiting?: Center | null;
+  stats?: LeagueStats | null;
   awards?: WeeklyAwards | null;
   options?: Options;
   now?: number;
@@ -123,6 +127,7 @@ export function prepareWeek({
   prompt,
   recruiting,
   awards,
+  stats,
   options = {},
   now = Date.now(),
 }: Input) {
@@ -250,6 +255,7 @@ export function prepareWeek({
     blockers.push(
       "A previous delivery is unconfirmed. Reconcile it in Discord before retrying.",
     );
+  const roster = buildTeams(effective, snap, league, now);
   const jobs = [];
   const games = [];
   for (const game of d.games.filter((g) => g.kind === "PvP")) {
@@ -308,8 +314,10 @@ export function prepareWeek({
         Object.values(room.discordTeamRoleIds ?? {}).filter((v) => v === r)
           .length === 1,
     );
+    const report = gamePreview(roster, stats, away, home, spread, market.total);
     const text =
       genesisStarterMessage(title, line) +
+      (report ? "\n\n" + report.text : "") +
       "\n\n🎯 Choose a side here or in [Genesis Betting](<" +
       leagueOrigin +
       "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
@@ -319,7 +327,15 @@ export function prepareWeek({
         blockers.push(
           title + " · Check both Discord roles or leave this matchup out.",
         );
-      jobs.push({ key: id, title, model, line, text, roles });
+      jobs.push({
+        key: id,
+        title,
+        model,
+        line,
+        text,
+        roles,
+        forecast: report?.prediction,
+      });
     }
     games.push({
       ...base,

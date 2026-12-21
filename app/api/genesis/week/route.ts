@@ -5,7 +5,8 @@ import { isGenesisPreview } from "@/lib/previewScope";
 import { getPause } from "@/lib/previewControls";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
 import { recruitingFrom } from "@/lib/readRecruiting";
-import { cached } from "@/lib/memberReports";
+import { buildTeams } from "@/lib/teamDashboard";
+import { cached, readStats } from "@/lib/memberReports";
 import { readWeeklyAwards } from "@/lib/weeklyAwards";
 import { buildCenter } from "@/lib/recruiting";
 import { checkBot } from "@/lib/launchRoster";
@@ -85,7 +86,11 @@ async function prepare(
           cached,
         ).catch(() => null)
       : null;
+  const stats = save
+    ? await readStats(source, buildTeams(room, snap, league)).catch(() => null)
+    : null;
   const plan = prepareWeek({
+    stats,
     purpose: input.purpose,
     room,
     league,

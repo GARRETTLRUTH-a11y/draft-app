@@ -15,7 +15,13 @@ import { leagueStats } from "./leagueStats";
 import { ReviewError } from "./dynasty";
 
 import { readWeeklyAwards } from "./weeklyAwards";
+import { gameDay } from "./gameDay";
+import { readPrograms, issue, coachProfiles } from "./programs";
 type Report =
+  | "programs"
+  | "sportscenter"
+  | "coaches"
+  | "gameday"
   | "teams"
   | "recruiting"
   | "newsroom"
@@ -94,7 +100,7 @@ async function reportData(
   week?: number,
 ) {
   const key =
-    "genesis-member-v4/" +
+    "genesis-member-v5/" +
     league +
     "/" +
     source.league.data_version +
@@ -131,6 +137,26 @@ async function reportData(
       ),
     );
   if (kind === "recruiting") return { ...(await center()), poll: null };
+  if (kind === "programs" || kind === "sportscenter")
+    return cached(key + "/" + kind + "/" + (week ?? "now"), async () => {
+      const [snap, board] = await Promise.all([
+        snapshotFrom(source, true),
+        center().catch(() => null),
+      ]);
+      if (kind === "programs")
+        return readPrograms(
+          source,
+          snap,
+          buildTeams(room, snap, league),
+          board,
+        );
+      const news = buildNews(room, snap, league);
+      const selected = week ?? news.week;
+      const awards = await cached(key + "/awards/" + selected, () =>
+        readWeeklyAwards(source, snap, room, league, board, selected, cached),
+      );
+      return issue(news, board, awards);
+    });
   if (kind === "awards")
     return cached(key + "/awards/" + (week ?? "last"), async () => {
       const [snap, board] = await Promise.all([
@@ -154,6 +180,14 @@ async function reportData(
         pause: null,
       };
     });
+  if (kind === "gameday")
+    return cached(key + "/gameday/" + (week ?? "now"), async () => {
+      const snap = await snapshotFrom(source, true);
+      const stats = await cached(key + "/stats", () =>
+        readStats(source, buildTeams(room, snap, league)),
+      ).catch(() => null);
+      return gameDay(source, snap, room, league, stats, week);
+    });
   if (kind === "teams" || kind === "stats") {
     const teams = await cached(key + "/teams", async () =>
       buildTeams(room, await snapshotFrom(source, true), league),
@@ -175,6 +209,16 @@ async function reportData(
       history: { ...history, weeks, storage: false, archived: [] },
     };
   });
+  if (kind === "coaches")
+    return cached(key + "/coaches", async () => {
+      const [c, n] = await Promise.all([
+        center().catch(() => null),
+        snapshotFrom(source, true)
+          .then((s) => buildNews(room, s, league))
+          .catch(() => null),
+      ]);
+      return coachProfiles(data.legacy, c, n);
+    });
   return data[kind];
 }
 
@@ -195,7 +239,9 @@ export async function memberReport(request: Request, kind: Report) {
       process.env.DYNASTY_API_KEY!.trim(),
     );
     const requested =
-      kind === "awards" ? new URL(request.url).searchParams.get("week") : null;
+      kind === "awards" || kind === "gameday" || kind === "sportscenter"
+        ? new URL(request.url).searchParams.get("week")
+        : null;
     if (requested !== null && !/^(?:[0-9]|1[0-5])$/.test(requested))
       return response({ error: "Choose a regular season week." }, 400);
     const result = await reportData(
@@ -205,7 +251,7 @@ export async function memberReport(request: Request, kind: Report) {
       source,
       requested === null ? undefined : Number(requested),
     );
-    if (kind === "teams") {
+    if (kind === "teams" || kind === "programs") {
       const matches = room.players.filter(
         (p) =>
           p.name.trim().toLowerCase() ===

@@ -84,6 +84,7 @@ export type GenesisPick = {
 };
 
 export type GenesisPickMatchup = {
+  forecast?: import("./gameDay").Forecast;
   watch?: import("./pvpWatch").Watch;
   id: string;
   threadId: string;

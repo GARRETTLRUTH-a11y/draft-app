@@ -2942,6 +2942,38 @@ test("Member reports authorize before cache, select the correct school and keep 
         },
       ],
     },
+    rosters: {
+      ...base,
+      data: [
+        {
+          player_key: 91,
+          team_key: 101,
+          position: "QB",
+          name: "A. Player",
+          class_year: "FR",
+          overall: 87,
+          skill_points: "hidden-trait",
+          dev_trait: "hidden-trait",
+          jersey: 12,
+          archetype: "Scrambler",
+        },
+      ],
+    },
+    "rosters/skills": {
+      ...base,
+      data: [
+        {
+          player_key: 91,
+          team_key: 101,
+          history: [
+            { overall: 85, season_text: "Week 0" },
+            { overall: 87, season_text: "Week 1" },
+          ],
+        },
+      ],
+    },
+    careers: { ...base, data: [] },
+    "grades/school": { ...base, data: [] },
     history: { ...base, data: [] },
     periods: { ...base, data: [period] },
   };
@@ -2980,6 +3012,10 @@ test("Member reports authorize before cache, select the correct school and keep 
     teams: teamsGet,
     history: historyGet,
     stats: statRead,
+    gameday: dayRead,
+    programs: programsRead,
+    coaches: coachesRead,
+    sportscenter: issueRead,
     awards: awardsRead,
     legacy: legacyRead,
     newsroom: newsGet,
@@ -2995,6 +3031,18 @@ test("Member reports authorize before cache, select the correct school and keep 
       JSON.stringify(data),
       /hidden-nil|hidden-trait|secret|fixture-key|discordTeamRoleIds|extensionRequests|Member0|user_id/,
     );
+    if (k === "programs") {
+      assert.equal(data.myTeam, "LSU");
+      assert.equal(
+        data.schools.find((s: { name: string }) => s.name === "LSU").players[0]
+          .gain,
+        2,
+      );
+    }
+    if (k === "coaches") assert.ok(data.length >= 5);
+    if (k === "gameday")
+      assert.ok(data.scouts.some((s: { name: string }) => s.name === "LSU"));
+    if (k === "sportscenter") assert.equal(data.recruiting.moves.length, 1);
     if (k === "teams") assert.equal(data.myTeam, "LSU");
     if (k === "newsroom") assert.equal(data.rankings.length, 5);
     if (k === "legacy") assert.equal(data.revision, null);
@@ -3260,4 +3308,45 @@ test("Bad beat needs a matching settled line, excludes pushes and orients revers
   assert.equal((await beat())?.name, "Baylor -4.5");
   row.status = "open";
   assert.equal(await beat(), undefined);
+});
+import { GET as dayRead } from "../app/api/genesis/gameday/route";
+import { GET as coachesRead } from "../app/api/genesis/coaches/route";
+import { GET as issueRead } from "../app/api/genesis/sportscenter/route";
+import { GET as programsRead } from "../app/api/genesis/programs/route";
+import { recap, preview as scoutPreview } from "../lib/gameDay";
+test("Previews preserve the published quote, recaps validate totals and never use another game", () => {
+  const { f, response } = awardsFixture();
+  const g = f.schedule.data[0],
+    res = response(g),
+    names = new Map([
+      [100, "Baylor"],
+      [101, "LSU"],
+    ]);
+  const p = scoutPreview(
+    buildTeams(f.room, f, 4242, Date.parse(stamp)),
+    null,
+    "Baylor",
+    "LSU",
+    -7,
+    53,
+  )!;
+  assert.ok(p.prediction.awayChance > 50);
+  Object.assign(res.data.box_score.Away, { Quarters: [0, 7, 14, 14, 0] });
+  Object.assign(res.data.box_score.Home, { Quarters: [10, 14, 7, 0, 0] });
+  const result = recap(
+    g,
+    res,
+    4242,
+    f.league.data_version,
+    names,
+    p.prediction,
+  )!;
+  assert.match(result.forecast, /winner correct/);
+  assert.match(result.headline, /17-point halftime/);
+  assert.match(result.text, /Runner 1/);
+  assert.match(result.periods, /Q4 14–0/);
+  Object.assign(res.data.box_score.Home, { Quarters: [0, 0, 3, 7] });
+  assert.equal(recap(g, res, 4242, f.league.data_version, names)?.periods, "");
+  res.data.key++;
+  assert.equal(recap(g, res, 4242, f.league.data_version, names), null);
 });

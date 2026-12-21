@@ -133,6 +133,7 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
         time,
         result.starterMessageId,
       ),
+      forecast: job.forecast,
       teamRoleIds: result.taggedRoleIds,
       watch: { since: Date.now() },
     };

@@ -134,6 +134,20 @@ export function weeklyEdition(
         "**Recruiting · " + clean(top.period) + "**\n" + headlines.join("\n"),
       );
     }
+    const battle = center.rows
+      ?.filter((p) => p.battle && p.stars >= 4 && p.rank > 0)
+      .sort((a, b) => a.rank - b.rank)[0];
+    if (battle && weekNumber(center.boardWeek, news.season) === news.week)
+      lines.push(
+        "**Recruiting battle** · " +
+          battle.stars +
+          "★ " +
+          clean(battle.pos) +
+          " " +
+          clean(battle.name) +
+          " · " +
+          battle.targets.slice(0, 4).map(clean).join(" vs "),
+      );
     const best = center.ranks.find(
       (c) => c.genesis && c.rank > 0 && c.commits > 0,
     );
@@ -157,15 +171,19 @@ export function weeklyEdition(
       );
   }
   const links =
-    "[Weekly news](<" +
+    "[Genesis SportsCenter](<" +
     leagueOrigin +
-    "/newsroom>) · [Awards](<" +
+    "/sportscenter>) · [Game day](<" +
+    leagueOrigin +
+    "/gameday>) · [Awards](<" +
     leagueOrigin +
     "/awards>) · [Recruiting](<" +
     leagueOrigin +
     "/recruiting#updates>) · [Stat leaders](<" +
     leagueOrigin +
-    "/stats>)";
+    "/stats>) · [Rankings](<" +
+    leagueOrigin +
+    "/newsroom>)";
   // Keep the check-in controls and links intact if a recap nears Discord's message limit.
   const summary: string[] = [];
   let left = limit - links.length;

@@ -839,6 +839,7 @@ export async function postGenesisFinalToThread(input: {
   corrected?: boolean;
   nonce?: string;
 }) {
+  const report = input.nonce ? await import("./gameDay").then(({finalRecap})=>finalRecap(input.matchup,input.seasonData)).catch(()=>""):"";
   const winnerText =
     input.atsWinner === "push"
       ? "Push"
@@ -953,7 +954,7 @@ export async function postGenesisFinalToThread(input: {
             ? "Wager results and updated balances are shown below."
             : "No fake-money wagers were placed on this matchup.",
         ].join("\n"),
-        embeds: resultEmbeds,
+        embeds: [...(report?[{title:"Game recap",description:report,color:0xc49e45}]:[]),...resultEmbeds],
         allowed_mentions: { parse: [] as string[] },
       }),
     }

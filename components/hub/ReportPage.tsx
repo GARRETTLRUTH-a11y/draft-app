@@ -11,14 +11,25 @@ const history = [
   ["/history", "Record books"],
   ["/stats", "Stat leaders"],
   ["/legacy", "Coach legacy"],
+  ["/coaches", "Coaching résumés"],
   ["/#picks/leaderboard", "Betting leaders"],
 ];
 const news = [
+  ["/sportscenter", "SportsCenter"],
+  ["/gameday", "Game day"],
   ["/newsroom", "Power rankings & results"],
   ["/awards", "Weekly awards"],
   ["/recruiting", "Recruiting center"],
 ];
+const teams = [
+  ["/teams", "Team dashboard"],
+  ["/programs", "Rosters & development"],
+];
 type Path =
+  | "/gameday"
+  | "/sportscenter"
+  | "/coaches"
+  | "/programs"
   | "/history"
   | "/stats"
   | "/legacy"
@@ -38,15 +49,23 @@ export function ReportPage({
   const member = memberRelease();
   if (
     !member &&
-    (!isGenesisPreview() || path === "/stats" || path === "/awards")
+    (!isGenesisPreview() ||
+      [
+        "/stats",
+        "/awards",
+        "/gameday",
+        "/sportscenter",
+        "/coaches",
+        "/programs",
+      ].includes(path))
   )
     notFound();
   const group = history.some(([p]) => p === path)
     ? "history"
-    : path === "/teams"
+    : teams.some(([p]) => p === path)
       ? "teams"
       : "news";
-  const links = group === "history" ? history : group === "news" ? news : [];
+  const links = group === "history" ? history : group === "news" ? news : teams;
   return (
     <div className="gh genesis">
       {member ? (
@@ -57,13 +76,23 @@ export function ReportPage({
         />
       ) : (
         path !== "/stats" &&
-        path !== "/awards" && <PreviewHeader active={path} />
+        path !== "/awards" &&
+        path !== "/programs" &&
+        path !== "/sportscenter" &&
+        path !== "/gameday" &&
+        path !== "/coaches" && <PreviewHeader active={path} />
       )}
       {member && !!links.length && (
         <div
           className="gh-wrap report-menu"
           role="navigation"
-          aria-label={group === "history" ? "League history" : "Weekly news"}
+          aria-label={
+            group === "history"
+              ? "League history"
+              : group === "teams"
+                ? "Team reports"
+                : "Weekly news"
+          }
         >
           {links.map(([url, label]) => (
             <Link

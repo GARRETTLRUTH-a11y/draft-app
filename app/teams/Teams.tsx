@@ -206,6 +206,19 @@ function Dashboard({
         <a href="#recruits">Recruiting</a>
         <a href="#schedule">Schedule</a>
         {member && (
+          <>
+            <Link href={"/programs?school=" + encodeURIComponent(team.name)}>
+              Roster & development →
+            </Link>
+            <Link href={"/gameday?school=" + encodeURIComponent(team.name)}>
+              Scout →
+            </Link>
+            <Link href={"/coaches?school=" + encodeURIComponent(team.name)}>
+              Coach résumé →
+            </Link>
+          </>
+        )}
+        {member && (
           <Link
             href={
               "/history?school=" + encodeURIComponent(team.name) + "#rivalries"

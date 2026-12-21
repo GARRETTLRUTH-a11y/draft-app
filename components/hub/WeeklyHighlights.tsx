@@ -24,49 +24,57 @@ export function WeeklyHighlights({
   const update =
     recruits?.recent[0] ?? recruits?.battles[0] ?? recruits?.commits[0];
   return (
-    <section aria-label="Around Genesis" className="pl-highlights">
-      <Link href="/newsroom">
-        <span>Power rankings</span>
-        <strong>
-          {first
-            ? "#1 " + first.name
-            : news?.mismatches
-              ? "Provisional rankings"
-              : "Weekly newsroom"}
-        </strong>
-        <small>
-          {mover
-            ? mover.name + " ↑" + mover.change + " to #" + mover.rank
-            : "Rankings, upsets and results"}{" "}
-          →
-        </small>
-      </Link>
-      <Link
-        href={
-          recruits?.recent.length
-            ? "/recruiting#updates"
-            : recruits?.battles.length
-              ? "/newsroom#recruiting"
-              : "/recruiting"
-        }
-      >
-        <span>Recruiting</span>
-        <strong>{update?.headline ?? "Commitments & flips"}</strong>
-        <small>{update?.detail ?? "See the recruiting board"} →</small>
-      </Link>
-      <Link href="/awards">
-        <span>Weekly awards</span>
-        <strong>Players of the week</strong>
-        <small>PvP, CPU & league honors →</small>
-      </Link>
-      <Link href="/teams">
-        <span>{team ? "My team" : "Teams"}</span>
-        <strong>{team || "Scout the league"}</strong>
-        <small>
-          {mine && !news?.mismatches ? "#" + mine.rank + " in Genesis · " : ""}
-          Schedule & recruits →
-        </small>
-      </Link>
-    </section>
+    <>
+      <div className="pl-editions">
+        <Link href="/sportscenter">Genesis SportsCenter →</Link>
+        <Link href="/gameday">Game previews & recaps →</Link>
+      </div>
+      <section aria-label="Around Genesis" className="pl-highlights">
+        <Link href="/newsroom">
+          <span>Power rankings</span>
+          <strong>
+            {first
+              ? "#1 " + first.name
+              : news?.mismatches
+                ? "Provisional rankings"
+                : "Weekly newsroom"}
+          </strong>
+          <small>
+            {mover
+              ? mover.name + " ↑" + mover.change + " to #" + mover.rank
+              : "Rankings, upsets and results"}{" "}
+            →
+          </small>
+        </Link>
+        <Link
+          href={
+            recruits?.recent.length
+              ? "/recruiting#updates"
+              : recruits?.battles.length
+                ? "/newsroom#recruiting"
+                : "/recruiting"
+          }
+        >
+          <span>Recruiting</span>
+          <strong>{update?.headline ?? "Commitments & flips"}</strong>
+          <small>{update?.detail ?? "See the recruiting board"} →</small>
+        </Link>
+        <Link href="/awards">
+          <span>Weekly awards</span>
+          <strong>Players of the week</strong>
+          <small>PvP, CPU & league honors →</small>
+        </Link>
+        <Link href="/teams">
+          <span>{team ? "My team" : "Teams"}</span>
+          <strong>{team || "Scout the league"}</strong>
+          <small>
+            {mine && !news?.mismatches
+              ? "#" + mine.rank + " in Genesis · "
+              : ""}
+            Schedule & recruits →
+          </small>
+        </Link>
+      </section>
+    </>
   );
 }

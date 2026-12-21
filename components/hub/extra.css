@@ -1,0 +1,205 @@
+.gx {
+  font-variant-numeric: tabular-nums;
+}
+.gx .gx-hero {
+  background:
+    linear-gradient(90deg, #0c0e10 0%, #111215db 48%, #10111517),
+    url("/genesis-field.webp") 78% 50% / cover;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  margin: 16px 0;
+  padding: clamp(20px, 4vw, 42px);
+}
+.gx .gx-hero h1 {
+  font: 400 clamp(33px, 6vw, 70px)/1 var(--hub-display);
+  letter-spacing: -0.01em;
+  max-width: 85%;
+  text-transform: uppercase;
+  margin: 16px 0 9px;
+}
+.gx .gx-hero p {
+  color: #fff;
+  font-weight: 600;
+  max-width: 74%;
+}
+.gx h2,
+.gx h3 {
+  font: 400 clamp(23px, 3vw, 31px)/1.14 var(--hub-display);
+  text-transform: uppercase;
+  margin: 9px 0;
+}
+.gx h3 {
+  font-size: 20px;
+  margin-top: 14px;
+}
+.gx p,
+.gx article {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #d4d6dc;
+  margin: 9px 0;
+}
+.gx em,
+.gx a:not(.gh-btn),
+.gx button,
+.gx strong,
+.gx b {
+  font-weight: 650;
+  color: var(--gold);
+  font-style: normal;
+}
+.gx small {
+  display: block;
+  color: #b8bcc4;
+  font-size: 13px;
+}
+.gx article {
+  border: 1px solid #ffffff12;
+  background: linear-gradient(115deg, #211f19, #141619);
+  padding: 15px 18px;
+  border-radius: 10px;
+}
+.gx-bar,
+.gx-tabs,
+.gx summary {
+  display: flex;
+  gap: 9px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.gx select,
+.gx input,
+.gx-tabs button {
+  background: #191b1f;
+  color: #fff;
+  border: 1px solid #ffffff25;
+  border-radius: 9px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 13px;
+  min-height: 42px;
+  font-weight: 600;
+}
+.gx input {
+  flex: 1;
+  min-width: min(100%, 195px);
+}
+.gx .gx-tabs {
+  justify-content: start;
+  gap: 6px;
+  margin: 16px 0;
+}
+.gx .gx-tabs button {
+  font-size: 14px;
+  padding: 8px 13px;
+}
+.gx .gx-tabs button[aria-pressed="true"] {
+  color: #17140c;
+  background: var(--gold);
+}
+.gx details {
+  border-bottom: 1px solid var(--border);
+}
+.gx summary {
+  padding: 14px 0;
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+.gx summary strong {
+  text-align: right;
+}
+.gx summary b {
+  color: #fff;
+}
+.gx summary small {
+  margin-top: 3px;
+}
+.gx summary:after {
+  content: "+";
+  color: var(--gold);
+  font-size: 18px;
+}
+.gx summary > *:first-child {
+  margin-right: auto;
+}
+.gx details[open] > summary:after {
+  content: "−";
+}
+.gx .gx-grid,
+.gx-vs {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gx .gx-grid > section {
+  min-width: 0;
+  margin: 0;
+}
+.gx-vs {
+  margin: 14px 0;
+}
+.gx-stat,
+.gx-row {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.gx-row {
+  grid-template-columns: 1.4fr 1fr minmax(58px, auto);
+}
+.gx-stat b:first-child,
+.gx-row b {
+  text-align: left;
+  color: #fff;
+}
+.gx-stat b:last-child,
+.gx-row strong {
+  text-align: right;
+}
+.gx-stat b {
+  font-size: 17px;
+}
+.gx .gx-stat b:last-child {
+  color: #fff;
+}
+.gx .gx-grid article {
+  margin-bottom: 0;
+}
+.gx .gx-grid article > * {
+  margin-top: 6px;
+}
+@media (max-width: 710px) {
+  .gx .gx-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gx .gx-tabs button {
+    flex: auto;
+    font-size: 13px;
+    padding: 8px;
+  }
+  .gx .gx-hero h1 {
+    max-width: 96%;
+    font-size: clamp(26px, 8.4vw, 52px);
+  }
+  .gx-vs {
+    gap: 6px;
+  }
+  .gx-vs select {
+    font-size: 14px;
+    padding: 9px 5px;
+  }
+  .gx article,
+  .gx p {
+    font-size: 14px;
+  }
+  .gx .gx-bar {
+    gap: 9px;
+  }
+}

@@ -1,3 +1,5 @@
+import { readPrograms } from "../lib/programs.ts";
+import { gameDay } from "../lib/gameDay.ts";
 import { readWeeklyAwards } from "../lib/weeklyAwards.ts";
 import { readStats } from "../lib/memberReports.ts";
 import { buildTeams } from "../lib/teamDashboard.ts";
@@ -61,49 +63,40 @@ export async function checkFeeds(room, env) {
       ]),
     ];
   });
-  const season = snap.schedule.season;
-  const api = source.api;
-  await check("programs", async () => {
-    const count = async (p, more) => {
-      try {
-        const r = await p;
-        return [
-          r.data.length,
-          r.data_version === source.league.data_version,
-          r.season || r.period?.season,
-          more?.(r.data),
-        ];
-      } catch (e) {
-        return e.status || "absent";
-      }
-    };
-    const roster = await count(
-      api.listRosters({ season }),
-      (rows) => new Set(rows.map((r) => r.team_key)).size,
+  await check("program coverage", async () => {
+    const d = await readPrograms(
+      source,
+      snap,
+      buildTeams(room, snap, league),
+      null,
     );
-    const skills = await count(api.listRosterSkills({ season }), (rows) =>
-      Math.max(...rows.map((p) => p.history.length)),
-    );
-    const careers = await count(
-      api.listCareers(),
-      (rows) => rows.filter((p) => p.seasons.length).length,
-    );
-    const grades = await count(api.listSchoolGrades());
-    const recent = await count(api.listRosters({ season: season - 1 }));
-    return { roster, skills, careers, grades, recent };
-  });
-  await check("quarter coverage", async () => {
-    const g = snap.schedule.data.find(
-      (g) => g.kind === "user_vs_user" && g.played && g.has_box_score,
-    );
-    const b = (await api.getGame(g.key, { season })).data.box_score;
-    const q = b.Home.Quarters;
+    const rows = d.schools.flatMap((s) => s.players);
     return [
-      typeof q,
-      Array.isArray(q),
-      Object.keys(q ?? {}).slice(0, 10),
-      typeof q?.[0],
-      b.Home.Score === q?.reduce?.((a, b) => a + b, 0),
+      d.schools.length,
+      rows.length,
+      rows.filter((p) => p.track.length).length,
+      rows.filter((p) => p.gain != null).length,
+      rows.filter((p) => p.previous.length).length,
+      d.schools.filter((s) => s.grades.length).length,
+      d.schools.filter((s) => s.nil).length,
+      rows.filter((p) => p.impact > 0).length,
+    ];
+  });
+  await check("game reports", async () => {
+    const b = buildTeams(room, snap, league);
+    const d = await gameDay(
+      source,
+      snap,
+      room,
+      league,
+      null,
+      Math.max(0, b.week - 1),
+    );
+    return [
+      d.week,
+      d.games.length,
+      d.games.filter((g) => g.info).length,
+      d.games.filter((g) => g.info?.periods).length,
     ];
   });
   await check("leaders", async () => {

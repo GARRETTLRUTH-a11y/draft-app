@@ -1028,3 +1028,4 @@
     font-size: 12px;
   }
 }
+.pl-editions{display:flex;gap:12px 22px;flex-wrap:wrap;font-weight:650;font-size:14px;color:var(--gold);margin-top:18px}

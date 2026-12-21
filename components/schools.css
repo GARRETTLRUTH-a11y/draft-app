@@ -36,13 +36,10 @@ span.gd-school[data-side="player"],
 .gd-key span:first-child {
   color: var(--gd-player);
 }
-span.gd-number[data-side="cpu"] {
-  color: var(--gd-cpu);
-  font-weight: 750;
-}
+span.gd-number[data-side="cpu"],
 span.gd-school[data-side="cpu"] {
   color: var(--gd-cpu);
-  font-weight: 400;
+  font-weight: 750;
 }
 .gd-key {
   display: flex;

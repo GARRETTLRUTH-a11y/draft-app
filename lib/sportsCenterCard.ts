@@ -1,6 +1,12 @@
 import { leagueOrigin } from "./leagueShare";
 import { weekNumber } from "./dynasty";
-import { type News, winner, loser, scoreLine } from "./newsroom";
+import {
+  weeklyStories,
+  plain as safe,
+  athlete,
+  covered,
+} from "./sportsCenterStories";
+import { type News, winner, loser } from "./newsroom";
 import type { WeeklyAwards, Division } from "./weeklyAwards";
 import type { Center } from "./recruiting";
 
@@ -12,18 +18,12 @@ export type RecapCard = {
   fields: { name: string; value: string }[];
   footer: { text: string };
 };
-const safe = (s: string) =>
-  s
-    .replace(/[<>@_*~|\r\n\x60\\]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 185);
 const margin = (g: News["games"][number]) => winner(g).score - loser(g).score;
 const combined = (g: News["games"][number]) => g.away.score + g.home.score;
 const label = (s: News["games"][number]["away"]) =>
   (s.poll ? "No. " + s.poll + " " : "") + safe(s.name);
 function honors(d: Division) {
-  if (!d.games || d.review || d.waiting || d.covered !== d.games) return [];
+  if (!covered(d)) return [];
   return (["offense", "defense"] as const).flatMap((unit) => {
     const top = d[unit];
     const lead = unit === "offense" ? "Offense" : "Defense";
@@ -33,7 +33,7 @@ function honors(d: Division) {
       (p) =>
         lead +
         " · " +
-        safe(p.name).replace(/^([A-Z])\.(?=[A-Z])/, "$1. ") +
+        athlete(p.name) +
         " (" +
         safe(p.school) +
         ")\n" +
@@ -43,12 +43,12 @@ function honors(d: Division) {
 }
 // The member archive and the commissioner's approval use the same formatter.
 // No accounts, Discord tags, coach names or private tickets enter this card.
-export function sportsCenterCard(
+export function sportsCenterEdition(
   news: News,
   awards?: WeeklyAwards | null,
   center?: Center | null,
   week = news.week - 1,
-): RecapCard | null {
+) {
   if (!Number.isInteger(week) || week < 0 || week >= news.week || !news.fresh)
     return null;
   const games = news.games.filter((g) => g.week === week);
@@ -108,7 +108,12 @@ export function sportsCenterCard(
         " vs CPU",
     },
   };
-  let left = 5100;
+  let left =
+    6000 -
+    card.title.length -
+    card.description.length -
+    card.footer.text.length -
+    220;
   function add(name: string, lines: string[]) {
     if (!lines.length) return;
     const full = lines.join("\n");
@@ -116,14 +121,10 @@ export function sportsCenterCard(
       full.length <= 1024
         ? full
         : "See the full edition for all " + lines.length + " entries.";
-    if (value.length + name.length > left) return;
+    if (value.length + name.length > left || card.fields.length >= 25) return;
     left -= value.length + name.length;
     card.fields.push({ name, value });
   }
-  add(
-    "🏈  PvP finals",
-    pvp.map((g) => safe(scoreLine(g)) + (g.upset ? "  ↑ Upset" : "")),
-  );
   const a =
     awards?.season === news.season &&
     awards.week === week &&
@@ -132,6 +133,13 @@ export function sportsCenterCard(
     awards.fresh
       ? awards
       : null;
+  const stories = weeklyStories(pvp, a);
+  if (stories.headline) add("🎙️  Trash talk of the week", [stories.headline]);
+  for (const g of stories.games)
+    add((g.upset ? "🚨  " : "🏈  ") + g.score, [g.story]);
+  if (stories.disappointment)
+    add("📉  Biggest disappointment", [stories.disappointment]);
+  if (stories.stat) add("📊  Stat of the week", [stories.stat]);
   if (a) {
     const best = honors(a.pvp);
     if (
@@ -183,5 +191,10 @@ export function sportsCenterCard(
         ),
     );
   }
-  return card;
+  return { card, stories };
+}
+export function sportsCenterCard(
+  ...args: Parameters<typeof sportsCenterEdition>
+): RecapCard | null {
+  return sportsCenterEdition(...args)?.card ?? null;
 }

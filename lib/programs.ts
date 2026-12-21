@@ -1,4 +1,4 @@
-import { sportsCenterCard } from "./sportsCenterCard";
+import { sportsCenterEdition } from "./sportsCenterCard";
 import type { connectDynasty, snapshotFrom } from "./readDynasty";
 import type { TeamDashboard } from "./teamDashboard";
 import type { Center } from "./recruiting";
@@ -369,6 +369,7 @@ export function coachProfiles(
 }
 export type Profiles = ReturnType<typeof coachProfiles>;
 export function issue(n: News, c: Center | null, a: WeeklyAwards) {
+  const edition = sportsCenterEdition(n, a, c, a.week);
   const games = n.games.filter((g) => g.week === a.week);
   const results = games.map((g) => ({
     pvp: g.pvp,
@@ -422,7 +423,8 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
             ...g.defense.map((p) => ({ kind: kind + " defense", ...p })),
           ],
     ),
-    discordPreview: sportsCenterCard(n, a, c, a.week),
+    discordPreview: edition?.card ?? null,
+    features: edition?.stories ?? null,
     provisional:
       !a.fresh ||
       a.week === a.current ||

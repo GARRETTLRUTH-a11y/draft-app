@@ -248,3 +248,17 @@
   height: 100%;
   background: var(--gold);
 }
+
+.gx .sc-features {
+  margin: 0 0 16px;
+}
+.gx .sc-features article {
+  border-top: 2px solid var(--gold);
+}
+.gx .sc-features h3 {
+  color: var(--gold);
+  margin: 0 0 7px;
+}
+.gx .sc-features small {
+  margin-top: 8px;
+}

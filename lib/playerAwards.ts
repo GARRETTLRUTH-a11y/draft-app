@@ -44,6 +44,10 @@ export type Performance = {
   score: string;
   points: number;
   line: string;
+  // Keep only published box-score categories, with numeric values for the recap.
+  figures?: Partial<
+    Record<(typeof offense | typeof defense)[number][0], number>
+  >;
 };
 export type BoxLeaders = { offense: Performance[]; defense: Performance[] };
 export function topPlayers(candidates: Performance[]) {
@@ -57,14 +61,16 @@ export function topPlayers(candidates: Performance[]) {
 }
 function evaluate(stats: Json, unit: keyof BoxLeaders) {
   const parts: string[] = [];
+  const figures: NonNullable<Performance["figures"]> = {};
   let total = 0;
   for (const [key, weight, label] of unit === "offense" ? offense : defense) {
     const n = stats[key];
     if (typeof n !== "number" || !Number.isFinite(n) || n === 0) continue;
+    figures[key] = n;
     total += weight * n;
     parts.push(n + " " + label);
   }
-  return { points: Math.round(total) / 100, line: parts.join(" · ") };
+  return { points: Math.round(total) / 100, line: parts.join(" · "), figures };
 }
 
 // Never infer a human side from the order of the teams in the box score.

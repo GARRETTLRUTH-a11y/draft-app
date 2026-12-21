@@ -3156,6 +3156,7 @@ test("Separate PvP and CPU awards count only the human sides, accept home or awa
   assert.deepEqual(calls, [1, 2, 3]);
   assert.equal(a.pvp.offense[0].name, "Runner 1");
   assert.equal(a.pvp.offense[0].points, 27);
+  assert.deepEqual(a.pvp.offense[0].figures, { rushYards: 150, rushTD: 2 });
   assert.equal(a.pvp.defense[0].points, 13.5);
   assert.equal(a.cpu.offense[0].name, "Passer 2");
   assert.equal(a.cpu.defense[0].name, "DL 3");

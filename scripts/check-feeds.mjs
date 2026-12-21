@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { sportsCenterEdition } from "../lib/sportsCenterCard.ts";
 import { bonusFeed } from "../lib/bonusFeed.ts";
 import { bettingReport } from "../lib/bonusBook.ts";
 import { readPrograms } from "../lib/programs.ts";
@@ -36,8 +38,10 @@ export async function checkFeeds(room, env) {
       n.rankings.filter((t) => t.voidAdjusted).length,
     ];
   });
+  let center = null;
   await check("recruiting", async () => {
     const d = buildCenter(await recruitingFrom(source), room, league);
+    center = d;
     return [
       d.rows.length,
       d.ranks.length,
@@ -51,7 +55,23 @@ export async function checkFeeds(room, env) {
     ];
   });
   await check("weekly awards", async () => {
-    const a = await readWeeklyAwards(source, snap, room, league, null);
+    const a = await readWeeklyAwards(source, snap, room, league, center);
+    // Verify a local preview against the live renderer without logging league content.
+    await check("SportsCenter", () => {
+      const edition = sportsCenterEdition(
+        buildNews(room, snap, league),
+        a,
+        center,
+      );
+      if (!edition) return ["pending"];
+      const { card, stories } = edition;
+      return [
+        a.week,
+        stories.games.length,
+        card.fields.length,
+        createHash("sha256").update(JSON.stringify(card)).digest("hex"),
+      ];
+    });
     return [
       a.week,
       ...[a.pvp, a.cpu].map((d) => [

@@ -319,19 +319,53 @@ function Paper({ d }: { d: Issue }) {
         </details>
       )}
       <section>
-        <small>TOP STORY</small>
-        <h2>{d.lead}</h2>
-        <p>{d.story}</p>
+        <small>
+          {d.features?.headline ? "TRASH TALK OF THE WEEK" : "TOP STORY"}
+        </small>
+        <h2>{d.features?.headline ?? d.lead}</h2>
+        <p>{d.discordPreview?.description ?? d.story}</p>
         <Link href={"/gameday?week=" + d.week}>Game reports →</Link>
       </section>
+      {d.features && (
+        <div className="gx-grid sc-features">
+          {d.features.disappointment && (
+            <article>
+              <h3>Biggest disappointment</h3>
+              {d.features.disappointment}
+              <small>
+                Largest loss by a ranked team in PvP. Unranked teams qualify
+                only if no ranked team lost and the margin reached 21.
+              </small>
+            </article>
+          )}
+          {d.features.stat && (
+            <article>
+              <h3>Stat of the week</h3>
+              {d.features.stat}
+            </article>
+          )}
+        </div>
+      )}
       <div className="gx-grid">
         <section>
-          <h2>Scoreboard</h2>
-          {d.results.map((g) => (
-            <p key={g.line}>
-              <b>{g.upset ? "Upset" : g.pvp ? "PvP" : "CPU"}</b> · {g.line}
-            </p>
+          <h2>{d.features?.games.length ? "PvP storylines" : "Scoreboard"}</h2>
+          {d.features?.games.map((g) => (
+            <article key={g.score}>
+              {g.upset && <small>RANKED UPSET</small>}
+              <b>{g.score}</b>
+              <p>{g.story}</p>
+            </article>
           ))}
+          {!!d.features?.games.length && d.results.some((g) => !g.pvp) && (
+            <h3>Against the CPU</h3>
+          )}
+          {d.results
+            .filter((g) => !d.features?.games.length || !g.pvp)
+            .map((g) => (
+              <p key={g.line}>
+                <b>{g.upset ? "Upset" : g.pvp ? "PvP" : "CPU"}</b> · {g.line}
+              </p>
+            ))}
           {!d.results.length && <p>Waiting for the first final.</p>}
           {d.rankings.length > 0 && (
             <>

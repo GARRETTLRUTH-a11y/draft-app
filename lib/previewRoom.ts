@@ -1,3 +1,4 @@
+import { launchAction, launchReview } from "./launchReview";
 import { discordAudit } from "./coachAccess";
 import type { Patch } from "./roomPreview";
 import { loadBoard, type Board } from "./roomDraft";
@@ -26,6 +27,10 @@ export async function withPreviewRoom(
     id: string;
     operations?: Awaited<ReturnType<typeof readOperations>>;
     loadDraft: () => Promise<Board>;
+    launchReview: () => ReturnType<typeof launchReview>;
+    launchAction: (
+      input: Record<string, unknown>,
+    ) => ReturnType<typeof launchAction>;
     audit: (p: Patch) => ReturnType<typeof discordAudit>;
   }) => Promise<Response>,
 ) {
@@ -97,7 +102,14 @@ export async function withPreviewRoom(
       operations = state;
       room = overlay(base, state.data);
     }
+    const launch = () => {
+      if (scheduled || !owner || path !== "/api/genesis/launch")
+        throw Error("Owner required");
+      return { room: base, owner, id, league, apiKey };
+    };
     return await handle({
+      launchReview: () => launchReview(admin, launch()),
+      launchAction: (input) => launchAction(admin, launch(), input),
       room,
       operations,
       audit: (p) => discordAudit(admin, id, base, p),

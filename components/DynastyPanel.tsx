@@ -139,7 +139,10 @@ export function DynastyPanel({
               {w}
             </p>
           ))}
-          <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
+          <fieldset
+            disabled={!sample && enabled}
+            className="grid min-w-0 items-start gap-5 lg:grid-cols-[1.5fr_1fr]"
+          >
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 className={caption}>Team · coach</h3>
@@ -302,30 +305,37 @@ export function DynastyPanel({
                 )}
               </div>
             </div>
-          </div>
-          <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
-            <p className="max-w-lg text-xs leading-5 text-slate-400">
-              Existing check-ins stay ready. Saving won’t post to Discord,
-              settle picks or advance the week.
+          </fieldset>
+          {!sample && enabled ? (
+            <p className="mt-4 text-sm text-amber-200">
+              Review only. Use the original room controls for check-ins and
+              lines.
             </p>
-            <button
-              disabled={
-                busy ||
-                !(
-                  selection.ready.length ||
-                  selection.ratings ||
-                  selection.schedule
-                )
-              }
-              onClick={() => run(true)}
-              className={action}
-            >
-              {sample ? "Apply to sample" : "Save to room"}
-              {selection.ready.length
-                ? " · +" + selection.ready.length + " ready"
-                : ""}
-            </button>
-          </footer>
+          ) : (
+            <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
+              <p className="max-w-lg text-xs leading-5 text-slate-400">
+                Existing check-ins stay ready. Saving won’t post to Discord,
+                settle picks or advance the week.
+              </p>
+              <button
+                disabled={
+                  busy ||
+                  !(
+                    selection.ready.length ||
+                    selection.ratings ||
+                    selection.schedule
+                  )
+                }
+                onClick={() => run(true)}
+                className={action}
+              >
+                {sample ? "Apply to sample" : "Save to room"}
+                {selection.ready.length
+                  ? " · +" + selection.ready.length + " ready"
+                  : ""}
+              </button>
+            </footer>
+          )}
         </>
       )}
     </section>

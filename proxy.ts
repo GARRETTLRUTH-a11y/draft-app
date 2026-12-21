@@ -12,6 +12,7 @@ export function proxy(request: NextRequest) {
     // Only preview-specific handlers may write to the private register.
     if (
       [
+        "/api/genesis/launch",
         "/api/genesis/room",
         "/api/genesis/coach",
         "/api/genesis/commissioner",
@@ -43,6 +44,7 @@ export function proxy(request: NextRequest) {
       "/history",
       "/legacy",
       "/commissioner",
+      "/commissioner/launch",
       "/weekly-preview",
       "/sportsbook",
       "/teams",

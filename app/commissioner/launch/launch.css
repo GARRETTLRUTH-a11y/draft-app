@@ -1,0 +1,130 @@
+.launch {
+  padding-bottom: 60px;
+}
+.lp-head,
+.lp-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.launch .lp-head h1 {
+  margin: 6px 0 0;
+  font-size: clamp(44px, 6vw, 72px);
+}
+.launch .lp-note,
+.lp-card p {
+  color: #c1c3ca;
+  line-height: 1.55;
+  font-size: 15px;
+  margin: 10px 0 16px;
+}
+.launch .cc-stats {
+  border-radius: 16px;
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0;
+}
+.lp-card {
+  background: #17191b;
+  border: 1px solid #37383c;
+  border-radius: 16px;
+  padding: clamp(18px, 3vw, 30px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.launch .lp-card h2 {
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  margin: 0 0 14px;
+}
+.launch .lp-card a {
+  color: var(--gold);
+  font-weight: 650;
+}
+.lp-card strong {
+  color: white;
+}
+.lp-card small {
+  display: block;
+  color: #bcbec3;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.lp-card .cc-btn {
+  white-space: normal;
+  margin: 6px 0;
+}
+.lp-hold {
+  margin-top: 16px;
+  border-color: #775f2b;
+  background: linear-gradient(115deg, #292318, #191918);
+}
+.lp-hold ul {
+  padding-left: 20px;
+  list-style: disc;
+  line-height: 1.7;
+}
+.lp-warn,
+.lp-hold li::marker {
+  color: #efc76e;
+}
+.launch button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.lp-row {
+  display: grid;
+  grid-template-columns: 22px 1.2fr repeat(3, 1fr);
+  align-items: center;
+  border-top: 1px solid #39393b;
+  gap: 14px;
+  padding: 12px 4px;
+  font-size: 15px;
+}
+.lp-row:has(:checked) {
+  background: #bf942012;
+}
+.lp-row input {
+  width: 19px;
+  height: 19px;
+  accent-color: #edbf64;
+}
+.lp-status:not(:empty) {
+  position: sticky;
+  bottom: 16px;
+  padding: 14px 18px;
+  background: #242018;
+  border: 1px solid #b08e41;
+  border-radius: 12px;
+  color: white;
+  z-index: 4;
+}
+@media (max-width: 720px) {
+  .lp-grid {
+    grid-template-columns: 1fr;
+  }
+  .launch .cc-stats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 18px;
+  }
+  .launch .cc-stats div:nth-child(even) {
+    border-right: none;
+  }
+  .lp-row {
+    grid-template-columns: 20px 1fr 1fr;
+    gap: 4px 12px;
+    font-size: 14px;
+  }
+  .lp-row input {
+    grid-row: 1/3;
+  }
+  .lp-row small {
+    font-size: 12px;
+  }
+}

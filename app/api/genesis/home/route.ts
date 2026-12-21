@@ -1,3 +1,4 @@
+import { memberRelease } from "@/lib/genesisRelease";
 import { createClient } from "@supabase/supabase-js";
 
 // Resolve the private home room only for members who can already read it.
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
     !id ||
     !url ||
     !anon ||
-    process.env.VERCEL_ENV === "preview" ||
+    !memberRelease() ||
     !auth ||
     !/^Bearer \S+$/i.test(auth)
   )
@@ -24,11 +25,21 @@ export async function GET(request: Request) {
   const {
     data: { user },
   } = await client.auth.getUser(auth.slice(7));
-  if (!user) return denied();
+  if (!user || user.is_anonymous) return denied();
   const { data } = await client
     .from("seasons")
-    .select("id")
+    .select("id,user_id")
     .eq("id", id)
     .maybeSingle();
-  return data?.id === id ? Response.json({ id }, { headers }) : denied();
+  if (data?.id !== id) return denied();
+  if (data.user_id !== user.id) {
+    const { data: member, error } = await client
+      .from("season_participants")
+      .select("user_id")
+      .eq("season_id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (error || member?.user_id !== user.id) return denied();
+  }
+  return Response.json({ id }, { headers });
 }

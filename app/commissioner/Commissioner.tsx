@@ -77,6 +77,9 @@ export function Commissioner() {
         {error ? (
           <>
             <p role="alert">{error}</p>
+            <Link href="/commissioner/launch" className="cc-link">
+              Launch prep →
+            </Link>
             <button className="gh-btn" onClick={refresh}>
               Try again
             </button>
@@ -240,6 +243,9 @@ function Console({
         </button>
       </div>
       <div className="cc-tabs" id="cc-tabs">
+        <Link className="cc-link" href="/commissioner/launch">
+          Launch prep →
+        </Link>
         {(["Overview", "Automations", "Discord drafts"] as const).map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
             {t}

@@ -1,0 +1,59 @@
+// This check does not target the preview data store or write to the league.
+// A future member release must pass independently on the production build.
+import { createClient } from "@supabase/supabase-js";
+import { releaseIssues, genesisRoom } from "../lib/genesisRelease.ts";
+import { checkBot, launchRoster } from "../lib/launchRoster.ts";
+import { compareWeek } from "../lib/launchReview.ts";
+import { rosterLinks } from "../lib/coachAccess.ts";
+import { loadBoard } from "../lib/roomDraft.ts";
+import { blank } from "../lib/roomPreview.ts";
+
+export async function verifyMembers(env) {
+  const errors = releaseIssues(env);
+  if (errors.length) throw Error(errors.join(". "));
+  const admin = createClient(
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const { data: row, error } = await admin
+    .from("seasons")
+    .select("season_data,user_id")
+    .eq("id", genesisRoom)
+    .single();
+  if (error || !row?.season_data || !row.user_id)
+    throw Error("Original season unavailable");
+  const room = row.season_data;
+  const [bot, links, board, week] = await Promise.all([
+    checkBot(env),
+    rosterLinks(admin, genesisRoom, room),
+    loadBoard(admin, row.user_id, room),
+    compareWeek({
+      room,
+      league: Number(env.GENESIS_LEAGUE_ID),
+      apiKey: env.DYNASTY_API_KEY.trim(),
+    }),
+  ]);
+  const { rows } = launchRoster(
+    room,
+    blank(room.seasonYear, room.currentWeek),
+    links,
+    bot,
+    null,
+  );
+  if (!bot?.endpoint || rows.some((r) => r.mapping !== "Original room"))
+    errors.push("Check the existing Discord app, endpoint and team roles");
+  if (!rows.length || rows.some((r) => !r.linked || r.source !== "Bot link"))
+    errors.push("Complete the original bot account links");
+  if (board.source !== "Original draft")
+    errors.push("Review the original draft");
+  if (!week.verified || !week.aligned || !week.fresh)
+    errors.push("Refresh Dynasty and align the original room");
+  if (errors.length) throw Error(errors.join(". "));
+  console.log(
+    "Genesis member checks passed",
+    week.room,
+    rows.length,
+    "coaches",
+  );
+}

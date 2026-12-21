@@ -10,6 +10,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/history"
     | "/api/genesis/legacy"
     | "/api/genesis/commissioner"
+    | "/api/genesis/launch"
     | "/api/genesis/preview"
     | "/api/genesis/recruiting"
     | "/api/genesis/teams"

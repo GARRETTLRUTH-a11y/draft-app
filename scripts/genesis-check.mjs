@@ -131,6 +131,9 @@ async function check() {
             .filter((r) => r.mapping === "Preview only")
             .map((r) => r.team),
           botLinks: rows.filter((r) => r.source === "Bot link").length,
+          signInOnly: rows
+            .filter((r) => r.source === "Discord sign-in")
+            .map((r) => r.team),
           eligible: rows.filter((r) => r.eligible).length,
           checked: rows
             .filter(
@@ -595,13 +598,24 @@ async function check() {
     );
   }
 }
-check().catch((e) =>
-  console.log(
-    e instanceof ReviewError
-      ? "Genesis weekly data requires review"
-      : "Genesis preview check unavailable",
-  ),
-);
+if (env.VERCEL_ENV === "production" && env.GENESIS_RELEASE_MODE) {
+  const { verifyMembers } = await import("./genesis-members.mjs");
+  try {
+    await verifyMembers(env);
+  } catch {
+    console.error(
+      "Genesis member release blocked. Check release settings, original roster, Discord routing, draft and week alignment.",
+    );
+    process.exitCode = 1;
+  }
+} else
+  check().catch((e) =>
+    console.log(
+      e instanceof ReviewError
+        ? "Genesis weekly data requires review"
+        : "Genesis preview check unavailable",
+    ),
+  );
 
 import { recruitingFeeds } from "../lib/readRecruiting.ts";
 import { buildCenter } from "../lib/recruiting.ts";

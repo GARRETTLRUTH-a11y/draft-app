@@ -434,3 +434,12 @@
     padding: 13px;
   }
 }
+
+.cc-tabs:has(a.cc-link) {
+  flex-wrap: wrap;
+}
+@media (max-width: 620px) {
+  .cc-tabs > a.cc-link {
+    width: 100%;
+  }
+}

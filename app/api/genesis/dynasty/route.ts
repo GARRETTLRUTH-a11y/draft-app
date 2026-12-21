@@ -1,3 +1,4 @@
+import { memberRelease } from "@/lib/genesisRelease";
 import { createClient } from "@supabase/supabase-js";
 import { DynastyApiError } from "cfb27-dynasty";
 import { createHash } from "node:crypto";
@@ -14,6 +15,8 @@ function reply(body: object, status = 200) {
 }
 
 export async function POST(request: Request) {
+  if (process.env.VERCEL_ENV === "production" && !memberRelease())
+    return reply({}, 404);
   const token = /^Bearer (\S+)$/i.exec(
     request.headers.get("authorization") || "",
   )?.[1];
@@ -24,6 +27,14 @@ export async function POST(request: Request) {
     return reply({ error: "Room is not connected." }, 404);
   if (body.action !== "review" && body.action !== "apply")
     return reply({ error: "Unknown action." }, 400);
+  if (process.env.VERCEL_ENV === "production" && body.action === "apply")
+    return reply(
+      {
+        error:
+          "The Genesis member release is review only. Use the original room for changes.",
+      },
+      403,
+    );
   const { data: auth, error } = await supabase.auth.getUser(token);
   if (error || !auth.user) return reply({ error: "Sign in again." }, 401);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL,

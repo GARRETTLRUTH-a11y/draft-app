@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { destination, returnKey } from "@/lib/previewLogin";
+import { callbackReceipt, destination, returnKey } from "@/lib/previewLogin";
 export default function Finish() {
   const [retry, setRetry] = useState("");
   const exchange = useRef<ReturnType<
@@ -21,6 +21,15 @@ export default function Finish() {
         if (error || !data.session) throw Error();
         if (!active) return;
         sessionStorage.removeItem(returnKey);
+        // Local UI feedback only. Never store OAuth codes or tokens here.
+        try {
+          sessionStorage.setItem(
+            callbackReceipt,
+            JSON.stringify({ user: data.session.user.id, at: Date.now() }),
+          );
+        } catch {
+          /* A disabled storage prompt must not block the return. */
+        }
         window.location.replace(target);
       } catch {
         if (active) {

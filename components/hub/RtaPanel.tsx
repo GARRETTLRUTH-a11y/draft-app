@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
+import { useEffect, useRef } from "react";
+
 import {
   formatWeekLabel,
   formatAdvanceWindow,
@@ -10,12 +10,13 @@ import {
   type SeasonData,
   type ExtensionRequest,
 } from "@/lib/season";
+import { readyLabel } from "./RtaBoard";
 import type { MemberWeek } from "@/lib/memberWeek";
 
 type Props = {
   room: SeasonData;
-  id: string;
-  version: string;
+  feed?: MemberWeek;
+  count: number;
   player?: SeasonPlayer;
   busy: boolean;
   countdown: string;
@@ -34,8 +35,8 @@ type Props = {
 };
 export function RtaPanel({
   room,
-  id,
-  version,
+  feed,
+  count,
   player,
   busy,
   countdown,
@@ -52,37 +53,7 @@ export function RtaPanel({
   unlink,
   refresh,
 }: Props) {
-  const [feed, setFeed] = useState<MemberWeek>();
   const form = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session || !active) return;
-      const resp = await fetch("/api/genesis/home?weekly=1", {
-        headers: { Authorization: "Bearer " + session.access_token },
-        cache: "no-store",
-      });
-      if (!resp.ok) return;
-      const result = await resp.json();
-      if (
-        active &&
-        result.id === id &&
-        result.updatedAt === version &&
-        result.week?.year === room.seasonYear &&
-        result.week?.stage === room.currentWeek
-      )
-        setFeed(result.week);
-    }
-    void load().catch(() => {
-      /* Manual check-in remains available. */
-    });
-    return () => {
-      active = false;
-    };
-  }, [id, version, room.currentWeek, room.seasonYear]);
   useEffect(() => {
     function reveal() {
       if (location.hash === "#extension" && form.current) {
@@ -95,8 +66,7 @@ export function RtaPanel({
     window.addEventListener("hashchange", reveal);
     return () => window.removeEventListener("hashchange", reveal);
   }, [player?.id]);
-  const count =
-    feed?.ready ?? room.readyPlayerIdsByWeek[room.currentWeek]?.length ?? 0;
+  const source = player && readyLabel(room, player, feed);
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
   return (
     <>
@@ -133,17 +103,17 @@ export function RtaPanel({
           <>
             <div className="pl-mine">
               <div>
-                <small>Your status</small>
+                <small>{source ? "✓ Ready · " + source : "Your status"}</small>
                 <h2>{player.team || player.name}</h2>
                 <p>
                   {ready
                     ? "You’re checked in for " + week + "."
-                    : feed?.readyInGame
-                      ? "Ready in game. A separate RTA check-in is optional."
+                    : source
+                      ? "Your in-game check-in counts. You’re all set."
                       : "Check in once you’ve finished your game and recruiting."}
                 </p>
               </div>
-              {ready ? (
+              {source ? (
                 <Link className="pl-go" href="/#picks">
                   View betting lines
                 </Link>
@@ -158,6 +128,10 @@ export function RtaPanel({
                 </button>
               )}
             </div>
+            <p>
+              In Genesis Discord, use <b>/rta</b> to check in with your linked
+              team.
+            </p>
             {!ready &&
               (extension ? (
                 <p className="pl-extension-status">

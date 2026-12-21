@@ -18,13 +18,19 @@ export function weeklyBundle(
     now - Date.parse(syncedAt) > 3600000
   )
     return null;
+  const inGame = review.rows.filter(
+    (row) => row.eaReady === true && !row.autoPilot,
+  );
   return {
-    gameReady: review.rows.filter((row) => row.eligible).map((row) => row.id),
+    gameReady: inGame.map((row) => row.id),
+    readyTeams: inGame.map((row) => row.team),
+    ratings: review.rows.filter((row) => row.ratings).length,
     byes: details.coaches.filter((c) => c.game === "Bye").map((c) => c.team),
     year,
     stage,
     syncedAt,
-    ready: review.rows.filter((row) => row.roomReady || row.eligible).length,
+    ready: review.rows.filter((row) => row.roomReady || inGame.includes(row))
+      .length,
     games: details.games.map(({ away, home, final }) => ({
       away,
       home,
@@ -32,8 +38,7 @@ export function weeklyBundle(
     })),
   };
 }
-// Only the authenticated coach can see their own in-game status. Cache the
-// verified bundle server-side, then personalize after each membership check.
+// The roster shares team names. Player IDs remain inside the server cache.
 export type WeeklyBundle = NonNullable<ReturnType<typeof weeklyBundle>>;
 export function coachWeek(
   bundle: WeeklyBundle,

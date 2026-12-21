@@ -11,7 +11,7 @@ const snowflake = (s?: string) => !!s && /^[1-9]\d{15,20}$/.test(s);
 export async function checkBot(
   env: NodeJS.ProcessEnv = process.env,
   request = fetch,
-) {
+): Promise<{ endpoint: boolean; roles: Set<string>; guildId?: string } | null> {
   const token = env.DISCORD_BOT_TOKEN?.trim(),
     channel = env.DISCORD_CHANNEL_ID?.trim(),
     app = env.DISCORD_APPLICATION_ID?.trim();
@@ -55,6 +55,7 @@ export async function checkBot(
     );
     if (!roles.some((r) => r.id === GENESIS_ROLE_ID)) return null;
     return {
+      guildId: parent.guild_id,
       endpoint:
         bot.interactions_endpoint_url ===
         "https://cfb-draft.vercel.app/api/discord/interactions",

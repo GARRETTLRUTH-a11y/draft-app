@@ -215,6 +215,7 @@ export type SeasonData = {
   players: SeasonPlayer[];
   currentWeek: number;
   readyPlayerIdsByWeek: Record<number, number[]>;
+  readySourcesByWeek?: Record<number, Record<number, ReadySource>>;
   extensionRequests: ExtensionRequest[];
   // Host-editable override of the auto week label (e.g. a custom name
   // instead of "Week 3"). Resets to null each time the week advances, so it
@@ -515,20 +516,34 @@ export function isPlayerAccountedFor(
 // Pure "mark this player ready for this week" transform, shared by the
 // room page's markReady() and the Discord button-click handler so both
 // produce identical results from identical fresh data.
-export function withPlayerMarkedReady(
-  seasonData: SeasonData,
-  playerId: number,
-  week: number
+export type ReadySource = "Website" | "Discord" | "Commissioner" | "In game";
+export function setReadySource(
+  room: SeasonData,
+  id: number,
+  week: number,
+  source: ReadySource | null,
 ): SeasonData {
-  const current = new Set(readyPlayerIdsForWeek(seasonData, week));
-  current.add(playerId);
+  const ids = new Set(readyPlayerIdsForWeek(room, week));
+  const sources = { ...room.readySourcesByWeek?.[week] };
+  if (source) {
+    ids.add(id);
+    sources[id] = source;
+  } else {
+    ids.delete(id);
+    delete sources[id];
+  }
   return {
-    ...seasonData,
-    readyPlayerIdsByWeek: {
-      ...seasonData.readyPlayerIdsByWeek,
-      [week]: Array.from(current),
-    },
+    ...room,
+    readyPlayerIdsByWeek: { ...room.readyPlayerIdsByWeek, [week]: [...ids] },
+    readySourcesByWeek: { ...room.readySourcesByWeek, [week]: sources },
   };
+}
+export function withPlayerMarkedReady(
+  room: SeasonData,
+  playerId: number,
+  week: number,
+): SeasonData {
+  return setReadySource(room, playerId, week, "Discord");
 }
 
 export function pendingExtensionRequests(

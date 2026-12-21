@@ -30,6 +30,8 @@ export async function compareWeek(
   return {
     room: details.roomLabel,
     dynasty: review.week.label,
+    ratingCount: details.ratings,
+    changed: details.changed,
     matched: details.matched,
     aligned: details.ahead === 0,
     verified: details.verified,

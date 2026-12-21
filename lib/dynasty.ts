@@ -28,6 +28,7 @@ export type Review = {
     name: string;
     roomReady: boolean;
     eaReady: boolean | null;
+    autoPilot?: boolean;
     eligible: boolean;
     note: string;
     result: string;
@@ -192,6 +193,8 @@ export function reviewDynasty(
         e.playerId === p.id &&
         (e.status === "pending" || e.status === "granted"),
     );
+    const autoPilot =
+      !!m && !/^(off|none|0|false|disabled)?$/i.test(m.auto_pilot.trim());
     const note = !m
       ? "Check team"
       : extension
@@ -200,7 +203,7 @@ export function reviewDynasty(
           ? "Vacation"
           : p.noResponse24h
             ? "No response"
-            : !/^(off|none|0|false|disabled)?$/i.test(m.auto_pilot.trim())
+            : autoPilot
               ? "Autopilot"
               : "";
     if (m) teams.set(m.team_key, team);
@@ -218,6 +221,7 @@ export function reviewDynasty(
       name: p.name,
       roomReady: ready.has(p.id),
       eaReady: m?.ready_to_advance ?? null,
+      autoPilot,
       eligible: !note && !!m?.ready_to_advance && !ready.has(p.id),
       note,
       result: m?.game_result || m?.opponent || "",
@@ -305,9 +309,13 @@ export function applyReview(
   selection: Selection,
 ): SeasonData {
   const ids = new Set(room.readyPlayerIdsByWeek[room.currentWeek] || []);
+  const sources = { ...room.readySourcesByWeek?.[room.currentWeek] };
   const players = room.players.map((p) => {
     const row = review.rows.find((r) => r.id === p.id && r.team === p.team);
-    if (row?.eligible && selection.ready.includes(p.id)) ids.add(p.id);
+    if (row?.eligible && selection.ready.includes(p.id) && !ids.has(p.id)) {
+      ids.add(p.id);
+      sources[p.id] = "In game";
+    }
     if (!row?.ratings || !selection.ratings) return p;
     const [overallRating, offenseRating, defenseRating] = row.ratings;
     return { ...p, overallRating, offenseRating, defenseRating };
@@ -315,6 +323,14 @@ export function applyReview(
   return {
     ...room,
     players,
+    ...(selection.ready.length
+      ? {
+          readySourcesByWeek: {
+            ...room.readySourcesByWeek,
+            [room.currentWeek]: sources,
+          },
+        }
+      : {}),
     readyPlayerIdsByWeek: {
       ...room.readyPlayerIdsByWeek,
       [room.currentWeek]: [...ids],

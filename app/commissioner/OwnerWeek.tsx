@@ -75,6 +75,10 @@ export function OwnerWeek() {
           </button>
         </div>
         <div hidden={draft}>
+          <Link href={room+"#rta"} className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-amber-200">
+            <strong>Manage team RTA →</strong>
+            <span className="text-sm">Mark ready · Vacation · No response</span>
+          </Link>
           <WeekPrep preview={false} />
           <div className="gd-tools">
             <h2>League management</h2>

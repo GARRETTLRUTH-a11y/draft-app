@@ -2438,7 +2438,7 @@ test("Weekly route is private and disabled outside the preview and explicit rele
 });
 
 import { coachWeek, memberWeek, weeklyBundle } from "../lib/memberWeek";
-test("Member week only shares aggregate, aligned readiness and verified matchups", () => {
+test("Member week shares team signals with no identities and counts overlapping sources once", () => {
   const { room, snap, league, now } = opener();
   const summary = memberWeek(room, snap, league, now)!;
   const bundle = weeklyBundle(room, snap, league, now)!;
@@ -2448,14 +2448,17 @@ test("Member week only shares aggregate, aligned readiness and verified matchups
   assert.equal(coachWeek(bundle, room, "unknown").readyInGame, false);
   assert.equal(summary.readyInGame, false);
   assert.ok(!("gameReady" in summary));
-  assert.equal(summary.ready, 3);
+  // Florida State has an extension and a real check-in. Keep both visible.
+  assert.deepEqual(summary.readyTeams, ["Baylor","Florida State","California"]);
+  assert.equal(summary.ready, 4);
+  assert.equal(room.extensionRequests[0].status, "pending");
   assert.equal(summary.games.length, 2);
   assert.doesNotMatch(
     JSON.stringify(summary),
     /Member0|Coach 0|user_id|discord|123456789012345/,
   );
   room.readyPlayerIdsByWeek[1].push(1);
-  assert.equal(memberWeek(room, snap, league, now)?.ready, 3);
+  assert.equal(memberWeek(room, snap, league, now)?.ready, 4);
   assert.equal(memberWeek(room, snap, league, now + 3700000), null);
   room.currentWeek = 0;
   assert.equal(memberWeek(room, snap, league, now), null);
@@ -2499,4 +2502,63 @@ test("Only current PvPs can be posted in lines mode without reading or changing 
   );
   input.room.currentWeek = 0;
   assert.throws(() => prepareWeek({ ...input, purpose: "lines" }), /align/);
+});
+
+import { applyRatingSnapshot } from "../lib/refreshRatings";
+import { ensureRtaCommand } from "../lib/rtaCommand";
+import { setReadySource, withPlayerMarkedReady } from "../lib/season";
+
+test("Discord, website and commissioner check-ins are week-scoped and reversible independently of game data", () => {
+  const { room, snap, now, league } = opener();
+  const web = setReadySource(room, 1, 1, "Website");
+  const discord = withPlayerMarkedReady(web, 5, 1);
+  const host = setReadySource(discord, 4, 1, "Commissioner");
+  assert.deepEqual(host.readySourcesByWeek?.[1], { 1: "Website", 4: "Commissioner", 5: "Discord" });
+  assert.equal(memberWeek(host, snap, league, now)?.ready, 5);
+  const cleared = setReadySource(host, 1, 1, null);
+  assert.equal(cleared.readySourcesByWeek?.[1]?.[1], undefined);
+  assert.equal(memberWeek(cleared, snap, league, now)?.ready, 5);
+  assert.deepEqual(cleared.readyPlayerIdsByWeek[0], [4]);
+  assert.deepEqual(room.readyPlayerIdsByWeek[1], [2]);
+});
+
+test("Automatic ratings only update matching players on a fresh aligned week", () => {
+  const { room, snap, league, now } = opener();
+  snap.standings.data[0].overall = 96;
+  const before = structuredClone(room);
+  const next = applyRatingSnapshot(room, snap, league, now);
+  assert.equal(next.players[0].overallRating, 96);
+  assert.deepEqual({ ...next, players: room.players }, before);
+  assert.deepEqual(room, before);
+  assert.equal(applyRatingSnapshot(next, snap, league, now), next);
+  assert.equal(applyRatingSnapshot(room, snap, league, now + 3700000), room);
+  const prior = { ...room, currentWeek: 0 };
+  assert.equal(applyRatingSnapshot(prior, snap, league, now), prior);
+  snap.standings.data_version++;
+  assert.equal(applyRatingSnapshot(room, snap, league, now), room);
+});
+
+test("Register only the missing /rta command in the verified guild", async () => {
+  const guild = "123456789012345678",
+    app = "123456789012345679";
+  const commands = [{ name: "stream", type: 1 }];
+  const request: typeof fetch = async (url, init) => {
+    assert.equal(
+      url,
+      "https://discord.com/api/v10/applications/" + app + "/guilds/" + guild + "/commands",
+    );
+    if (init?.method === "GET") return Response.json(commands);
+    assert.equal(init?.method, "POST");
+    const command = JSON.parse(String(init.body));
+    assert.equal(command.name, "rta");
+    commands.push(command);
+    return Response.json(command);
+  };
+  await ensureRtaCommand(guild, app, "demo", request);
+  await ensureRtaCommand(guild, app, "demo", request);
+  assert.deepEqual(
+    commands.map((c) => c.name),
+    ["stream", "rta"],
+  );
+  await assert.rejects(ensureRtaCommand("1584385921405554800", app, "demo", request));
 });

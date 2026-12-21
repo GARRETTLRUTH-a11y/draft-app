@@ -1,3 +1,4 @@
+import { leagueShare } from "@/lib/leagueShare";
 import { memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { GenesisProvider } from "@/components/DynastyPanel";
 import { redirect } from "next/navigation";
@@ -8,13 +9,15 @@ export async function generateMetadata({
   params: Promise<{ seasonId: string }>;
 }) {
   const { seasonId } = await params;
+  const genesis =
+    memberRelease() && seasonId === process.env.GENESIS_ROOM_ID?.trim();
   return {
-    title:
-      memberRelease() && seasonId === process.env.GENESIS_ROOM_ID?.trim()
-        ? "Ready to Advance | Genesis Dynasty"
-        : "Season check-in",
-    description:
-      "Check in for the week, see the next advance or request more time.",
+    ...(genesis
+      ? leagueShare(
+          "Ready to Advance | Genesis Dynasty",
+          "See who’s ready, check in for the week or request an extension.",
+        )
+      : { title: "Season check-in" }),
     robots: { index: false, follow: false },
   };
 }

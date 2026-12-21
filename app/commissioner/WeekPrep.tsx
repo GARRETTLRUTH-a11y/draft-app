@@ -253,6 +253,13 @@ export function WeekPrep({
                 {review.ready} ready via game or RTA · {review.games.length} PvP
                 · {review.cpu.length} CPU · {review.byes.length} byes
               </p>
+              <p>
+                Dynasty ratings · {review.ratingCount}/{review.total} teams
+                verified for this review.{" "}
+                {review.ratingCount < review.total
+                  ? "Saved ratings fill any gaps."
+                  : ""}
+              </p>
               {review.holds.length > 0 && (
                 <p>Coach holds · {review.holds.join(", ")}</p>
               )}

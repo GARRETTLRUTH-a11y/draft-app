@@ -67,6 +67,7 @@ export function forStage(
     periodLabel: null,
     advanceWindow: window,
     readyPlayerIdsByWeek: { ...room.readyPlayerIdsByWeek, [stage]: [] },
+    readySourcesByWeek: { ...room.readySourcesByWeek, [stage]: {} },
     extensionRequests: [],
     dynastyWeek: undefined,
   };
@@ -284,7 +285,8 @@ export function prepareWeek({
         Object.values(room.discordTeamRoleIds ?? {}).filter((v) => v === r)
           .length === 1,
     );
-    const text = genesisStarterMessage(title, line) +
+    const text =
+      genesisStarterMessage(title, line) +
       "\n\n🎯 Choose a side here or in [Genesis Betting](<https://cfb-draft.vercel.app/#picks>). You can change your public pick and play-money wager until picks close.";
     const include = edit?.include ?? true;
     if (include) {
@@ -317,7 +319,9 @@ export function prepareWeek({
     blockers,
     verified: d.matched,
     total: d.coaches.length,
-    ready: d.coaches.filter((c) => c.roomReady || c.eligible).length,
+    ready: d.coaches.filter((c) => c.roomReady || (c.eaReady && !c.autoPilot))
+      .length,
+    ratingCount: d.ratings,
     holds: d.coaches.filter((c) => c.note).map((c) => c.team + " · " + c.note),
     cpu: d.games.filter((g) => g.kind === "CPU"),
     byes: d.coaches.filter((c) => c.game === "Bye").map((c) => c.team),
@@ -346,7 +350,7 @@ export function prepareWeek({
     jobs,
     message,
     checkKey,
-    target,
+    target: patch ? target : { ...target, players: rated.players },
     stage,
     window,
   };

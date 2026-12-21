@@ -9,6 +9,7 @@ export async function saveSeason(
   id: string,
   room: SeasonData,
   title?: string,
+  expectedVersion?: string,
 ) {
   let query = db
     .from("seasons")
@@ -18,6 +19,7 @@ export async function saveSeason(
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
+  if (expectedVersion) query = query.eq("updated_at", expectedVersion);
   if (id === genesisRoom) {
     const key = "season_data->>wagerVersion";
     query = room.wagerVersion

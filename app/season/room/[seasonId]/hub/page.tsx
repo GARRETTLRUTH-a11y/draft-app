@@ -1,3 +1,4 @@
+import { leagueShare } from "@/lib/leagueShare";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
 import { MemberHub } from "@/components/hub/MemberHub";
 import { redirect } from "next/navigation";
@@ -7,12 +8,16 @@ export async function generateMetadata({
   params: Promise<{ seasonId: string }>;
 }) {
   const { seasonId } = await params;
+  const genesis =
+    memberRelease() && seasonId === process.env.GENESIS_ROOM_ID?.trim();
   return {
-    title:
-      seasonId === genesisRoom && memberRelease()
-        ? "Player dashboard | Genesis Dynasty"
-        : "League dashboard",
-    description: "Review weekly matchups, check-ins and picks.",
+    ...(genesis
+      ? leagueShare(
+          "Player Dashboard | Genesis Dynasty",
+          "Review weekly matchups, check-ins and picks.",
+        )
+      : { title: "League dashboard" }),
+    robots: { index: false, follow: false },
   };
 }
 

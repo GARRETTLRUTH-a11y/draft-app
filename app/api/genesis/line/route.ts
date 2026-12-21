@@ -1,3 +1,4 @@
+import { refreshRatings } from "@/lib/refreshRatings";
 import { saveSeason } from "@/lib/saveSeason";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
   const admin = createClient(supabaseUrl, serviceRoleKey);
   const { data: season, error: seasonError } = await admin
     .from("seasons")
-    .select("user_id, season_data")
+    .select("user_id, season_data, updated_at")
     .eq("id", seasonId)
     .maybeSingle();
 
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const seasonData = season.season_data as SeasonData;
+    const seasonData = await refreshRatings(seasonId, season.season_data as SeasonData);
     const stage =
       payload.stage?.trim() ||
       seasonData.periodLabel?.trim() ||
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
       leaderboardWarning = leaderboard.warning;
     }
 
-    const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
+    const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData, undefined, season.updated_at);
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });

@@ -185,6 +185,8 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
         }
       }
       if (url.host === "discord.com") {
+        if (url.pathname === "/api/v10/channels/" + PVP_PARENT_CHANNEL_ID)
+          return Response.json({id:PVP_PARENT_CHANNEL_ID,guild_id:"123456789012345681"});
         const path = "/api/v10/channels/" + thread;
         if (url.pathname === path)
           return Response.json({
@@ -225,11 +227,11 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
         body: JSON.stringify({ viewer: user, ...payload }),
       }),
     );
-  const send = async (type: number, data: object) => {
+  const send = async (type: number, data: object, guild = "999") => {
     const body = JSON.stringify({
       type,
       data,
-      guild_id: "999",
+      guild_id: guild,
       channel_id: thread,
       member: { user: { id: user, username: "Coach A" }, roles: ["3"] },
     });
@@ -349,5 +351,23 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   );
   for (const id of otherCoaches) assert.ok(content.includes(id));
   assert.equal(posts, 1);
+  // Same signed bot and room as the picks above. Never post a public check-in.
+  const before = structuredClone(row.season_data.genesisPicks);
+  row.season_data.readyPlayerIdsByWeek[9]=[2];
+  const command = { name: "rta" };
+  const guild = "123456789012345681";
+  assert.match((await send(2,command)).data.content,/league server/);
+  linked=false;
+  assert.match((await send(2,command,guild)).data.content,/link/i);
+  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9],[2]);
+  linked=true;
+  const response=await send(2,command,guild);
+  assert.equal(response.data.flags,64);
+  assert.match(response.data.content,/Baylor is ready/);
+  assert.match((await send(2,command,guild)).data.content,/already/);
+  assert.deepEqual(row.season_data.readyPlayerIdsByWeek[9],[2,1]);
+  assert.equal(row.season_data.readySourcesByWeek?.[9]?.[1],"Discord");
+  assert.deepEqual(row.season_data.genesisPicks,before);
+  assert.equal(posts,1);
   assert.deepEqual(unknown, []);
 });

@@ -1,3 +1,4 @@
+import { leagueServer } from "@/lib/leagueGuild";
 import { saveSeason } from "@/lib/saveSeason";
 import { after, NextResponse } from "next/server";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
@@ -432,7 +433,7 @@ type DiscordInteraction = {
   };
 };
 
-type ResolvedPlayer = { seasonId: string; seasonData: SeasonData; player: SeasonPlayer };
+type ResolvedPlayer = { version?: string; seasonId: string; seasonData: SeasonData; player: SeasonPlayer };
 type ResolveError = { error: string; needsLink?: boolean };
 
 async function resolvePlayer(
@@ -466,7 +467,7 @@ async function resolvePlayer(
 
   const { data: seasonRow, error: seasonError } = await admin
     .from("seasons")
-    .select("user_id, season_data")
+    .select("user_id, season_data, updated_at")
     .eq("id", seasonId)
     .maybeSingle();
 
@@ -483,7 +484,7 @@ async function resolvePlayer(
     return { error: "Couldn't match your claimed team to a player in this season." };
   }
 
-  return { seasonId, seasonData, player };
+  return { seasonId, seasonData, player, version: seasonRow.updated_at };
 }
 
 // Used by commands that aren't tied to a specific message/button (like
@@ -836,7 +837,8 @@ async function markPlayerReady(
   admin: SupabaseClient,
   seasonId: string,
   seasonData: SeasonData,
-  player: SeasonPlayer
+  player: SeasonPlayer,
+  version?: string
 ) {
   const week = seasonData.currentWeek;
   const snapshot = currentDynastyWeek(seasonData, seasonData.periodLabel?.trim() || formatWeekLabel(week));
@@ -853,14 +855,14 @@ async function markPlayerReady(
 
   const nextSeasonData = withPlayerMarkedReady(seasonData, player.id, week);
 
-  const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
+  const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData, undefined, version);
 
   if (updateError) {
-    return ephemeral("Something went wrong saving your ready status. Try again.");
+    return ephemeral("Couldn’t save your check-in. Check the current week and try /rta again.");
   }
 
   return ephemeral(
-    `✅ You're marked ready to advance for ${periodHeading(nextSeasonData.periodLabel, week, nextSeasonData.seasonYear)}.` + detail
+    `✅ ${player.team || player.name} is ready to advance for ${periodHeading(nextSeasonData.periodLabel, week, nextSeasonData.seasonYear)}.` + detail
   );
 }
 
@@ -990,10 +992,16 @@ export async function POST(request: Request) {
   if (interaction.type === 2 && interaction.data?.name === "rta") {
     if (!discordUserId) return ephemeral("Couldn't identify your Discord account.");
 
-    const resolved = await resolveActiveSeasonForUser(admin, discordUserId);
+    const genesis = memberRelease();
+    if (genesis && (!interaction.guild_id || interaction.guild_id !== await leagueServer())) {
+      return ephemeral("Use /rta in the Genesis league server.");
+    }
+    const resolved = genesis
+      ? await resolvePlayer(admin, discordUserId, genesisRoom)
+      : await resolveActiveSeasonForUser(admin, discordUserId);
     if ("error" in resolved) return respondToResolveError(resolved);
 
-    return markPlayerReady(admin, resolved.seasonId, resolved.seasonData, resolved.player);
+    return markPlayerReady(admin, resolved.seasonId, resolved.seasonData, resolved.player, resolved.version);
   }
 
   // Slash commands: /kickoff or /schedule <date> <time> <timezone>
@@ -1573,7 +1581,7 @@ export async function POST(request: Request) {
       const resolved = await resolvePlayer(admin, discordUserId, seasonId);
       if ("error" in resolved) return respondToResolveError(resolved);
 
-      return markPlayerReady(admin, resolved.seasonId, resolved.seasonData, resolved.player);
+      return markPlayerReady(admin, resolved.seasonId, resolved.seasonData, resolved.player, resolved.version);
     }
 
     if (customId.startsWith("extend:")) {

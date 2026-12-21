@@ -63,6 +63,8 @@ export async function verifyMembers(env) {
       fresh: week.fresh,
       week: week.room,
       game: week.dynasty,
+      ratings: week.ratingCount,
+      changed: week.changed,
       bot: !!bot?.endpoint,
       draft: board.source,
     }),

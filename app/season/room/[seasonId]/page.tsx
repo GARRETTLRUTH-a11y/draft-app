@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PlayerNav } from "@/components/hub/PlayerNav";
+import { readyLabel, TeamReadiness, useRtaFeed } from "@/components/hub/RtaBoard";
 import { RtaPanel } from "@/components/hub/RtaPanel";
 import { DashboardBar } from "@/components/hub/DashboardBar";
 import { DynastyPanel, useGenesisRoom } from "@/components/DynastyPanel";
@@ -37,6 +38,7 @@ import {
   pendingExtensionRequests,
   periodHeading,
   readyPlayerIdsForWeek,
+  setReadySource,
   PRESEASON_WEEK,
   SEASON_STAGE_LABELS,
   type AdvanceWindow,
@@ -268,7 +270,7 @@ export default function SeasonRoomPage() {
     if (typeof window === "undefined") return "player";
     const { searchParams, hash } = new URL(window.location.href);
     const view = searchParams.get("view");
-    return view === "commissioner" || (!view && hash === "#matchup-form")
+    return view === "commissioner" || (!view && (hash === "#matchup-form" || hash === "#rta"))
       ? "commissioner" : "player";
   });
   const [manageListOrder, setManageListOrder] = useState<"genesis" | "alphabetical">("genesis");
@@ -401,7 +403,7 @@ export default function SeasonRoomPage() {
   useEffect(() => {
     if (!isLoading && !userEmail && seasonId) {
       const hash = window.location.hash;
-      const section = hash === "#extension" || hash === "#matchup-form" ? hash : "";
+      const section = hash === "#extension" || (hash === "#matchup-form" || hash === "#rta") ? hash : "";
       const returnTo = "/season/room/" + seasonId + (genesis ? "?view=" + adminView + section : "");
       router.replace("/login?redirect=" + encodeURIComponent(returnTo));
     }
@@ -639,12 +641,36 @@ export default function SeasonRoomPage() {
     [seasonData, currentWeek]
   );
 
+  const refreshRta = useCallback(async (id: string, expected: string) => {
+    const { data } = await supabase
+      .from("seasons")
+      .select("season_data,updated_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (data)
+      setSeason((old) =>
+        old?.id === id && old.updated_at === expected ? { ...old, ...data } : old,
+      );
+  }, []);
+  const feed = useRtaFeed(
+    genesis ? season?.id : undefined,
+    season?.updated_at,
+    seasonData?.seasonYear,
+    currentWeek,
+    refreshRta,
+  );
+  const combinedReadyIds = useMemo(() => {
+    const ids = new Set(readyPlayerIds);
+    for (const p of players) if (p.team && feed?.readyTeams?.includes(p.team)) ids.add(p.id);
+    return ids;
+  }, [readyPlayerIds, players, feed]);
+
   // Ready count for display/gating purposes -- vacation and no-response
   // flags count as accounted-for even though the player never clicked
   // ready, so the badge/advance gate don't wait on them.
   const effectiveReadyCount = useMemo(
-    () => players.filter((player) => isPlayerAccountedFor(player, readyPlayerIds)).length,
-    [players, readyPlayerIds]
+    () => players.filter((player) => isPlayerAccountedFor(player, combinedReadyIds)).length,
+    [players, combinedReadyIds]
   );
 
   const pendingRequests = useMemo(
@@ -754,6 +780,14 @@ export default function SeasonRoomPage() {
   useEffect(() => {
     if (!showCommissionerControls || isLoading) return;
     function revealMatchups() {
+      if (window.location.hash === "#rta") {
+        const board = document.querySelector<HTMLDetailsElement>("#rta");
+        if (board) {
+          board.open = true;
+          board.scrollIntoView({block:"start"});
+        }
+        return;
+      }
       if (window.location.hash !== "#matchup-form") return;
       const controls = document.querySelector<HTMLDetailsElement>("#genesis-controls");
       if (controls) {
@@ -810,7 +844,7 @@ export default function SeasonRoomPage() {
 
   function getRoomLink() {
     if (!season) return "";
-    return `${typeof window !== "undefined" ? window.location.origin : ""}/season/room/${season.id}`;
+    return `${typeof window !== "undefined" ? window.location.origin : ""}/season/room/${season.id}${genesis ? "?share=genesis" : ""}`;
   }
 
   async function copyRoomLink() {
@@ -823,13 +857,13 @@ export default function SeasonRoomPage() {
     }
   }
 
-  async function saveRoomSeason(nextSeasonData: SeasonData): Promise<boolean> {
+  async function saveRoomSeason(nextSeasonData: SeasonData, version?: string): Promise<boolean> {
     if (!season) return false;
 
     setIsSaving(true);
     setMessage("");
 
-    const { data, error } = await saveSeason(supabase, season.id, nextSeasonData, nextSeasonData.seasonTitle);
+    const { data, error } = await saveSeason(supabase, season.id, nextSeasonData, nextSeasonData.seasonTitle, version);
 
     if (error) {
       setMessage(error.message);
@@ -2468,42 +2502,67 @@ export default function SeasonRoomPage() {
 
   // Admin/co-admin override: unlike a player's own one-way "mark ready"
   // lock-in, this can be toggled back and forth freely.
-  async function hostSetPlayerReady(player: SeasonPlayer, ready: boolean) {
-    if (!seasonData) return;
-
-    await updateSeasonData((fresh) => {
-      const week = fresh.currentWeek;
-      const current = new Set(readyPlayerIdsForWeek(fresh, week));
-      if (ready) {
-        current.add(player.id);
-      } else {
-        current.delete(player.id);
-      }
-      return {
-        ...fresh,
-        readyPlayerIdsByWeek: { ...fresh.readyPlayerIdsByWeek, [week]: Array.from(current) },
-      };
-    });
-
-    setMessage(ready ? `Marked ${player.name} ready.` : `Marked ${player.name} not ready.`);
+  // Verify the same team and week just before saving. A simultaneous pick,
+  // advance or check-in must never be overwritten by an older room snapshot.
+  async function saveCheckIn(
+    player: SeasonPlayer,
+    mutate: (room: SeasonData) => SeasonData | null,
+  ) {
+    if (!season || !seasonData) return false;
+    setIsSaving(true);
+    const { data } = await supabase
+      .from("seasons")
+      .select("season_data,updated_at")
+      .eq("id", season.id)
+      .maybeSingle();
+    const room = data?.season_data as SeasonData | undefined;
+    if (
+      !room ||
+      room.currentWeek !== currentWeek ||
+      room.seasonYear !== seasonData.seasonYear ||
+      !room.players.some(
+        (p) => p.id === player.id && p.team === player.team && p.name === player.name,
+      )
+    ) {
+      setMessage("Check the current week and team. Refresh before trying again.");
+      setIsSaving(false);
+      return false;
+    }
+    const next = mutate(room);
+    if (!next) {
+      setSeason((old) =>
+        old && old.id === season.id
+          ? { ...old, season_data: room, updated_at: data?.updated_at }
+          : old,
+      );
+      setMessage("Already checked in for this week.");
+      setIsSaving(false);
+      return false;
+    }
+    return saveRoomSeason(next, data?.updated_at);
   }
 
-  // Toggles a purely informational status flag on a player -- doesn't
-  // affect ready/advance/extension logic, just flags them for the host.
+  async function hostSetPlayerReady(player: SeasonPlayer, ready: boolean) {
+    if (!showCommissionerControls && !showCoAdminControls) return;
+    const saved = await saveCheckIn(player, (fresh) =>
+      setReadySource(fresh, player.id, fresh.currentWeek, ready ? "Commissioner" : null),
+    );
+    if (saved)
+      setMessage(ready ? `Marked ${player.name} ready.` : `Cleared RTA for ${player.name}.`);
+  }
+
   async function togglePlayerFlag(player: SeasonPlayer, flag: "noResponse24h" | "onVacation") {
-    if (!seasonData) return;
-
+    if (!showCommissionerControls && !showCoAdminControls) return;
     const next = !player[flag];
-
-    await updateSeasonData((fresh) => ({
+    const saved = await saveCheckIn(player, (fresh) => ({
       ...fresh,
       players: fresh.players.map((p) => (p.id === player.id ? { ...p, [flag]: next } : p)),
     }));
-
-    const label = flag === "noResponse24h" ? "No Response >24H" : "Vacation";
-    setMessage(
-      next ? `Flagged ${player.name} as ${label}.` : `Cleared ${label} flag for ${player.name}.`
-    );
+    const label = flag === "noResponse24h" ? "No response 24h+" : "Vacation";
+    if (saved)
+      setMessage(
+        next ? `Flagged ${player.name} as ${label}.` : `Cleared ${label} for ${player.name}.`,
+      );
   }
 
   async function toggleCoAdmin(participant: Participant) {
@@ -2534,39 +2593,22 @@ export default function SeasonRoomPage() {
   async function markReady() {
     if (!seasonData || !myPlayer) return;
 
-    // Fetch fresh before deciding anything — if this tab has been open a
-    // while, the season may have already advanced, or another tab may have
-    // already marked this player ready, since there's no realtime sync.
-    const fresh = (await fetchFreshSeasonData()) ?? seasonData;
-    const week = fresh.currentWeek;
-
-    if (readyPlayerIdsForWeek(fresh, week).includes(myPlayer.id)) {
-      setSeason((current) => (current ? { ...current, season_data: fresh } : current));
-      return;
-    }
-
+    const week = currentWeek;
     const confirmed = window.confirm(
-      `Mark yourself ready to advance for ${formatWeekLabel(week)}? This locks in your status and can't be undone.`
+      `Mark yourself ready to advance for ${formatWeekLabel(week)}? This locks in your status and can't be undone.`,
     );
     if (!confirmed) return;
 
-    const readyIdsForWeek = new Set(readyPlayerIdsForWeek(fresh, week));
-    readyIdsForWeek.add(myPlayer.id);
-
-    const nextSeasonData: SeasonData = {
-      ...fresh,
-      readyPlayerIdsByWeek: {
-        ...fresh.readyPlayerIdsByWeek,
-        [week]: Array.from(readyIdsForWeek),
-      },
-    };
-
-    const saved = await saveRoomSeason(nextSeasonData);
+    const saved = await saveCheckIn(myPlayer, (room) =>
+      readyPlayerIdsForWeek(room, week).includes(myPlayer.id)
+        ? null
+        : setReadySource(room, myPlayer.id, week, "Website"),
+    );
     if (!saved) return;
 
     notifyDiscord({
       type: "ready",
-      seasonTitle: nextSeasonData.seasonTitle,
+      seasonTitle: seasonData.seasonTitle,
       week,
       playerName: myPlayer.name,
       team: myPlayer.team,
@@ -3285,13 +3327,19 @@ export default function SeasonRoomPage() {
       {playerView && <PlayerNav active="weekly" checkIn={`/season/room/${season.id}?view=player`} room />}
       <section className={playerView ? "gh-wrap pl-body" : "mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8"}>
         {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room={!playerView} />}
+        {genesis && showCommissionerControls && (
+          <details id="rta" className="rt-manage">
+            <summary>Manage RTA · Vacation · No response</summary>
+            <TeamReadiness room={seasonData} feed={feed} mine={myPlayer?.id} busy={isSaving}
+              controls={{mark:hostSetPlayerReady,flag:togglePlayerFlag}} message={message} />
+          </details>
+        )}
         {playerView && message && <div className="pl-feedback" role="status">{message}</div>}
         {playerView ? (
           <RtaPanel
-            key={season.updated_at}
             room={seasonData}
-            id={season.id}
-            version={season.updated_at}
+            count={combinedReadyIds.size}
+            feed={feed}
             player={myPlayer}
             ready={!!myPlayer && readyPlayerIds.has(myPlayer.id)}
             busy={isSaving}
@@ -4566,7 +4614,7 @@ export default function SeasonRoomPage() {
                   {formatWeekLabel(currentWeek)}
                 </span>
                 <span className="text-sm font-semibold text-slate-400">
-                  {effectiveReadyCount}/{players.length} ready
+                  {effectiveReadyCount}/{players.length} accounted for
                 </span>
                 <button
                   onClick={beginAdvanceWeek}
@@ -4576,11 +4624,11 @@ export default function SeasonRoomPage() {
                   Advance to {formatWeekLabel(currentWeek + 1)}
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex max-w-full flex-wrap items-center gap-2">
                   <select
                     value={manualWeekInput}
                     onChange={(event) => setManualWeekInput(event.target.value)}
-                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-cyan-300"
+                    className="max-w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-cyan-300"
                   >
                     <option value="">Jump to stage…</option>
                     {SEASON_STAGE_LABELS.map((label, week) => (
@@ -5207,7 +5255,7 @@ export default function SeasonRoomPage() {
             <div className="mt-1 text-sm text-slate-400">Players</div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-            <div className="text-3xl font-black">{effectiveReadyCount}</div>
+            <div className="text-3xl font-black">{combinedReadyIds.size}</div>
             <div className="mt-1 text-sm text-slate-400">Ready This Week</div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
@@ -5374,6 +5422,9 @@ export default function SeasonRoomPage() {
           </section>
         )}
 
+        {playerView && myPlayer ? (
+          <TeamReadiness room={seasonData} feed={feed} mine={myPlayer.id} busy={isSaving} />
+        ) : (
         <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
@@ -5383,7 +5434,7 @@ export default function SeasonRoomPage() {
                   ? "Click any team to quickly edit its OVR / OFF / DEF ratings."
                   : !myParticipant
                     ? "Click the team you drafted to select it."
-                    : playerView ? "These are manual check-ins. In-game readiness counts in the total above." : "Every team, publicly visible, with ready and extension status."}
+                    : playerView ? "In-game and RTA check-ins count once per team." : "Every team, publicly visible, with ready and extension status."}
               </p>
             </div>
             <button
@@ -5398,7 +5449,7 @@ export default function SeasonRoomPage() {
             {players.map((player) => {
               const participant = participantByName.get(player.name.toLowerCase());
               const isClaimed = Boolean(participant);
-              const isReady = readyPlayerIds.has(player.id);
+              const isReady = combinedReadyIds.has(player.id);
               const isMe = myParticipant?.player_name === player.name;
               const canClaim = !myParticipant && !isClaimed;
               const canEditRatings = showCommissionerControls;
@@ -5543,7 +5594,7 @@ export default function SeasonRoomPage() {
                       }`}
                     >
                       {isReady
-                        ? "Ready"
+                        ? "Ready · " + readyLabel(seasonData,player,feed)
                         : player.noResponse24h
                           ? "No response in 24+ hours"
                           : player.onVacation
@@ -5589,6 +5640,7 @@ export default function SeasonRoomPage() {
             )}
           </div>
         </section>
+        )}
 
         {showCommissionerControls && (
           <section className="rounded-3xl border-2 border-amber-400/30 bg-amber-400/[0.04] p-6">
@@ -5724,7 +5776,7 @@ export default function SeasonRoomPage() {
               </p>
 
               <div className="mt-5 grid gap-3 rounded-2xl border border-amber-400/20 bg-slate-950/50 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-                <label className="flex flex-col gap-1 text-xs font-semibold text-slate-400">
+                <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-400">
                   Team
                   <select
                     value={conferenceMoveTeam}
@@ -5733,7 +5785,7 @@ export default function SeasonRoomPage() {
                       setConferenceMoveDestination("");
                       setConferenceMoveStatus("");
                     }}
-                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-amber-300"
+                    className="max-w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-amber-300"
                   >
                     <option value="">Select a team...</option>
                     {[...CFB_TEAMS]
@@ -5757,7 +5809,7 @@ export default function SeasonRoomPage() {
                   </select>
                 </label>
 
-                <label className="flex flex-col gap-1 text-xs font-semibold text-slate-400">
+                <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-400">
                   New Conference
                   <select
                     value={conferenceMoveDestination}
@@ -5766,7 +5818,7 @@ export default function SeasonRoomPage() {
                       setConferenceMoveStatus("");
                     }}
                     disabled={!conferenceMoveTeam}
-                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-amber-300 disabled:opacity-50"
+                    className="max-w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-white outline-none focus:border-amber-300 disabled:opacity-50"
                   >
                     <option value="">Select destination conference...</option>
                     {CONFERENCE_ORDER.map((conference) => {

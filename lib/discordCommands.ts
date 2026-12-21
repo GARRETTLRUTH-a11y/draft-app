@@ -1,5 +1,6 @@
 import { PVP_PARENT_CHANNEL_ID } from "@/lib/discordPvpThreads";
 
+import { rtaCommand } from "./rtaCommand";
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 
 async function discordApi(path: string, init: RequestInit = {}) {
@@ -53,6 +54,7 @@ export async function registerGenesisStreamCommand() {
     `/applications/${applicationId}/guilds/${parent.guild_id}/commands`;
 
   const commands = [
+    rtaCommand,
     {
       name: "stream",
       type: 1,

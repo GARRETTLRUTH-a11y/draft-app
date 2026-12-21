@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Picks } from "@/components/room/Markets";
+import { Sportsbook } from "@/app/sportsbook/Sportsbook";
 import { useEffect, useRef, useState } from "react";
 import { Team } from "@/components/hub/Sections";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -17,20 +19,23 @@ const when = (s: string | number) =>
   }) + " ET";
 const endpoint = "/api/genesis/coach";
 
-export function CoachPortal() {
+export function CoachPortal({ sportsbook = false }: { sportsbook?: boolean }) {
   const [inspect, setInspect] = useState<number | null>(null);
   return (
     <PortalScreen
       key={inspect ?? "me"}
+      sportsbook={sportsbook}
       inspect={inspect}
       setInspect={setInspect}
     />
   );
 }
 function PortalScreen({
+  sportsbook,
   inspect,
   setInspect,
 }: {
+  sportsbook: boolean;
   inspect: number | null;
   setInspect: (id: number | null) => void;
 }) {
@@ -127,7 +132,13 @@ function PortalScreen({
             className="genesis-logo"
           />
           <div>
-            {d?.owner && <Link href="/">Commissioner</Link>}
+            {sportsbook ? (
+              <Link href="/coach">My portal</Link>
+            ) : d?.owner ? (
+              <Link href="/">Commissioner</Link>
+            ) : v ? (
+              <Link href="/sportsbook">Sportsbook</Link>
+            ) : null}
             {d && (
               <button
                 onClick={async () => {
@@ -151,7 +162,15 @@ function PortalScreen({
             {v ? v.season + " · " + v.label : "Genesis Dynasty"} · Preview
           </div>
           <h1>
-            Coach <em>portal</em>
+            {sportsbook ? (
+              <>
+                Sports<em>book</em>
+              </>
+            ) : (
+              <>
+                Coach <em>portal</em>
+              </>
+            )}
           </h1>
           {v ? (
             <>
@@ -162,14 +181,20 @@ function PortalScreen({
               <p>{v.me.game}</p>
             </>
           ) : (
-            <p>Weekly check-in · Draft · Picks</p>
+            <p>
+              {sportsbook
+                ? "Spreads · Moneylines · Totals"
+                : "Weekly check-in · Draft · Picks"}
+            </p>
           )}
         </header>
         {!d ? (
           <section>
             <h2>
               {login
-                ? "Coach sign-in"
+                ? sportsbook
+                  ? "Sportsbook sign-in"
+                  : "Coach sign-in"
                 : error
                   ? "Access unavailable"
                   : "Checking access"}
@@ -180,7 +205,14 @@ function PortalScreen({
                   Use Discord or the account you used for season check-in. Your
                   commissioner controls access to each team.
                 </p>
-                <Link className="op-primary" href="/login?redirect=/coach">
+                <Link
+                  className="op-primary"
+                  href={
+                    sportsbook
+                      ? "/login?redirect=/sportsbook"
+                      : "/login?redirect=/coach"
+                  }
+                >
                   Sign in to Genesis →
                 </Link>
               </>
@@ -236,22 +268,27 @@ function PortalScreen({
                 className="op-body"
                 disabled={saving || busy || d.previewing}
               >
-                <div className="op-split">
-                  <div>
-                    <CheckIn
-                      key={d.code + v.season + v.label}
-                      v={v}
-                      ask={request}
-                    />
-                    <Draft v={v} ask={request} />
+                {sportsbook ? (
+                  <Picks full v={v} ask={request} inspecting={false} />
+                ) : (
+                  <div className="op-split">
+                    <div>
+                      <CheckIn
+                        key={d.code + v.season + v.label}
+                        v={v}
+                        ask={request}
+                      />
+                      <Draft v={v} ask={request} />
+                    </div>
+                    <div>
+                      <Picks v={v} ask={request} inspecting={d.previewing} />
+                    </div>
                   </div>
-                  <div>
-                    <Picks v={v} ask={request} inspecting={d.previewing} />
-                  </div>
-                </div>
+                )}
               </fieldset>
             )}
-            {!d.previewing && (
+            {sportsbook && d.owner && <Sportsbook ownerPlaying={!!v} />}
+            {(!sportsbook || (!v && !d.owner)) && !d.previewing && (
               <>
                 {d.owner && d.roster && (
                   <fieldset className="op-body" disabled={saving || busy}>
@@ -647,127 +684,6 @@ function Draft({ v, ask }: Screen) {
           </div>
         ))}
       </details>
-    </section>
-  );
-}
-function Picks({ v, ask, inspecting }: Screen & { inspecting: boolean }) {
-  const { book } = v;
-  const [stake, bet] = useState("25");
-  const amount = Number(stake);
-  const valid =
-    book.available !== null &&
-    Number.isSafeInteger(amount) &&
-    amount > 0 &&
-    amount <= book.available;
-  const canBet =
-    book.available !== null &&
-    !v.paused &&
-    book.lines.some((l) => l.status === "open" && !l.pick);
-  return (
-    <section>
-      <div className="op-row">
-        <h2>Genesis picks</h2>
-        <span className="gh-kicker">Play money</span>
-      </div>
-      {book.available !== null ? (
-        <div className="cp-bank op-inset">
-          <div>
-            <strong>${book.available}</strong>Available
-          </div>
-          <div>
-            <strong>${book.pending}</strong>In play
-          </div>
-        </div>
-      ) : (
-        <p>
-          {inspecting
-            ? "Balances and tickets are private."
-            : "Use a verified Discord account to access your spread balance."}
-        </p>
-      )}
-      {v.paused && <p className="op-warn">Picks paused</p>}
-      {!book.lines.length && <p>No lines posted for this week.</p>}
-      {canBet && (
-        <>
-          <label>
-            Stake per pick
-            <input
-              type="number"
-              min={1}
-              max={book.available ?? 0}
-              value={stake}
-              onChange={(e) => bet(e.target.value)}
-              inputMode="numeric"
-            />
-          </label>
-          {!valid && (
-            <p className="op-warn">
-              Enter a whole amount from your available balance.
-            </p>
-          )}
-        </>
-      )}
-      {book.lines.map((line) => (
-        <div key={line.key} className="op-list">
-          <div className="op-row">
-            <b>
-              {line.away} at {line.home}
-            </b>
-            <span className={line.status === "open" ? "op-ok" : ""}>
-              {line.status}
-            </span>
-          </div>
-          <p>
-            <strong>{line.display}</strong>
-            {line.final
-              ? " · Final " + line.final
-              : line.kickoff
-                ? " · " + when(line.kickoff)
-                : ""}
-          </p>
-          {line.pick ? (
-            <p className="op-ok">
-              Your pick · {line[line.pick.side]}
-              {line.pick.wager ? " · $" + line.pick.wager : ""}
-              {line.winner
-                ? " · " +
-                  (line.winner === "push"
-                    ? "Push"
-                    : line.winner === line.pick.side
-                      ? "Won"
-                      : "Lost")
-                : ""}
-            </p>
-          ) : (
-            canBet &&
-            line.status === "open" && (
-              <div className="op-fields">
-                {(["away", "home"] as const).map((side) => (
-                  <button
-                    key={side}
-                    disabled={!valid}
-                    className="cp-pick"
-                    onClick={() =>
-                      ask(
-                        { action: "pick", game: line.key, side, stake: amount },
-                        "Lock $" +
-                          amount +
-                          " on " +
-                          line[side] +
-                          " against the spread (" +
-                          line.display +
-                          ")? Picks cannot be changed.",
-                      )
-                    }
-                  >
-                    {line[side]}
-                  </button>
-                ))}
-              </div>
-            )
-          )}
-        </div>
-      ))}
     </section>
   );
 }

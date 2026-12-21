@@ -1,0 +1,172 @@
+.mg {
+  font-variant-numeric: tabular-nums;
+}
+.mg-wallet,
+.mg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.mg-wallet {
+  background: linear-gradient(110deg, #2b2416, #0d0e10 68%);
+  border: 1px solid #473e2d;
+  padding: 15px 10px;
+  border-radius: 8px;
+  margin: 17px 0;
+  color: #ccc;
+  font-size: 12px;
+}
+.mg-wallet div {
+  text-align: center;
+}
+.mg-wallet div + div {
+  border-left: 1px solid #ffffff1c;
+}
+.mg-wallet b {
+  display: block;
+  font-size: clamp(14px, 1.5vw, 21px);
+  color: white;
+  letter-spacing: -0.03em;
+}
+.mg-wallet div:first-child b {
+  color: var(--gold);
+}
+.mg-nav,
+.mg-stake,
+.mg-game {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mg-nav {
+  border-bottom: 1px solid #ffffff18;
+}
+.mg .mg-nav button {
+  color: #bfc2ca;
+  flex: 1;
+  font-size: 13px;
+}
+.mg .mg-nav button[aria-pressed="true"] {
+  box-shadow: 0 2px var(--gold);
+  color: var(--gold);
+}
+.mg-stake {
+  gap: 5px;
+  align-items: end;
+  margin: 15px 0;
+}
+.mg-stake label {
+  margin: 0;
+  min-width: 92px;
+  flex: 1;
+}
+.ops .mg-stake input[type="number"] {
+  margin-bottom: 0;
+}
+.mg .mg-stake button {
+  background: #242629;
+  color: #eee;
+  padding: 11px 7px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.mg .mg-stake button[aria-pressed="true"] {
+  background: #4c3d21;
+  color: #ffe093;
+}
+.mg article {
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+  font-size: 13px;
+}
+.mg .mg-game {
+  margin: 12px 0;
+}
+.ops .mg-game small {
+  display: inline;
+}
+.mg-grid {
+  text-align: center;
+  margin: 12px 0;
+}
+.ops .mg-grid small {
+  font-size: 11px;
+  display: block;
+  margin: 0;
+  color: #c8cbd0;
+}
+.ops .mg-col button {
+  display: grid;
+  place-items: center;
+  grid-template-rows: 2.3em auto 1.4em;
+  width: 100%;
+  margin: 5px 0;
+  padding: 8px 3px;
+  font-size: 12px;
+  line-height: 1.15;
+  min-height: 76px;
+  background: #212326;
+  border: 1px solid #3f4146;
+  border-radius: 7px;
+}
+.ops .mg-col button b {
+  font-size: 17px;
+}
+.ops .mg-col button span {
+  color: #eee;
+}
+.ops .mg-col button:enabled:hover {
+  border-color: var(--gold);
+  background: #302818;
+}
+.ops .mg-col button[aria-pressed="true"] {
+  border-color: #68cc9e;
+  background: #142c23;
+  color: #9ce8bf;
+  opacity: 1;
+}
+.ops .mg-col button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.65;
+}
+.mg-full .mg-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(375px, 100%), 1fr));
+  gap: 16px;
+}
+.mg-full .mg-games article {
+  background: #101114;
+  border: 1px solid #ffffff1f;
+  border-radius: 9px;
+  padding: 16px;
+}
+.mg-full .mg-stake {
+  max-width: 470px;
+}
+.mg-full .mg-wallet b {
+  font: 400 clamp(21px, 4vw, 43px)/1.2 var(--hub-display);
+}
+@media (max-width: 520px) {
+  .mg-full .mg-games article {
+    padding: 9px;
+  }
+  .mg .mg-nav button {
+    font-size: 12px;
+  }
+  .mg-wallet {
+    padding: 12px 3px;
+  }
+  .mg-wallet b {
+    font-size: 14px;
+  }
+  .mg-full .mg-wallet b {
+    font: 700 15px/1.4 var(--font-geist-sans);
+  }
+  .mg .mg-stake button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .ops .mg-grid small {
+    font-size: 10px;
+  }
+}

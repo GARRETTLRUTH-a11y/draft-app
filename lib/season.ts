@@ -69,6 +69,7 @@ export type GenesisPickSide = "away" | "home";
 export type GenesisVoidReason = "auto_sim" | "force_win";
 
 export type GenesisPick = {
+  lockedPrice?: import("./sportsbook").Offer;
   discordUserId: string;
   discordUsername: string;
   side: GenesisPickSide;
@@ -108,6 +109,9 @@ export type GenesisPickMatchup = {
   isGameOfWeek?: boolean;
   status: "open" | "locked" | "settled" | "voided";
   picks: Record<string, GenesisPick>;
+  // Additional preview markets stay out of the original Discord spread vote.
+  marketPicks?: (GenesisPick & { price: import("./sportsbook").Offer })[];
+  gradedBy?: "dynasty";
   starterMessageId?: string;
   pickSummaryMessageId?: string;
   scheduledKickoffAt?: string;

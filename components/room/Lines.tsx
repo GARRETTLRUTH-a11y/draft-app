@@ -1,4 +1,5 @@
 "use client";
+import { MarketGrid, confirmation, selection } from "./Markets";
 import { useState } from "react";
 import { submit, when, type Data, type Props } from "./Room";
 type Quote = {
@@ -57,7 +58,7 @@ export function Lines({ d, run }: Props) {
           <section>
             <div className="op-row">
               <h2>Genesis Lines</h2>
-              <a href="/sportsbook">Additional markets →</a>
+              <a href="/sportsbook">Sportsbook →</a>
             </div>
             <p>
               The original Genesis model combines EA ratings, coach history,
@@ -196,8 +197,8 @@ export function Lines({ d, run }: Props) {
           <section>
             <h2>Room tickets</h2>
             <p>
-              Test the original spread picks with preview copies of league
-              balances. Play credits only.
+              All three markets share one play-money balance. Set kickoff below
+              to open coach picks.
             </p>
             <label>
               Preview account
@@ -314,6 +315,7 @@ function Ticket({
       {m.final && (
         <p>
           Final · {m.final} · ATS {m.winner}
+          {m.autoGraded ? " · EA graded" : ""}
         </p>
       )}
       {m.status === "open" && (
@@ -328,42 +330,85 @@ function Ticket({
               onChange={(e) => set(e.target.value)}
             />
           </label>
-          <div className="op-row">
-            {(["away", "home"] as const).map((side) => (
-              <button
-                key={side}
-                className="op-primary"
-                disabled={d.paused || !account || !Number(stake)}
-                onClick={() =>
-                  run(
-                    {
-                      action: "pick",
-                      game,
-                      stake: Number(stake),
-                      side,
-                      ...(account.startsWith("coach:")
-                        ? { player: Number(account.slice(6)) }
-                        : { account }),
-                    },
-                    "Lock " +
-                      stake +
-                      " preview credits on " +
-                      m[side] +
-                      " against the spread?",
-                  )
-                }
-              >
-                {m[side]}
-              </button>
-            ))}
-          </div>
+          {m.marketLine && m.kickoff ? (
+            <MarketGrid
+              line={m}
+              amount={Number(stake)}
+              locked={
+                d.paused ||
+                !account ||
+                !Number.isSafeInteger(Number(stake)) ||
+                Number(stake) < 1
+              }
+              mine={m.votes
+                .filter((v) => v.account === account)
+                .map((v) => v.price)}
+              choose={(t) =>
+                run(
+                  {
+                    action: "pick",
+                    game,
+                    market: t.market,
+                    stake: Number(stake),
+                    side: t.side,
+                    ...(account.startsWith("coach:")
+                      ? { player: Number(account.slice(6)) }
+                      : { account }),
+                  },
+                  confirmation(t, m, Number(stake)),
+                )
+              }
+            />
+          ) : (
+            <>
+              <p>
+                {m.marketLine
+                  ? "Set kickoff to open all three markets."
+                  : "A verified Dynasty matchup is required for account picks."}
+              </p>
+              {account.startsWith("coach:") && (
+                <>
+                  <small>Test account · Manual spread simulation</small>
+                  <div className="op-row">
+                    {(["away", "home"] as const).map((side) => (
+                      <button
+                        key={side}
+                        className="op-primary"
+                        disabled={d.paused || !account || !Number(stake)}
+                        onClick={() =>
+                          run(
+                            {
+                              action: "pick",
+                              game,
+                              stake: Number(stake),
+                              side,
+                              ...(account.startsWith("coach:")
+                                ? { player: Number(account.slice(6)) }
+                                : { account }),
+                            },
+                            "Lock " +
+                              stake +
+                              " preview credits on " +
+                              m[side] +
+                              " against the spread?",
+                          )
+                        }
+                      >
+                        {m[side]}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </>
       )}
       <details>
         <summary>Votes · {m.votes.length}</summary>
         {m.votes.map((v, i) => (
           <p key={i}>
-            {v.name} · {m[v.side]} · {v.wager ?? "No stake"}
+            {v.name} · {selection(v.price, m)} · {v.wager ?? "No stake"}
           </p>
         ))}
       </details>

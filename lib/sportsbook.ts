@@ -1,4 +1,4 @@
-import { GENESIS_STARTING_BANKROLL } from "./pickLedger";
+export const GENESIS_STARTING_BANKROLL = 500;
 
 export type Team = {
   name: string;

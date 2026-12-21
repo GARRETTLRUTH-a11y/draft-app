@@ -1,3 +1,4 @@
+import { gradePreview } from "./previewGrading";
 import { dueReminders } from "./roomReminders";
 import { writeOperations } from "./roomStore";
 import { saveArchive } from "./rankArchive";
@@ -24,7 +25,8 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
         ? getPause(scope, "newsroom").catch(() => -1)
         : Promise.resolve(0),
     ]);
-    if (scheduled && weeklyPause && bookPause && newsPause)
+
+    if (scheduled && weeklyPause && bookPause && newsPause && !scope.operations)
       return reply({ ok: true, paused: true });
     const checkedAt = new Date().toISOString();
     const snapshot = await readSnapshot(
@@ -52,10 +54,13 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
       }
     }
     // Both checks use the same read, but pausing one must leave the other operational.
-    if (scheduled && !bookPause) {
+    let patch = scope.operations?.data;
+    if (scheduled && (patch || !bookPause)) {
       try {
         const book = buildBook(room, snapshot, league);
-        if (book.fresh) {
+        // The commissioner can pause new bets or announcements without stranding existing tickets.
+        if (patch) patch = gradePreview(room, patch, book);
+        if (!bookPause && book.fresh) {
           const drafts = announcements(book);
           await getCache().set(bookKey(league, id, book.season), drafts, {
             ttl: 86400 * 4,
@@ -69,9 +74,22 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
         console.log("Genesis sportsbook drafts paused");
       }
     }
-    if (scheduled && weeklyPause)
-      return reply({ ok: true, weeklyPaused: true });
-    const view = buildWeeklyPreview(room, snapshot, league);
+    // Grades and due reminders share one conditional write.
+    const persist = async () => {
+      if (!scope.operations || !patch || patch === scope.operations.data)
+        return;
+      await writeOperations(scope, patch, scope.operations.etag).catch(() =>
+        console.log("Genesis preview changed, retrying on next check"),
+      );
+    };
+    if (scheduled && weeklyPause) {
+      await persist();
+      return reply({
+        ok: true,
+        weeklyPaused: true,
+        paused: !!(bookPause && newsPause),
+      });
+    }
     const key = weeklyKey(league, id);
     let background: Background | null = null;
     try {
@@ -80,20 +98,25 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
     } catch {
       /* Optional history */
     }
-    if (scheduled) {
-      if (scope.operations && room.reminders?.length) {
-        const { data, etag } = scope.operations;
-        const next = dueReminders(
-          data,
+    let view;
+    try {
+      view = buildWeeklyPreview(room, snapshot, league);
+    } catch (e) {
+      if (scheduled) await persist();
+      throw e;
+    }
+    if (scheduled && view && patch && room.reminders?.length) {
+      patch =
+        dueReminders(
+          patch,
           room.reminders,
           view.details.drafts,
           new Date(checkedAt),
-        );
-        if (next)
-          await writeOperations(scope, next, etag).catch(() =>
-            console.log("Genesis preview reminder deferred"),
-          );
-      }
+        ) ?? patch;
+    }
+    if (scheduled) await persist();
+
+    if (scheduled) {
       await getCache().set(key, recordCheck(view, checkedAt, background), {
         ttl: 86400 * 4,
       });

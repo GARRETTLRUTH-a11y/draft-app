@@ -1,3 +1,6 @@
+import { gradePreview } from "@/lib/previewGrading";
+import { overlay } from "@/lib/roomPreview";
+import { genesisBankrollRows } from "@/lib/pickLedger";
 import { getPause } from "@/lib/previewControls";
 import { getCache } from "@vercel/functions";
 import { withPreviewRoom, reply } from "@/lib/previewRoom";
@@ -21,6 +24,18 @@ export function GET(request: Request) {
     } catch {
       /* Drafts can be rebuilt from the current snapshot. */
     }
-    return reply({ ...book, automatic, picksPause, draftPause });
+    const p = scope.operations?.data;
+    const graded = p ? gradePreview(room, p, book) : null;
+    const standings = genesisBankrollRows(
+      graded && p !== graded ? overlay(room, graded) : room,
+    )
+      .filter((r) => !r.discordUserId.startsWith("test-"))
+      .map((r) => ({
+        name: r.discordUsername,
+        balance: r.bankroll,
+        pending: r.pendingWagers,
+        settled: r.settledWagers,
+      }));
+    return reply({ ...book, automatic, picksPause, draftPause, standings });
   });
 }

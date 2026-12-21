@@ -10,6 +10,8 @@ import {
 import { applyReview, ReviewError, teamKey } from "./dynasty";
 import { buildWeeklyPreview, type WeeklyView } from "./weeklyPreview";
 import { type readSnapshot } from "./readDynasty";
+import { gradePreview } from "./previewGrading";
+import { prices, offer, markets, type Market } from "./sportsbook";
 import { buildBook } from "./bookSnapshot";
 import {
   buildGenesisLine,
@@ -24,6 +26,9 @@ import {
 } from "./genesisPicks";
 import {
   saveGenesisPick,
+  tickets,
+  pickHistory,
+  balanceHistory,
   genesisBankrollRows,
   GENESIS_STARTING_BANKROLL,
 } from "./pickLedger";
@@ -53,6 +58,7 @@ export type Input = {
   scoreH?: number;
   side?: "away" | "home";
   stake?: number;
+  market?: Market;
   reason?: string;
   account?: string;
   confirm?: boolean;
@@ -69,21 +75,6 @@ function requireThat(
   message = "Check the selection and refresh the room.",
 ): asserts ok {
   if (!ok) throw new ReviewError(message);
-}
-function previewBoard(
-  room: SeasonData,
-  view: WeeklyView | null,
-  snap: Snapshot | null,
-  league: number,
-  now: number,
-) {
-  if (!view || !snap) return [];
-  try {
-    const book = buildBook(room, snap, league, now);
-    return book.fresh ? book.events : [];
-  } catch {
-    return [];
-  }
 }
 // A completed draft can exercise the full next-season flow. The current
 // season and its scheduled feeds always stay on the original room.
@@ -160,6 +151,16 @@ function workspace(
 ) {
   const iso = new Date(now).toISOString();
   let room = overlay(base, stored);
+  const book = (() => {
+    if (snap)
+      try {
+        return buildBook(room, snap, league, now);
+      } catch {
+        /* No trusted schedule. */
+      }
+    return null;
+  })();
+  if (book) stored = gradePreview(room, stored, book, now);
   let view: WeeklyView | null = null;
   let warning = "Dynasty unavailable. Only RTA check-ins are counted.";
   if (snap)
@@ -184,7 +185,7 @@ function workspace(
   const window = room.advanceWindow
     ? formatAdvanceWindow(room.advanceWindow)
     : "Not set";
-  const events = previewBoard(room, view, snap, league, now);
+  const events = book?.fresh ? book.events : [];
   const games = view?.details.games ?? [];
   const all = room.genesisPicks?.matchups ?? [];
   const matches = all.filter(
@@ -301,6 +302,15 @@ function workspace(
       sameMatch(m, season, e.week + 1, e.away.name, e.home.name),
     );
     const aFirst = event && teamKey(m.awayTeam) === teamKey(event.away.name);
+    const marketLine =
+      event?.status === "scheduled" && event.line && view && current(m)
+        ? prices(
+            aFirst ? event.away : event.home,
+            aFirst ? event.home : event.away,
+            m.neutral,
+            m.awayLine,
+          )
+        : null;
     const score = event?.score
       ? aFirst
         ? event.score
@@ -316,6 +326,8 @@ function workspace(
       );
     return {
       key: digest(m.id),
+      marketLine,
+      autoGraded: m.gradedBy === "dynasty",
       away: m.awayTeam,
       home: m.homeTeam,
       stage: m.stage || formatWeekLabel(m.seasonWeek ?? stage),
@@ -331,7 +343,9 @@ function workspace(
           ? m.finalAwayScore + "–" + m.finalHomeScore
           : null,
       winner: m.atsWinner,
-      votes: Object.values(m.picks).map((p) => ({
+      votes: tickets(m).map((p) => ({
+        account: accountId(p.discordUserId),
+        price: p.price,
         name: p.discordUsername,
         side: p.side,
         wager: p.wager,
@@ -406,6 +420,7 @@ function workspace(
       .reverse(),
     ledger: ledger.map((r) => ({
       key: accountId(r.discordUserId),
+      simulated: r.discordUserId.startsWith("test-"),
       name: r.discordUsername,
       balance: r.bankroll,
       available: r.availableBankroll,
@@ -741,22 +756,44 @@ function workspace(
           (r) => accountId(r.discordUserId) === input.account,
         );
         requireThat(user || coach);
-        const result = saveGenesisPick(room, match.id, {
-          side: input.side,
-          wager: input.stake,
-          discordUserId:
-            verifiedDiscord ?? user?.discordUserId ?? "test-" + coach!.id,
-          discordUsername: verifiedDiscord
-            ? coach!.name
-            : (user?.discordUsername ?? "Test · " + coach!.name),
-          team: user
-            ? all
-                .flatMap((m) => Object.values(m.picks))
-                .filter((p) => p.discordUserId === user.discordUserId && p.team)
-                .sort((a, b) => b.pickedAt.localeCompare(a.pickedAt))[0]?.team
-            : coach?.team,
-          pickedAt: iso,
-        });
+        const market = input.market === undefined ? "spread" : input.market;
+        requireThat(markets.includes(market), "Unknown market.");
+        // Only commissioner simulations on synthetic accounts can test an
+        // untimed manual spread. Every linked account requires a verified game.
+        if (verifiedDiscord || user || market !== "spread") {
+          requireThat(
+            ticket.marketLine &&
+              ticket.kickoff &&
+              Date.parse(ticket.kickoff) > now,
+            "A verified matchup and future kickoff are required.",
+          );
+        }
+        const selection = ticket.marketLine
+          ? offer(ticket.marketLine, market, input.side)
+          : undefined;
+        const result = saveGenesisPick(
+          room,
+          match.id,
+          {
+            side: input.side,
+            wager: input.stake,
+            discordUserId:
+              verifiedDiscord ?? user?.discordUserId ?? "test-" + coach!.id,
+            discordUsername: verifiedDiscord
+              ? coach!.name
+              : (user?.discordUsername ?? "Test · " + coach!.name),
+            team: user
+              ? all
+                  .flatMap(tickets)
+                  .filter(
+                    (p) => p.discordUserId === user.discordUserId && p.team,
+                  )
+                  .sort((a, b) => b.pickedAt.localeCompare(a.pickedAt))[0]?.team
+              : coach?.team,
+            pickedAt: iso,
+          },
+          selection,
+        );
         if (!result.ok) throw new ReviewError(result.error);
         const saved = result.seasonData.genesisPicks!;
         change.bankrollStartedAt = saved.bankrollStartedAt;
@@ -764,10 +801,7 @@ function workspace(
         update(placed);
         post(
           "Pick recorded",
-          match.threadName +
-            " · " +
-            Object.keys(placed.picks).length +
-            " tickets",
+          match.threadName + " · " + tickets(placed).length + " tickets",
         );
         break;
       }
@@ -832,8 +866,27 @@ function workspace(
           ? (row?.availableBankroll ?? GENESIS_STARTING_BANKROLL)
           : null,
         pending: row?.pendingWagers ?? 0,
+        balance: discord ? (row?.bankroll ?? GENESIS_STARTING_BANKROLL) : null,
+        net: row?.profitLoss ?? 0,
+        bonus: row?.winBonuses ?? 0,
+        activity: discord ? balanceHistory(room, discord) : [],
+        history: discord ? pickHistory(all, discord) : [],
         lines: ticketList.map(
-          ({ key, away, home, display, status, kickoff, final, winner }, i) => {
+          (
+            {
+              key,
+              away,
+              home,
+              display,
+              status,
+              kickoff,
+              final,
+              winner,
+              marketLine,
+              autoGraded,
+            },
+            i,
+          ) => {
             const pick = discord ? matches[i].picks[discord] : undefined;
             return {
               key,
@@ -844,6 +897,13 @@ function workspace(
               kickoff,
               final,
               winner,
+              marketLine,
+              autoGraded,
+              mine: discord
+                ? tickets(matches[i])
+                    .filter((p) => p.discordUserId === discord)
+                    .map((p) => ({ price: p.price, stake: p.wager }))
+                : [],
               pick: pick ? { side: pick.side, wager: pick.wager } : null,
             };
           },

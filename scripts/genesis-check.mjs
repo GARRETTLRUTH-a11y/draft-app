@@ -117,6 +117,64 @@ async function check() {
     const run = (patch) => roomConsole(scope.room, patch, board, snap, id);
     const current = run(state.data);
     const d = current.data;
+    // Simulate all three markets on a disposable copy. Never place a
+    // test ticket in a saved account, open a real line, or send a message.
+    try {
+      const sim = d.proposed.length
+        ? run(current.apply({ action: "openAll" }))
+        : current;
+      const line = sim.data.lines.find(
+        (g) => g.status === "open" && g.marketLine,
+      );
+      let holds = null;
+      if (line) {
+        const testUser = "test-preflight";
+        let trial = line.kickoff
+          ? sim
+          : run(
+              sim.apply({
+                action: "kickoff",
+                game: line.key,
+                value: new Date(Date.now() + 3600000).toISOString(),
+              }),
+            );
+        for (const market of ["spread", "moneyline", "total"]) {
+          trial = run(
+            trial.apply(
+              {
+                action: "pick",
+                player: d.coaches[0].id,
+                market,
+                side: "away",
+                game: line.key,
+                stake: 10,
+              },
+              testUser,
+            ),
+          );
+        }
+        const book = trial.ownBook(testUser);
+        holds =
+          book.pending === 30 &&
+          book.available === 470 &&
+          book.history.length === 3;
+      }
+      console.log(
+        "Genesis unified markets " +
+          JSON.stringify({
+            priced: sim.data.lines.filter((g) => !!g.marketLine).length,
+            sharedHold: holds,
+            confirmed: d.lines.filter(
+              (g) => g.status === "open" && g.marketLine,
+            ).length,
+            withKickoff: d.lines.filter(
+              (g) => g.status === "open" && g.marketLine && g.kickoff,
+            ).length,
+          }),
+      );
+    } catch {
+      console.log("Genesis unified markets need review");
+    }
     const pending = d.coaches.find((c) => !c.rta && !c.issue && !c.ea);
     const checked = pending
       ? run(current.apply({ action: "discordReady", player: pending.id }))

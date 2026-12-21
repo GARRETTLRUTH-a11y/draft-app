@@ -1572,10 +1572,17 @@ test("Private picks use the linked play-money balance, enforce locks and settle 
   const a = f.room.players[0],
     b = f.room.players[1];
   const original = structuredClone(f.room);
-  const line = run(
+  const opened = run(
     run().apply({ action: "open", away: "Baylor", home: "LSU", line: -3.5 }),
   );
-  const game = line.data.lines[0].key;
+  const game = opened.data.lines[0].key;
+  const line = run(
+    opened.apply({
+      action: "kickoff",
+      game,
+      value: new Date(now + 3600000).toISOString(),
+    }),
+  );
   const pick = { action: "pick", side: "home", stake: 25, game };
   assert.throws(() => coachChange(line, a, first, true, pick, now));
   assert.throws(() =>
@@ -1648,4 +1655,180 @@ test("Coach API is disabled outside the exact preview and requires a signed-in u
   } finally {
     process.env = old;
   }
+});
+
+import { gradePreview } from "../lib/previewGrading";
+import { profit as marketProfit } from "../lib/sportsbook";
+function bookSession() {
+  const { f, run, now } = operations();
+  const opened = run(
+    run().apply({ action: "open", away: "Baylor", home: "LSU", line: -3.5 }),
+  );
+  const game = opened.data.lines[0].key;
+  const kickoff = new Date(now + 60000).toISOString();
+  const timed = opened.apply({ action: "kickoff", game, value: kickoff });
+  const a = f.room.players[0];
+  const place = (
+    p: typeof timed,
+    market: string,
+    side = "away",
+    stake = 25,
+    time = now,
+  ) =>
+    coachChange(
+      run(p, time),
+      a,
+      first,
+      false,
+      { action: "pick", market, game, side, stake },
+      time,
+    );
+  return { f, run, now, opened, game, kickoff, timed, a, place };
+}
+test("One verified account holds all markets and persists private ticket prices across refreshes", () => {
+  const { run, timed, game, place, now, f } = bookSession();
+  const start = run(timed).data.lines[0].marketLine!;
+  const one = place(timed, "moneyline");
+  const two = place(one, "total", "home");
+  const three = place(two, "spread");
+  const saved = JSON.parse(JSON.stringify(three));
+  const read = run(saved).ownBook(first.discord);
+  assert.equal(read.available, 425);
+  assert.equal(read.pending, 75);
+  assert.equal(read.balance, 500);
+  assert.equal(read.history.length, 3);
+  assert.deepEqual(read.history.map((t) => t.price.market).sort(), [
+    "moneyline",
+    "spread",
+    "total",
+  ]);
+  assert.equal(run(saved).data.ledger.length, 1);
+  assert.equal(run(saved).ownBook(second.discord).history.length, 0);
+  assert.throws(() => place(one, "moneyline", "home"), /already/);
+  assert.throws(() => place(two, "spread", "home", 451), /exceeds/);
+  assert.throws(() => place(one, "total", "home", 1, now + 60000));
+  assert.throws(() => place(timed, "parlay"));
+  assert.throws(() =>
+    coachChange(
+      run(timed),
+      f.room.players[0],
+      first,
+      false,
+      {
+        action: "pick",
+        market: "moneyline",
+        game,
+        side: "away",
+        odds: 999,
+        stake: 1,
+      },
+      now,
+    ),
+  );
+  f.standings.data[0].offense = 75;
+  assert.equal(
+    run(saved)
+      .ownBook(first.discord)
+      .history.find((t) => t.price.market === "total")?.price.points,
+    start.total,
+  );
+  const closed = run(saved).apply({
+    action: "final",
+    game,
+    scoreA: 28,
+    scoreH: 25,
+  });
+  const book = run(closed).ownBook(first.discord);
+  assert.equal(book.pending, 0);
+  assert.equal(book.net, marketProfit(25, start.awayML)); // spread loses, under wins
+  assert.equal(book.activity.length, 4);
+  assert.equal(book.activity[0].balance, book.balance);
+  assert.equal(book.bonus, 25);
+  assert.equal(book.available, 525 + book.net);
+  assert.deepEqual(run(closed).ownBook(first.discord), book);
+});
+test("No late or unverified coach wagers. Voids return every stake and pushes release credits", () => {
+  const { f, game, opened, a, now, place, timed, run } = bookSession();
+  for (const market of ["moneyline", "spread", "total"]) {
+    assert.throws(() =>
+      coachChange(
+        opened,
+        a,
+        first,
+        false,
+        { action: "pick", game, side: "away", market, stake: 1 },
+        now,
+      ),
+    );
+    assert.throws(() => place(timed, market, "home", 50, now + 86400001));
+  }
+  const wagers = place(
+    place(place(timed, "total"), "moneyline", "home"),
+    "spread",
+    "home",
+  );
+  const voided = run(run(wagers).apply({ action: "void", game })).ownBook(
+    first.discord,
+  );
+  assert.equal(voided.available, 500);
+  assert.ok(voided.history.every((t) => t.result === "void"));
+  const lock = run(timed).apply({ action: "lock", game });
+  assert.throws(() => place(lock, "moneyline"));
+  const tie = structuredClone(wagers);
+  tie.games[0].marketPicks![0].price.points = 50;
+  const graded = run(
+    run(tie).apply({ action: "final", game, scoreA: 20, scoreH: 30 }),
+  ).ownBook(first.discord);
+  assert.equal(
+    graded.history.find((t) => t.price.market === "total")?.result,
+    "push",
+  );
+  assert.equal(
+    graded.net,
+    25 + marketProfit(25, run(timed).data.lines[0].marketLine!.homeML),
+  );
+  f.schedule.data[0].home.user_id = 444;
+  assert.throws(() => place(timed, "moneyline"));
+});
+test("An EA final settles all markets once after rollover and ambiguous results stay pending", () => {
+  const { f, run, place, timed, now } = bookSession();
+  const wagers = place(
+    place(place(timed, "moneyline", "home"), "total"),
+    "spread",
+  );
+  const advanced = run(wagers).apply({ action: "advance", confirm: true });
+  const match = f.schedule.data[0];
+  match.played = true;
+  match.away.score = 31;
+  match.home.score = 28;
+  const read = (state: typeof advanced) => overlay(f.room, state);
+  const grade = (state: typeof advanced) =>
+    gradePreview(read(state), state, buildBook(read(state), f, 4242, now), now);
+  const before = structuredClone(f.room);
+  const graded = grade(advanced);
+  assert.equal(graded.games[0].gradedBy, "dynasty");
+  assert.equal(graded.games[0].atsWinner, "home");
+  assert.equal(grade(graded), graded);
+  assert.equal(run(graded).ownBook(first.discord).net, -25);
+  assert.equal(run(advanced).ownBook(first.discord).pending, 0);
+  assert.equal(run(advanced).ownBook(first.discord).history.length, 3);
+  assert.deepEqual(f.room, before);
+  match.home.score = 39;
+  const corrected = grade(graded);
+  assert.equal(grade(corrected), corrected);
+  assert.equal(run(corrected).ownBook(first.discord).bonus, 0);
+  // The home underdog pays +137. The spread loss and over win cancel.
+  assert.equal(
+    run(corrected).ownBook(first.discord).net,
+    marketProfit(25, 137),
+  );
+  match.home.score = 28;
+  const bad = structuredClone(match);
+  bad.home.score = 12;
+  f.schedule.data.push(bad);
+  assert.equal(grade(advanced), advanced);
+  assert.equal(run(advanced).ownBook(first.discord).pending, 75);
+  f.schedule.data.pop();
+  match.home.score = 31;
+  assert.equal(grade(advanced), advanced);
 });

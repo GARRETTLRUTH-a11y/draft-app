@@ -106,32 +106,59 @@ export function overlay(base: SeasonData, p: Patch) {
   if (p.games.length) {
     const matches = [...(room.genesisPicks?.matchups ?? [])];
     for (const g of p.games) {
-      const index = matches.findIndex((m) => m.id === g.id);
+      let index = matches.findIndex((m) => m.id === g.id);
       if (index < 0) {
-        if (
-          matches.some((m) =>
-            sameMatch(m, g.seasonYear, g.seasonWeek!, g.awayTeam, g.homeTeam),
-          )
-        )
+        const same = matches.findIndex((m) =>
+          sameMatch(m, g.seasonYear, g.seasonWeek!, g.awayTeam, g.homeTeam),
+        );
+        if (same < 0) {
+          matches.push(g);
           continue;
-        matches.push(g);
-      } else {
-        const live = matches[index];
+        }
+        // Preserve tickets if a confirmed room game arrives after a preview line.
+        if (!g.marketPicks?.length && !Object.keys(g.picks).length) continue;
+        const original = matches[same];
         if (
-          live.status === "settled" ||
-          live.status === "voided" ||
-          live.awayLine !== g.awayLine
+          original.awayTeam === g.awayTeam &&
+          original.homeTeam === g.homeTeam
         )
-          continue;
-        matches[index] = {
-          ...g,
-          status:
-            live.status === "locked" && g.status === "open"
-              ? "locked"
-              : g.status,
-          picks: { ...g.picks, ...live.picks },
-        };
+          index = same;
+        else continue;
       }
+      const live = matches[index];
+      const final = live.status === "settled" || live.status === "voided";
+      const earlier =
+        live.scheduledKickoffAt &&
+        (!g.scheduledKickoffAt ||
+          Date.parse(live.scheduledKickoffAt) <
+            Date.parse(g.scheduledKickoffAt));
+      if (
+        live.awayLine !== g.awayLine &&
+        !g.marketPicks?.length &&
+        !Object.keys(g.picks).length
+      )
+        continue;
+      const keepLine = live.awayLine !== g.awayLine;
+      matches[index] = {
+        ...(final ? live : g),
+        id: g.id,
+        scheduledKickoffAt: earlier
+          ? live.scheduledKickoffAt
+          : g.scheduledKickoffAt,
+        marketPicks: g.marketPicks,
+        status: final
+          ? live.status
+          : (keepLine || live.status === "locked") && g.status === "open"
+            ? "locked"
+            : g.status,
+        picks: {
+          ...g.picks,
+          ...live.picks,
+          ...Object.fromEntries(
+            Object.entries(g.picks).filter(([, p]) => p.lockedPrice),
+          ),
+        },
+      };
     }
     room = {
       ...room,

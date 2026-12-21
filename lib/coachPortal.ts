@@ -1,3 +1,4 @@
+import type { Market } from "./sportsbook";
 import { ReviewError, teamKey } from "./dynasty";
 import type { roomConsole, Input } from "./roomConsole";
 import type { SeasonPlayer } from "./season";
@@ -46,6 +47,14 @@ export function coachView(
     me,
     paused,
     book: run.ownBook(discord),
+    standings: d.ledger
+      .filter((r) => !r.simulated)
+      .map(({ name, balance, settled }) => ({ name, balance, settled })),
+    proposed: d.proposed.map(({ away, home, display }) => ({
+      away,
+      home,
+      display,
+    })),
     board: {
       title: board.title,
       turns,
@@ -64,7 +73,13 @@ export type CoachView = ReturnType<typeof coachView>;
 export type CoachAction =
   | { action: "ready" }
   | { action: "request"; value: string; reason: string }
-  | { action: "pick"; game: string; side: "away" | "home"; stake: number }
+  | {
+      action: "pick";
+      market?: Market;
+      game: string;
+      side: "away" | "home";
+      stake: number;
+    }
   | { action: "select"; value: string };
 export type Change =
   CoachAction | { action: "grant" | "remove"; player: number; code: string };
@@ -128,7 +143,7 @@ export function coachChange(
     }
     case "pick":
       if (
-        !allowed("game", "side", "stake") ||
+        !allowed("game", "side", "stake", "market") ||
         !account.discord ||
         paused ||
         typeof game !== "string" ||
@@ -137,7 +152,7 @@ export function coachChange(
         (side !== "home" && side !== "away")
       )
         return reject();
-      Object.assign(input, { action, game, side, stake });
+      Object.assign(input, { action, game, side, stake, market: body.market });
       break;
     case "select":
       if (

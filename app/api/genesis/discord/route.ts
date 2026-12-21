@@ -20,10 +20,14 @@ import type { SeasonData } from "@/lib/season";
 // production key fallback or ambient commissioner privilege.
 export async function POST(request: Request) {
   const env = process.env;
+  const app = env.GENESIS_TEST_DISCORD_APPLICATION_ID?.trim();
   const key = env.GENESIS_TEST_DISCORD_PUBLIC_KEY?.trim(),
     guild = env.GENESIS_TEST_DISCORD_GUILD_ID?.trim();
   if (
     !isGenesisPreview() ||
+    !app ||
+    !/^\d{16,20}$/.test(app) ||
+    app === env.DISCORD_APPLICATION_ID?.trim() ||
     !key ||
     key.toLowerCase() === env.DISCORD_PUBLIC_KEY?.trim().toLowerCase() ||
     !guild ||
@@ -40,6 +44,7 @@ export async function POST(request: Request) {
     return reply({}, 400);
   }
   if (event?.type === 1) return reply({ type: 1 });
+  if (event?.application_id !== app) return reply({}, 403);
   const user = event?.member?.user?.id;
   if (!user || event.guild_id !== guild || !/^\d{16,20}$/.test(event.id))
     return reply({}, 403);

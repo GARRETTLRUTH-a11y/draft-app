@@ -7,6 +7,7 @@ import type { Patch } from "./roomPreview";
 export type Interaction = {
   id: string;
   type: number;
+  application_id?: string;
   guild_id?: string;
   member?: { user?: { id: string } };
   data?: {

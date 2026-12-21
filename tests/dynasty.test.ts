@@ -2005,6 +2005,7 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
       const ts = String(Math.floor(Date.now() / 1000) - age);
       const body = JSON.stringify({
         type,
+        application_id: "123456789012345679",
         guild_id: "other",
         member: { user: { id: "123456789012345678" } },
       });
@@ -2026,6 +2027,7 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
       VERCEL_ENV: "production",
       VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
       GENESIS_TEST_DISCORD_PUBLIC_KEY: key,
+      GENESIS_TEST_DISCORD_APPLICATION_ID: "123456789012345679",
       GENESIS_TEST_DISCORD_GUILD_ID: "123456789012345678",
     });
     assert.equal((await send()).status, 404);
@@ -2034,6 +2036,9 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
     assert.equal((await send(1, 500)).status, 401);
     assert.deepEqual(await (await send()).json(), { type: 1 });
     assert.equal((await send(3)).status, 403);
+    process.env.DISCORD_APPLICATION_ID = "123456789012345679";
+    assert.equal((await send()).status, 404);
+    delete process.env.DISCORD_APPLICATION_ID;
     process.env.DISCORD_PUBLIC_KEY = key;
     assert.equal((await send()).status, 404);
   } finally {

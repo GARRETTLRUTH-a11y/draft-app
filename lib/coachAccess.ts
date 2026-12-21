@@ -85,7 +85,8 @@ export async function rosterLinks(
     .from("season_participants")
     .select("user_id,player_name")
     .eq("season_id", id);
-  if (error || !people?.length) return [];
+  if (error) throw Error("Season roster unavailable");
+  if (!people?.length) return [];
   const { data: links, error: problem } = await admin
     .from("discord_links")
     .select("user_id,discord_user_id")
@@ -93,7 +94,7 @@ export async function rosterLinks(
       "user_id",
       people.map((p) => p.user_id),
     );
-  if (problem) return [];
+  if (problem) throw Error("Discord links unavailable");
   const matched = room.players.flatMap((p) => {
     const matches = people.filter((m) => m.player_name === p.name);
     if (
@@ -102,7 +103,14 @@ export async function rosterLinks(
     )
       return [];
     const uid = matches[0].user_id;
-    const discord = links?.find((l) => l.user_id === uid)?.discord_user_id;
+    const records = links?.filter((l) => l.user_id === uid) ?? [];
+    if (
+      !uid ||
+      people.filter((m) => m.user_id === uid).length !== 1 ||
+      records.length > 1
+    )
+      return [];
+    const discord = records[0]?.discord_user_id;
     if (discord !== undefined && !validDiscord(discord)) return [];
     return [
       {
@@ -110,6 +118,7 @@ export async function rosterLinks(
         player: p.id,
         code: identity(id, uid, discord).code,
         discord: !!discord,
+        source: discord ? ("Bot link" as const) : ("Season only" as const),
       },
     ];
   });
@@ -121,11 +130,18 @@ export async function rosterLinks(
           if (data.user && data.user.id === uid) {
             const account = await resolveIdentity(admin, id, data.user);
             if (account.discord)
-              return { ...link, code: account.code, discord: true };
+              return {
+                ...link,
+                code: account.code,
+                discord: true,
+                source: "Discord sign-in" as const,
+              };
+            return link;
           }
         } catch {
-          /* Leave unverified accounts on their season pairing. */
+          // Keep the existing season pairing, but distinguish failed verification.
         }
+        return { ...link, source: "Check account" as const };
       }
       return link;
     }),

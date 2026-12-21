@@ -1,3 +1,5 @@
+import { checkBackup } from "../lib/launchBackup.ts";
+import { launchRoster, checkBot } from "../lib/launchRoster.ts";
 import { registerTestCommands } from "../lib/testCommands.ts";
 import { rehearse } from "../lib/weekRehearsal.ts";
 import { discordAudit } from "../lib/coachAccess.ts";
@@ -59,6 +61,21 @@ async function check() {
     .eq("id", env.GENESIS_ROOM_ID)
     .maybeSingle();
   if (!row?.season_data) return console.log("Genesis preview room unavailable");
+  const scopeForLaunch = {
+    id: env.GENESIS_ROOM_ID,
+    league: id,
+    room: row.season_data,
+  };
+  try {
+    const backup = await checkBackup(
+      admin,
+      { ...scopeForLaunch, owner: row.user_id },
+      true,
+    );
+    console.log("Genesis backup " + JSON.stringify(backup));
+  } catch {
+    console.log("Genesis backup unavailable — hold release");
+  }
   try {
     const room = row.season_data;
     const board = await loadBoard(admin, row.user_id, room);
@@ -91,6 +108,44 @@ async function check() {
           participants: bindings.length,
           discord: bindings.filter((b) => b.discord).length,
           roster: row.season_data.players.length,
+        }),
+    );
+    const [state, bot] = await Promise.all([
+      readOperations(scopeForLaunch),
+      checkBot(),
+    ]);
+    const { rows } = launchRoster(
+      row.season_data,
+      state.data,
+      bindings,
+      bot,
+      state.etag,
+    );
+    console.log(
+      "Genesis launch " +
+        JSON.stringify({
+          botRoute: bot?.endpoint ?? null,
+          originalRoles: rows.filter((r) => r.mapping === "Original room")
+            .length,
+          previewOnly: rows
+            .filter((r) => r.mapping === "Preview only")
+            .map((r) => r.team),
+          botLinks: rows.filter((r) => r.source === "Bot link").length,
+          eligible: rows.filter((r) => r.eligible).length,
+          checked: rows
+            .filter(
+              (r) =>
+                ["LSU", "SMU"].includes(r.team) ||
+                !r.linked ||
+                r.mapping !== "Original room",
+            )
+            .map(({ team, source, mapping, access, history }) => ({
+              team,
+              source,
+              mapping,
+              access,
+              history,
+            })),
         }),
     );
   } catch {

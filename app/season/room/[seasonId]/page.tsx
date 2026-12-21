@@ -5669,6 +5669,7 @@ export default function SeasonRoomPage() {
 
         {showCommissionerControls && (
           <section className="rounded-3xl border-2 border-amber-400/30 bg-amber-400/[0.04] p-6">
+            {genesis&&weekTools?<Link className="font-bold text-amber-300" href="/commissioner#coaches">Manage coaches &amp; job history →</Link>:<>
             <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-amber-300">
               🧳 Coaching Job Changes
               <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-amber-200">
@@ -5792,6 +5793,7 @@ export default function SeasonRoomPage() {
               If the destination already exists as an unclaimed season slot, RTA reuses that team and preserves its team ratings. A team already claimed by another user cannot be selected until that claim is moved or released.
             </p>
 
+            </>}
             <div className="mt-6 border-t border-amber-400/20 pt-6">
               <h3 className="text-lg font-black">Change a Team&apos;s Conference</h3>
               <p className="mt-2 text-sm text-slate-400">
@@ -5898,6 +5900,7 @@ export default function SeasonRoomPage() {
         {showCommissionerControls && (
           <section className="rounded-3xl border-2 border-cyan-400/30 bg-cyan-500/[0.05] p-6">
             <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-cyan-300">
+              <span id="team-roles" />
               🏷️ Discord Team Roles
               <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-cyan-200">
                 Only you can see this
@@ -6099,7 +6102,8 @@ export default function SeasonRoomPage() {
                           {showCommissionerControls && (
                             <td className="py-2 pr-4">
                               <div className="flex flex-wrap gap-2">
-                                {!inSeason && (
+                                {genesis&&weekTools&&<Link className="text-xs font-bold text-amber-300" href="/commissioner#coaches">Manage coaches</Link>}
+                                {!inSeason && !(genesis&&weekTools) && (
                                   <button
                                     onClick={() => addTeamToSeason(team.name)}
                                     disabled={isSaving}
@@ -6118,7 +6122,7 @@ export default function SeasonRoomPage() {
                                     Release Claim
                                   </button>
                                 )}
-                                {inSeason && (
+                                {inSeason && !(genesis&&weekTools) && (
                                   <button
                                     onClick={() => removePlayer(player!)}
                                     disabled={isSaving}

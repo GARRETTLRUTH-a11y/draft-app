@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -120,6 +121,15 @@ export function Contacts() {
           </div>
           <div>
             <small className={r.platform === "Xbox" ? "gc-xbox" : "gc-ps"}>
+              {r.platform && (
+                <Image
+                  unoptimized
+                  src={r.platform === "Xbox" ? "/xbox.svg" : "/playstation.svg"}
+                  width={22}
+                  height={20}
+                  alt=""
+                />
+              )}
               {r.platform === "PS"
                 ? "PlayStation"
                 : r.platform ||

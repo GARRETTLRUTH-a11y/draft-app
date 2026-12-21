@@ -1,3 +1,4 @@
+import { previousCoach } from "./coachAt";
 import { cpuAt } from "./autopilot";
 import { teamKey, weekNumber } from "./dynasty";
 import type { readSnapshot } from "./readDynasty";
@@ -124,6 +125,13 @@ export function lineEvidence(
       const id = fixture(r);
       api.add(id);
       const human = (side: typeof g.away) => {
+        const previous = previousCoach(room, side.team, year, week);
+        if (previous !== undefined)
+          return (
+            !!previous &&
+            side.user_id >= 0 &&
+            name(side.user_name) !== "pc-sync-01"
+          );
         const ms = snap.members.data.filter(
           (m) => m.team_key === side.team_key && m.user_id >= 0,
         );
@@ -136,7 +144,10 @@ export function lineEvidence(
         );
       };
       const cpu = (s: typeof g.away) =>
-        s.user_id === -1 && (!owner(s.team) || cpuAt(room, s.team, week + 1));
+        s.user_id === -1 &&
+        (!owner(s.team) ||
+          previousCoach(room, s.team, year, week) === null ||
+          cpuAt(room, s.team, week + 1));
       if (
         g.played !== true ||
         g.home.team_key === g.away.team_key ||
@@ -211,6 +222,9 @@ export function lineEvidence(
     const age = year - r.year;
     const coach = (team: string, provided?: string) => {
       if (!age && r.week !== null && cpuAt(room, team, r.week + 1)) return "";
+      const prior =
+        r.week === null ? undefined : previousCoach(room, team, r.year, r.week);
+      if (prior !== undefined) return prior ? name(prior) : "";
       const id = name(provided);
       if (
         /^(?:cpu[*]?|unknown|n\/?a|none|null|pc-sync-01|user|vacant|\d{12,})$|[<>@]/i.test(

@@ -211,7 +211,20 @@ export type ReminderSchedule = {
   lastSentDate?: string | null;
 };
 
+export type CoachEvent = {
+  action: "add" | "move" | "delete";
+  player: number;
+  name: string;
+  from: string | null;
+  to: string | null;
+  year: number;
+  stage: number;
+  label: string;
+  at: string;
+  afterFinal: boolean;
+};
 export type SeasonData = {
+  coachEvents?: CoachEvent[];
   cpuTerms?: { team: string; season: number; from: number; until?: number }[];
   dynastyWeek?: DynastyWeek;
   seasonTitle: string;

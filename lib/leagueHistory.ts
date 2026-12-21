@@ -1,3 +1,4 @@
+import { previousCoach } from "./coachAt";
 import { cpuAt } from "./autopilot";
 import { teamKey, weekNumber, ReviewError } from "./dynasty";
 import { inaugural, type HistorySource } from "./historySource";
@@ -159,6 +160,13 @@ export function leagueHistory(
         continue;
       const a = side(g.away),
         b = side(g.home);
+      for (const side of [a, b]) {
+        const prior = previousCoach(room, side.team, yr, w);
+        if (prior !== undefined && side.human) {
+          side.coach = prior;
+          side.human = !!prior;
+        }
+      }
       if (yr === room.seasonYear)
         for (const school of [a, b])
           if (cpuAt(room, school.team, w + 1)) {
@@ -167,7 +175,12 @@ export function leagueHistory(
           }
       if (
         yr === season &&
-        ![a, b].some((t) => t.human && current.has(teamKey(t.team)))
+        ![a, b].some(
+          (t) =>
+            t.human &&
+            (current.has(teamKey(t.team)) ||
+              !!previousCoach(room, t.team, yr, w)),
+        )
       )
         continue;
       add({

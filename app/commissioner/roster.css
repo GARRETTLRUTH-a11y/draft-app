@@ -1,0 +1,93 @@
+.genesis .gr-roster fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.genesis .gr-roster article,
+.gr-roster .gr-log,
+.gr-roster form,
+.gr-id,
+.gr-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.genesis .gr-roster article,
+.gr-roster .gr-log,
+.gr-roster form {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 15px 0;
+  border-top: 1px solid #38393a;
+}
+.genesis .gr-roster article form {
+  padding: 0;
+  border: 0;
+}
+.gr-roster form :is(input, select) {
+  min-width: 0;
+  flex: 1 1 165px;
+  max-width: 100%;
+  background: #101113;
+  color: #fff;
+  padding: 12px;
+  border: 1px solid #48494d;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.genesis .gr-roster small {
+  display: block;
+  color: #bdbfc7;
+}
+.gr-roster a,
+.gr-roster summary {
+  color: var(--gold);
+  font-weight: 700;
+  cursor: pointer;
+}
+.genesis .gr-roster button:not(.wp-main) {
+  background: #202124;
+  border: 1px solid #414245;
+  color: white;
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.genesis .gr-roster button.gr-remove {
+  color: #ffaaa5;
+  border-color: #633835;
+}
+.gr-roster .wp-row {
+  margin: 14px 0;
+}
+.gr-roster .gr-actions {
+  flex-wrap: wrap;
+}
+.gr-roster .wp-alert,
+.gr-roster .wp-receipt {
+  position: sticky;
+  top: 12px;
+  z-index: 2;
+  background: #191a1d;
+}
+@media (max-width: 650px) {
+  .gd-modes {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .gr-actions,
+  .gr-roster form {
+    width: 100%;
+  }
+  .gr-actions button,
+  .gr-roster form button {
+    flex: auto;
+  }
+  .gr-roster .gr-actions {
+    gap: 6px;
+    font-size: 14px;
+  }
+}

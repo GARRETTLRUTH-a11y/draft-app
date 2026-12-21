@@ -1,3 +1,5 @@
+import {previousCoach} from "./coachAt";
+import {weekNumber} from "./dynasty";
 import { coachForm, lineEvidence, type LineSnapshot } from "./lineForm";
 import type {
   GenesisHistoricalGame,
@@ -718,6 +720,11 @@ function settledMatchupHistoryGame(
     return null;
   }
 
+  const coachFor=(team:string)=>{
+    const w=matchup.seasonWeek!=null?matchup.seasonWeek-1:weekNumber(matchup.stage||"",matchup.seasonYear);
+    const old=w===null?undefined:previousCoach(seasonData,team,matchup.seasonYear,w);
+    return old===undefined?playerForTeam(seasonData.players,team)?.name:old??undefined;
+  };
   const game: GenesisHistoricalGame = {
     id:
       matchup.sourceGameId ||
@@ -739,8 +746,8 @@ function settledMatchupHistoryGame(
     teamB: matchup.homeTeam,
     scoreB: matchup.finalHomeScore,
     gameType: "pvp",
-    playerA: playerForTeam(seasonData.players, matchup.awayTeam)?.name,
-    playerB: playerForTeam(seasonData.players, matchup.homeTeam)?.name,
+    playerA: coachFor(matchup.awayTeam),
+    playerB: coachFor(matchup.homeTeam),
   };
 
   return game;

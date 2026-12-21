@@ -145,3 +145,13 @@
     flex-basis: 100%;
   }
 }
+.gc-directory article small:is(.gc-ps, .gc-xbox) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.gc-directory article small img {
+  width: 22px;
+  height: 20px;
+  object-fit: contain;
+}

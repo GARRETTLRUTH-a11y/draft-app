@@ -39,3 +39,9 @@ test("Missing or conflicting coach matches never inherit another team's gamertag
   );
   assert.equal((await GET(new Request("https://example.org"))).status, 401);
 });
+
+test("A verified current Dynasty username matches the tag on a transferred coach, not the old school", () => {
+  const d = directory(room, new Map(), sample, new Map([["lsu", "TAG"]]));
+  assert.equal(d.rows[1].platform, "PS");
+  assert.equal(d.rows[1].zone, "Pacific");
+});

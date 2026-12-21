@@ -1,3 +1,5 @@
+import { teamKey } from "./dynasty";
+import { connectDynasty } from "./readDynasty";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SeasonData } from "./season";
 import { teamConferenceWithOverrides } from "./cfbTeams";
@@ -17,6 +19,7 @@ export function directory(
   room: SeasonData,
   handles: Map<number, string>,
   raw = process.env.GENESIS_COACH_DIRECTORY,
+  ea = new Map<string, string>(),
 ) {
   const list: Entry[] = JSON.parse(raw || "[]");
   if (
@@ -35,10 +38,18 @@ export function directory(
   const active = room.players.filter((p) => p.team?.trim());
   const matches = active.map((p) => {
     const discord = handles.get(p.id);
+    const tagName = ea.get(teamKey(p.team));
+    const same = (x: string, y: string) => {
+      const clean = (s: string) => key(s).replace(/[^a-z0-9]/g, "");
+      return (
+        key(x) === key(y) || (clean(x).length >= 4 && clean(x) === clean(y))
+      );
+    };
     const ids = list.filter(
       ([nickname, user, tag, , , ...aliases]) =>
-        (discord && key(discord) === key(user)) ||
-        [nickname, user, tag, ...aliases].some((n) => key(n) === key(p.name)),
+        (discord && same(discord, user)) ||
+        (tagName && same(tagName, tag)) ||
+        [nickname, user, tag, ...aliases].some((n) => same(n, p.name)),
     );
     return ids.length === 1 ? ids[0] : null;
   });
@@ -97,5 +108,36 @@ export async function liveDirectory(db: SupabaseClient, room: SeasonData) {
         handles.set(p.id, handle.trim());
     }
   }
-  return directory(room, handles);
+  const ea = new Map<string, string>();
+  try {
+    const league = Number(process.env.GENESIS_LEAGUE_ID);
+    const source = await connectDynasty(
+      league,
+      process.env.DYNASTY_API_KEY!.trim(),
+    );
+    const current = await source.api.listMembers({ period: "current" });
+    if (
+      current.league_id === league &&
+      current.data_version === source.league.data_version &&
+      current.period.id === source.league.data.current_period?.id &&
+      current.period.season === room.seasonYear
+    ) {
+      const users = current.data.filter(
+        (m) => m.user_id >= 0 && key(m.user_name) !== "pc-sync-01",
+      );
+      for (const m of users) {
+        const k = teamKey(m.team_name);
+        if (
+          k &&
+          users.filter(
+            (u) => teamKey(u.team_name) === k || u.user_id === m.user_id,
+          ).length === 1
+        )
+          ea.set(k, m.user_name);
+      }
+    }
+  } catch {
+    /* Directory still works during Dynasty outages. */
+  }
+  return directory(room, handles, undefined, ea);
 }

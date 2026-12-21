@@ -71,8 +71,8 @@ export async function resolveIdentity(
       .eq("discord_user_id", verified.discord)
       .maybeSingle();
     if (lookupError) throw Error("Discord lookup failed");
-    if (!legacy)
-      return { ...identity(room, user.id), discord: verified.discord };
+    if (legacy && legacy.user_id !== user.id)
+      throw new ReviewError("Discord account already linked elsewhere.");
   }
   return verified;
 }
@@ -94,7 +94,7 @@ export async function rosterLinks(
       people.map((p) => p.user_id),
     );
   if (problem) return [];
-  return room.players.flatMap((p) => {
+  const matched = room.players.flatMap((p) => {
     const matches = people.filter((m) => m.player_name === p.name);
     if (
       matches.length !== 1 ||
@@ -106,12 +106,30 @@ export async function rosterLinks(
     if (discord !== undefined && !validDiscord(discord)) return [];
     return [
       {
+        uid,
         player: p.id,
         code: identity(id, uid, discord).code,
         discord: !!discord,
       },
     ];
   });
+  return Promise.all(
+    matched.map(async ({ uid, ...link }) => {
+      if (!link.discord) {
+        try {
+          const { data } = await admin.auth.admin.getUserById(uid);
+          if (data.user && data.user.id === uid) {
+            const account = await resolveIdentity(admin, id, data.user);
+            if (account.discord)
+              return { ...link, code: account.code, discord: true };
+          }
+        } catch {
+          /* Leave unverified accounts on their season pairing. */
+        }
+      }
+      return link;
+    }),
+  );
 }
 export function fits(p: SeasonPlayer, g: Grant) {
   return (
@@ -165,41 +183,13 @@ export async function discordAudit(
   p: Patch,
 ) {
   const links = await rosterLinks(admin, id, room);
-  const missing = room.players.filter(
-    (c) => !links.find((l) => l.player === c.id)?.discord,
-  );
-  const { data: participants } = missing.length
-    ? await admin
-        .from("season_participants")
-        .select("user_id,player_name")
-        .eq("season_id", id)
-    : { data: [] };
-  return Promise.all(
-    room.players.map(async (c) => {
-      const link = links.find((l) => l.player === c.id);
-      let code = link?.discord ? link.code : undefined;
-      if (link && !code) {
-        const rows = participants?.filter((t) => t.player_name === c.name);
-        if (rows?.length === 1) {
-          try {
-            const { data } = await admin.auth.admin.getUserById(
-              rows[0].user_id,
-            );
-            if (!data.user || data.user.id !== rows[0].user_id)
-              throw Error("Missing account");
-            const account = await resolveIdentity(admin, id, data.user);
-            if (account.discord)
-              code = identity(id, data.user.id, account.discord).code;
-          } catch {
-            /* No verified fallback. */
-          }
-        }
-      }
-      return {
-        team: c.team || c.name,
-        linked: !!code,
-        approved: !!code && assigned(room, p, code)?.id === c.id,
-      };
-    }),
-  );
+  return room.players.map((c) => {
+    const link = links.find((l) => l.player === c.id);
+    const code = link?.discord ? link.code : undefined;
+    return {
+      team: c.team || c.name,
+      linked: !!code,
+      approved: !!code && assigned(room, p, code)?.id === c.id,
+    };
+  });
 }

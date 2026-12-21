@@ -2051,3 +2051,26 @@ test("Disposable week settles three markets and rolls over without changing the 
   assert.equal(JSON.stringify(f), before);
   assert.deepEqual(rehearse(f.room, original, f, 4242, now), report);
 });
+
+import { resolveIdentity } from "../lib/coachAccess";
+test("OAuth-only coaches use the Discord pairing and conflicting legacy accounts fail closed", async () => {
+  const user = {
+    id: "coach",
+    identities: [{ provider: "discord", user_id: "coach", id: first.discord }],
+  } as Parameters<typeof resolveIdentity>[2];
+  const admin = (conflict: boolean) => {
+    let index = 0;
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: async () => ({
+        data: index++ && conflict ? { user_id: "other" } : null,
+      }),
+    };
+    return { from: () => query } as unknown as Parameters<
+      typeof resolveIdentity
+    >[0];
+  };
+  assert.deepEqual(await resolveIdentity(admin(false), "test", user), first);
+  await assert.rejects(resolveIdentity(admin(true), "test", user));
+});

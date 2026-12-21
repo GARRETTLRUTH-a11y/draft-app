@@ -25,7 +25,7 @@ import { buildTeams } from "../lib/teamDashboard.ts";
 import { historySource } from "../lib/historySource.ts";
 import { connectDynasty, snapshotFrom } from "../lib/readDynasty.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
-import { ReviewError } from "../lib/dynasty.ts";
+import { ReviewError, teamKey, weekNumber } from "../lib/dynasty.ts";
 import { createClient } from "@supabase/supabase-js";
 import { Schedules, SchedulesApiError } from "@vercel/schedules";
 
@@ -181,6 +181,75 @@ async function check() {
   });
   const source = await connectDynasty(id, env.DYNASTY_API_KEY.trim());
   const snap = await snapshotFrom(source, true);
+  // Compare schedule dates and team opponents independently from the source
+  // period. Never log account IDs, user names or the full member response.
+  const year = snap.schedule.season;
+  const label = weekNumber(snap.league.data.season_text, year);
+  const schools = snap.members.data.filter(
+    (m) => m.user_id >= 0 && m.user_name.toLowerCase() !== "pc-sync-01",
+  );
+  const leagueSchools = new Set(schools.map((m) => m.team_key));
+  const games = snap.schedule.data.filter((g) => g.season === year);
+  const known = Array.from(
+    new Set(games.flatMap((g) => [g.home.team, g.away.team])),
+  ).sort((a, b) => b.length - a.length);
+  const opponent = (m) =>
+    known.find((t) => teamKey(m.opponent).includes(teamKey(t))) ?? null;
+  const baylor = schools.find((m) => teamKey(m.team_name) === "baylor");
+  console.log(
+    "Genesis week audit " +
+      JSON.stringify({
+        label,
+        version: snap.league.data_version,
+        membersWithOpponent: schools.filter((m) => m.opponent).length,
+        recognized: schools.filter(opponent).length,
+        baylorOpponent: baylor && opponent(baylor),
+        lastSync: snap.league.data.last_sync_at,
+        periods: (await source.api.listPeriods().catch(() => null))?.data
+          .filter((p) => p.season === year)
+          .slice(0, 6)
+          .map((p) => weekNumber(p.season_text, year)),
+      }),
+  );
+  for (const w of [0, 1, 2, 3, 4, 5]) {
+    const slate = games.filter((g) => weekNumber(g.displayed_week, year) === w);
+    const user = slate.filter(
+      (g) =>
+        leagueSchools.has(g.home.team_key) ||
+        leagueSchools.has(g.away.team_key),
+    );
+    const both = (g) =>
+      leagueSchools.has(g.home.team_key) && leagueSchools.has(g.away.team_key);
+    const matches = schools.filter((m) =>
+      user.some(
+        (g) =>
+          (g.home.team_key === m.team_key && g.away.team === opponent(m)) ||
+          (g.away.team_key === m.team_key && g.home.team === opponent(m)),
+      ),
+    );
+    console.log(
+      "Genesis week audit " +
+        JSON.stringify({
+          display: w,
+          index: [...new Set(slate.map((g) => g.week))],
+          all: slate.length,
+          final: slate.filter((g) => g.played).length,
+          user: user.length,
+          finished: user.filter((g) => g.played).length,
+          opponentsMatched: matches.length,
+          games: user
+            .filter(
+              (g) =>
+                both(g) ||
+                [g.away.team, g.home.team].some((t) => teamKey(t) === "baylor"),
+            )
+            .map(
+              (g) =>
+                g.away.team + " @ " + g.home.team + (g.played ? " FINAL" : ""),
+            ),
+        }),
+    );
+  }
   try {
     const scope = {
       room: row.season_data,

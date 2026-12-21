@@ -24,6 +24,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/launch"
     | "/api/genesis/preview"
     | "/api/genesis/recruiting"
+    | `/api/genesis/recruiting?week=${number}&classes=1`
     | "/api/genesis/teams"
     | "/api/genesis/sportsbook",
 ) {

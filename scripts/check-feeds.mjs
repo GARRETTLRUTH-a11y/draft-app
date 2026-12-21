@@ -1,4 +1,4 @@
-import { seedHouston, cpuAt } from "../lib/autopilot.ts";
+import { cpuAt } from "../lib/autopilot.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
 import { createHash } from "node:crypto";
 import { sportsCenterEdition } from "../lib/sportsCenterCard.ts";
@@ -32,15 +32,15 @@ export async function checkFeeds(room, env) {
     }
   };
   await check("CPU", () => {
-    const prospective = seedHouston(room);
-    const report = buildWeeklyPreview(prospective, snap, league);
-    return [
-      cpuAt(room, "Houston", room.currentWeek),
-      cpuAt(prospective, "Houston", room.currentWeek),
-      report.details.verified,
-      report.details.games.filter((g) => g.override).length,
-      prospective.genesisPicks?.matchups.filter((m) => m.cpuOnly).length,
-    ];
+    const report = buildWeeklyPreview(room, snap, league);
+    return {
+      active: room.players.filter((p) => cpuAt(room, p.team, room.currentWeek))
+        .length,
+      verified: report.details.verified,
+      reclassified: report.details.games.filter((g) => g.override).length,
+      affectedLines: room.genesisPicks?.matchups.filter((m) => m.cpuOnly)
+        .length,
+    };
   });
   await check("rankings", () => {
     const n = buildNews(room, snap, league);

@@ -1,4 +1,6 @@
 "use client";
+import { weekNumber } from "@/lib/dynasty";
+import type { ClassTable } from "@/lib/classMovement";
 import { ClassLeaders } from "@/components/ClassLeaders";
 import { SchoolName } from "@/components/School";
 import { RecruitStars } from "@/components/RecruitStars";
@@ -76,6 +78,30 @@ export function Center() {
     </>
   );
 }
+function ArchivedLeaders({ week, season }: { week: number; season: number }) {
+  const { result, busy, error, refresh } = useCommissionerFeed<{
+    season: number;
+    table: ClassTable | null;
+  }>(`/api/genesis/recruiting?week=${week}&classes=1`);
+  if (result?.season === season && result.table?.week === week)
+    return <ClassLeaders table={result.table} />;
+  if (error)
+    return (
+      <p role="status">
+        Couldn’t load class ranks.{" "}
+        <button type="button" onClick={() => void refresh()}>
+          Retry
+        </button>
+      </p>
+    );
+  return (
+    <p role="status">
+      {busy || !result
+        ? "Loading class rankings…"
+        : "No recruiting class snapshot for Week " + week + "."}
+    </p>
+  );
+}
 function Dashboard({ data: d }: { data: CenterResult }) {
   const member = useMemberView();
   const [tab, setTab] = useState<Tab>(
@@ -85,6 +111,17 @@ function Dashboard({ data: d }: { data: CenterResult }) {
     const w = new URLSearchParams(location.search).get("week");
     return w && /^(?:[0-9]|1[0-5])$/.test(w) ? "Week " + w : d.week;
   });
+  const currentWeek = weekNumber(d.week, d.season);
+  const selectedWeek = period ? weekNumber(period, d.season) : currentWeek;
+  const selected = d.tables?.find((t) => t.week === selectedWeek);
+  const archive =
+    member &&
+    selectedWeek !== null &&
+    currentWeek !== null &&
+    selectedWeek < currentWeek &&
+    (!selected ||
+      (selectedWeek < currentWeek - 1 &&
+        selected.rows.every((r) => r.change === null)));
   const changes = d.news.filter((n) => !period || n.period === period);
   const [school, setSchool] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("school");
@@ -360,7 +397,7 @@ function Dashboard({ data: d }: { data: CenterResult }) {
                 <span className="rc-rank">{rank(c.rank)}</span>
                 <div>
                   <b>
-                    <SchoolName name={c.name} />
+                    <SchoolName name={c.name} auto={c.auto} />
                   </b>
                   <small>
                     {c.conference} · {rank(c.conferenceRank)}
@@ -409,6 +446,12 @@ function Dashboard({ data: d }: { data: CenterResult }) {
                     d.week,
                     ...(d.tables ?? []).map((t) => "Week " + t.week),
                     ...d.news.map((n) => n.period),
+                    ...(member && currentWeek !== null && currentWeek <= 15
+                      ? Array.from(
+                          { length: currentWeek },
+                          (_, i) => "Week " + (currentWeek - 1 - i),
+                        )
+                      : []),
                     period,
                   ].filter(Boolean),
                 ),
@@ -417,13 +460,15 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               ))}
             </select>
           </div>
-          <ClassLeaders
-            table={
-              period
-                ? d.tables?.find((t) => "Week " + t.week === period)
-                : d.tables?.[0]
-            }
-          />
+          {archive ? (
+            <ArchivedLeaders
+              key={selectedWeek}
+              week={selectedWeek}
+              season={d.season}
+            />
+          ) : (
+            <ClassLeaders table={selected} />
+          )}
           {!changes.length && (
             <p className="rc-empty">
               No Genesis signings, flips or commitment changes for this period

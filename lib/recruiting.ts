@@ -1,7 +1,7 @@
 import { classTables, classLines } from "./classMovement";
 import { cpuAt } from "./autopilot";
 import type { RecruitEvent, RecruitingClass, Recruit } from "cfb27-dynasty";
-import { ReviewError, teamKey } from "./dynasty";
+import { ReviewError, teamKey, weekNumber } from "./dynasty";
 import type { recruitingFeeds } from "./readRecruiting";
 import type { SeasonData } from "./season";
 
@@ -226,7 +226,14 @@ export function buildCenter(
     .map((r) => player(r, lookup))
     .sort((a, b) => (a.rank || 99999) - (b.rank || 99999));
   const ranks = classes.data
-    .map((c) => classRow(c, lookup))
+    .map((c) => ({
+      ...classRow(c, lookup),
+      auto: cpuAt(
+        room,
+        c.name,
+        (weekNumber(classes.period.season_text, room.seasonYear) ?? -1) + 1,
+      ),
+    }))
     .sort((a, b) => (a.rank || 9999) - (b.rank || 9999));
   const updates = new Map<string, News>();
   for (const e of activity.data) {
@@ -240,7 +247,9 @@ export function buildCenter(
   const tables = classTables(classes, raw.history ?? [], (week, school) =>
     cpuAt(room, school, week + 1) ? undefined : lookup(school),
   );
-  const leaders = tables[0];
+  const leaders = tables.find(
+    (t) => t.week === weekNumber(classes.period.season_text, room.seasonYear),
+  );
   const digest = [
     "**Genesis Recruiting · " + clean(board.period.season_text) + "**",
     commits.length +

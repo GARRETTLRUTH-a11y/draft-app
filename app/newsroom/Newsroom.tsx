@@ -309,7 +309,7 @@ function Board({ d }: { d: NewsFeed }) {
           <summary className="nr-line">
             <b>{t.rank}</b>
             <div className="nr-name">
-              <Team name={t.name} />
+              <Team name={t.name} auto={t.auto} />
               <small>
                 {t.conference}
                 {t.mismatch ? " · Check record" : ""}

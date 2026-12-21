@@ -3490,7 +3490,7 @@ test("One RTA message carries the reviewed card only on a verified week change",
   assert.throws(() => verifyApproval(updated, p.data.revision));
 });
 
-import { cpuAt, cpuMatch, seedHouston, setCpu } from "../lib/autopilot";
+import { cpuAt, cpuMatch, setCpu } from "../lib/autopilot";
 import { wagerClosed } from "../lib/weeklyWager";
 import { saveGenesisPick } from "../lib/pickLedger";
 import { schedule as playerSchedule } from "../lib/playerWeek";
@@ -3523,14 +3523,13 @@ test("CPU* reclassifies the schedule and excludes both line generation and pick 
   assert.equal(cpuMatch(restored, m), false);
 });
 
-test("Houston correction is idempotent, keeps prior weeks, expires and respects manual restore", () => {
+test("Season CPU toggle is idempotent, keeps prior weeks, expires and respects manual restore", () => {
   const f = fixture();
-  assert.equal(seedHouston(f.room), f.room);
   f.room.currentWeek = 4;
   const m = { seasonYear: 2029, seasonWeek: 4, id: "123", awayTeam: "Houston", homeTeam: "LSU", status: "open", picks: {} } as import("../lib/season").GenesisPickMatchup;
   f.room.genesisPicks = { matchups: [m, {...m,seasonWeek:3}, {...m,status:"settled"}, {...m,awayTeam:"Baylor"}] };
-  const room = seedHouston(f.room);
-  assert.equal(seedHouston(room), room);
+  const room = setCpu(f.room, "Houston", true);
+  assert.equal(setCpu(room, "Houston", true), room);
   assert.deepEqual(room.genesisPicks?.matchups.map(g=>g.status), ["voided","open","settled","open"]);
   assert.equal(m.status, "open");
   assert.equal(cpuAt(room, "Houston", 3), false);
@@ -3540,5 +3539,5 @@ test("Houston correction is idempotent, keeps prior weeks, expires and respects 
   const restored = setCpu({...room,currentWeek:6}, "Houston", false);
   assert.equal(cpuAt(restored, "Houston", 5), true);
   assert.equal(cpuAt(restored, "Houston", 6), false);
-  assert.equal(seedHouston(restored), restored);
+  assert.equal(setCpu(restored, "Houston", false), restored);
 });

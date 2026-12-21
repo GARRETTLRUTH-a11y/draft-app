@@ -442,6 +442,7 @@ export function buildNews(
     const official = schools.find((t) => t.name === team.name)!;
     return {
       ...team,
+      auto: cpuAt(room, team.name, week + 1),
       change: priorKnown ? then.rank - team.rank : null,
       standing: { wins: official.wins, losses: official.losses },
       voidAdjusted: explained.has(team.name),

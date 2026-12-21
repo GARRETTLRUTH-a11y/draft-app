@@ -100,7 +100,7 @@ async function reportData(
   week?: number,
 ) {
   const key =
-    "genesis-member-v9/" +
+    "genesis-member-v10/" +
     league +
     "/" +
     source.league.data_version +
@@ -260,6 +260,16 @@ export async function memberReport(request: Request, kind: Report) {
       source,
       requested === null ? undefined : Number(requested),
     );
+    if (
+      kind === "recruiting" &&
+      requested !== null &&
+      new URL(request.url).searchParams.get("classes") === "1" &&
+      "tables" in result
+    )
+      return response({
+        season: room.seasonYear,
+        table: result.tables.find((t) => t.week === Number(requested)) ?? null,
+      });
     if (kind === "teams" || kind === "programs") {
       const matches = room.players.filter(
         (p) =>

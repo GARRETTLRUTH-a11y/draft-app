@@ -1,4 +1,4 @@
-import { cpuMatch, seedHouston } from "@/lib/autopilot";
+import { cpuMatch } from "@/lib/autopilot";
 import { createClient } from "@supabase/supabase-js";
 import { getCache } from "@vercel/functions";
 import { weeklyRelease } from "@/lib/genesisRelease";
@@ -63,17 +63,6 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
-  const seeded = seedHouston(room);
-  if (seeded !== room) {
-    if (!(await replace(db, row, seeded)))
-      return new Response(null, { status: 409 });
-    console.info(
-      "Genesis season CPU enabled",
-      room.seasonYear,
-      room.currentWeek,
-    );
-    return new Response(null, { status: 204 });
-  }
   const games = (room.genesisPicks?.matchups || []).filter(
     (g) =>
       thisWeek(room, g) &&

@@ -69,18 +69,3 @@ export function setCpu(
   }
   return next;
 }
-
-// One-time Genesis roster correction for the remainder of the 2029 season.
-// A closed interval is an explicit commissioner decision. Never reopen it.
-export function seedHouston(room: SeasonData) {
-  if (
-    room.seasonYear !== 2029 ||
-    room.currentWeek < 4 ||
-    room.players.filter((p) => p.team === "Houston").length !== 1 ||
-    room.cpuTerms?.some(
-      (t) => t.season === 2029 && teamKey(t.team) === "houston",
-    )
-  )
-    return room;
-  return setCpu(room, "Houston", true);
-}

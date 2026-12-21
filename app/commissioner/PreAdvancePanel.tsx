@@ -124,7 +124,13 @@ export function PreAdvancePanel({
   const [error, warn] = useState("");
   const [loading, wait] = useState(false);
   async function run() {
-    if (busy) return;
+    if (
+      busy ||
+      !window.confirm(
+        "Run Pre-Advance Check? This saves current scores, ratings and eligible in-game check-ins. It won’t advance the week or post to Discord.",
+      )
+    )
+      return;
     onBusy(true);
     wait(true);
     warn("");
@@ -161,18 +167,23 @@ export function PreAdvancePanel({
   }
   return (
     <div className="pc-week" id="pre-advance">
-      <div className="wp-tag">Before the console advance</div>
+      <div className="wp-tag">Step 1 · Before the console advance</div>
       <div className="wp-head">
         <div>
-          <h2>Pre-advance check</h2>
+          <h2>Review the current week</h2>
           <p>
             Run after the last game syncs. Save current scores, ratings and
             eligible in-game check-ins. This won’t advance the week or post to
             Discord.
           </p>
         </div>
-        <button className="wp-main" type="button" disabled={busy} onClick={run}>
-          {loading ? "Checking Dynasty…" : "Sync & review week"}
+        <button
+          className="wp-main wp-check"
+          type="button"
+          disabled={busy}
+          onClick={run}
+        >
+          {loading ? "Checking Dynasty…" : "Pre-Advance Check"}
         </button>
       </div>
       <Link href="/markets?view=model">Weekly model reports →</Link>
@@ -227,7 +238,7 @@ export function PreAdvancePanel({
           <Lines week={data.stage - 1} lines={data.lines} />
           <p>
             Once you’ve reviewed the results, advance on the console. Wait for
-            Dynasty to show the next week, then choose <b>Prepare Week</b>{" "}
+            Dynasty to show the next week, then choose <b>Post Advance Check</b>{" "}
             below.
           </p>
         </div>

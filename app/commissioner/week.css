@@ -239,10 +239,24 @@
   margin-top: auto;
   scroll-margin-top: 120px;
 }
-.wp-task .wp-secondary {
-  background: #2c2e30;
-  color: #fff;
-  border: 1px solid #515354;
+.genesis .wp-panel .wp-main.wp-check {
+  background: #69e59a;
+  color: #082415;
+  border: 1px solid #a1f5be;
+  min-height: 52px;
+  font-size: 17px;
+  font-weight: 850;
+  padding: 12px 24px;
+  box-shadow: 0 3px 0 #267948;
+}
+.genesis .wp-panel .wp-check:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+@media (max-width: 750px) {
+  .genesis .wp-panel .wp-check {
+    width: 100%;
+  }
 }
 .gd-tools {
   margin-top: 24px;

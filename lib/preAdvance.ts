@@ -43,7 +43,7 @@ export function preAdvance(
     throw new ReviewError(
       "Dynasty is already on " +
         review.week.label +
-        ". Use Prepare Week. The previous RTA and ratings have been left alone.",
+        ". Use Post Advance Check. The previous RTA and ratings have been left alone.",
     );
   const { year, stage, label, syncedAt } = review.week;
   const week = stage - 1;

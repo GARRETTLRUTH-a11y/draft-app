@@ -150,7 +150,7 @@ export function prepareWeek({
         d.roomLabel +
         " and Dynasty shows " +
         label +
-        ". Use Prepare Week to align them before posting lines.",
+        ". Use Post Advance Check to align them before posting lines.",
     );
   const blockers: string[] = [];
   if (d.ahead > 1)

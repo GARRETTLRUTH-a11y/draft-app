@@ -178,6 +178,31 @@ export function WeekPrep({
       )}
       <div className="wp-launch">
         <div className="wp-task">
+          <div className="wp-tag">
+            {preview ? "Preview" : "Step 2"} · After the console advance
+          </div>
+          <h2>Week opener</h2>
+          <p>
+            Wait for Dynasty to show the new week, then review the RTA check-in
+            post, SportsCenter recap and PvP lines together.
+          </p>
+          <button
+            className="wp-main wp-check"
+            type="button"
+            disabled={busy || syncing}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Run Post Advance Check? Confirm that you’ve advanced on the console and Dynasty shows the new week. You’ll review the matchups and posts before publishing.",
+                )
+              )
+                void run("prepare", {}, "week");
+            }}
+          >
+            {busy && !linesOnly ? "Checking week…" : "Post Advance Check"}
+          </button>
+        </div>
+        <div className="wp-task">
           <div className="wp-tag">{mode} · Current week</div>
           <h2>PvP matchups</h2>
           <p>
@@ -193,21 +218,6 @@ export function WeekPrep({
             {busy && linesOnly
               ? "Checking matchups…"
               : "Generate & Post PvP Lines"}
-          </button>
-        </div>
-        <div className="wp-task">
-          <div className="wp-tag">{mode} · Weekly setup</div>
-          <h2>Week opener</h2>
-          <p>
-            Wait for Dynasty to show the new week, then review the RTA check-in
-            post, SportsCenter recap and PvP lines together.
-          </p>
-          <button
-            className="wp-main wp-secondary"
-            disabled={busy || syncing}
-            onClick={() => run("prepare", {}, "week")}
-          >
-            {busy && !linesOnly ? "Checking week…" : "Prepare Week"}
           </button>
         </div>
       </div>

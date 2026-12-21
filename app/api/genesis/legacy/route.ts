@@ -1,3 +1,5 @@
+import { memberRelease } from "@/lib/genesisRelease";
+import { memberReport } from "@/lib/memberReports";
 import { BlobPreconditionFailedError } from "@vercel/blob";
 import { withPreviewRoom, reply } from "@/lib/previewRoom";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
@@ -78,5 +80,6 @@ function handler(request: Request, write: boolean) {
     }
   });
 }
-export const GET = (request: Request) => handler(request, false);
+export const GET = (request: Request) =>
+  memberRelease() ? memberReport(request, "legacy") : handler(request, false);
 export const PUT = (request: Request) => handler(request, true);

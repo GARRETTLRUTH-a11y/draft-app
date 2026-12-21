@@ -1,0 +1,199 @@
+import { getCache } from "@vercel/functions";
+import { createHash } from "node:crypto";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { memberAccess } from "./memberAccess";
+import type { SeasonData } from "./season";
+import { connectDynasty, snapshotFrom } from "./readDynasty";
+import { recruitingFrom } from "./readRecruiting";
+import { buildCenter } from "./recruiting";
+import { buildTeams } from "./teamDashboard";
+import { historySource } from "./historySource";
+import { leagueHistory } from "./leagueHistory";
+import { legacyFeed } from "./legacyFeed";
+import { buildNews, headlines, rankingWeeks } from "./newsroom";
+import { leagueStats } from "./leagueStats";
+import { ReviewError } from "./dynasty";
+
+type Report =
+  "teams" | "recruiting" | "newsroom" | "stats" | "history" | "legacy";
+const response = (body: object, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+const pending = new Map<string, Promise<unknown>>();
+// Share only projected league results. Keep the full room, raw API and individual
+// membership out of the runtime cache, even when a coach navigates across tabs.
+async function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const cache = getCache();
+  const entry = await cache.get(key).catch(() => null);
+  if (typeof entry === "string") {
+    try {
+      return JSON.parse(
+        gunzipSync(Buffer.from(entry, "base64")).toString(),
+      ) as T;
+    } catch {
+      /* refetch */
+    }
+  }
+  const active = pending.get(key);
+  if (active) return active as Promise<T>;
+  const task = read()
+    .then(async (value) => {
+      await cache
+        .set(key, gzipSync(JSON.stringify(value)).toString("base64"), {
+          ttl: 240,
+        })
+        .catch(() => {});
+      return value;
+    })
+    .finally(() => pending.delete(key));
+  pending.set(key, task);
+  return task;
+}
+
+type Source = Awaited<ReturnType<typeof connectDynasty>>;
+export async function readStats(
+  source: Source,
+  teams: ReturnType<typeof buildTeams>,
+) {
+  const api = source.api;
+  const query = { period: "current" };
+  const [schools, players, watch] = await Promise.all([
+    api.listTeamStats(query).catch(() => null),
+    api.listPlayerStats(query).catch(() => null),
+    api.listHeismanWatch(query).catch(() => null),
+  ]);
+  return leagueStats(
+    {
+      ...source.league,
+      data: { ...source.league.data, season_text: teams.label },
+    },
+    teams.teams,
+    schools,
+    players,
+    watch,
+  );
+}
+
+async function reportData(
+  kind: Report,
+  room: SeasonData,
+  league: number,
+  source: Source,
+) {
+  const key =
+    "genesis-member-v1/" +
+    league +
+    "/" +
+    source.league.data_version +
+    "/" +
+    createHash("sha256")
+      .update(
+        JSON.stringify([
+          room.seasonYear,
+          room.currentWeek,
+          room.players.map((p) => [p.name, p.team]),
+          room.genesisHistory,
+          room.genesisPicks?.matchups.map((m) => [
+            m.id,
+            m.status,
+            m.isGameOfWeek,
+            m.scheduledKickoffAt,
+            m.neutral,
+          ]),
+        ]),
+      )
+      .digest("hex");
+  const center = () =>
+    cached(key + "/recruiting", async () =>
+      buildCenter(
+        await recruitingFrom({
+          ...source,
+          calendar: () => source.calendar(true),
+        }),
+        room,
+        league,
+      ),
+    );
+  if (kind === "recruiting") return { ...(await center()), poll: null };
+  if (kind === "newsroom")
+    return cached(key + "/news", async () => {
+      const [snap, board] = await Promise.all([
+        snapshotFrom(source, true),
+        center().catch(() => null),
+      ]);
+      const news = buildNews(room, snap, league);
+      return {
+        ...news,
+        stories: [],
+        recruiting: board?.version === news.version ? headlines(board) : null,
+        lastCheck: null,
+        pause: null,
+      };
+    });
+  if (kind === "teams" || kind === "stats") {
+    const teams = await cached(key + "/teams", async () =>
+      buildTeams(room, await snapshotFrom(source, true), league),
+    );
+    if (kind === "teams") return teams;
+    return cached(key + "/stats", () => readStats(source, teams));
+  }
+  const data = await cached(key + "/records", async () => {
+    const snap = await snapshotFrom(source, true);
+    const records = await historySource(source, snap.schedule, snap.standings);
+    const history = leagueHistory(room, snap, records, league);
+    const legacy = legacyFeed(room, history, records, snap.members.data, null);
+    const weeks =
+      history.week !== null && history.week <= 15
+        ? rankingWeeks(room, snap, league)
+        : [];
+    return {
+      legacy,
+      history: { ...history, weeks, storage: false, archived: [] },
+    };
+  });
+  return data[kind];
+}
+
+export async function memberReport(request: Request, kind: Report) {
+  if (!request.headers.get("authorization"))
+    return response({ error: "Sign in to Genesis." }, 401);
+  try {
+    const access = await memberAccess(request);
+    if (!access || !("season_data" in access.data) || !access.data.season_data)
+      return response(
+        { error: "Sign in with an account that belongs to this league." },
+        403,
+      );
+    const room = access.data.season_data as SeasonData;
+    const league = Number(process.env.GENESIS_LEAGUE_ID);
+    const source = await connectDynasty(
+      league,
+      process.env.DYNASTY_API_KEY!.trim(),
+    );
+    const result = await reportData(kind, room, league, source);
+    if (kind === "teams") {
+      const matches = room.players.filter(
+        (p) =>
+          p.name.trim().toLowerCase() ===
+          access.playerName?.trim().toLowerCase(),
+      );
+      return response({
+        ...result,
+        myTeam: matches.length === 1 ? matches[0].team : null,
+      });
+    }
+    return response(result);
+  } catch (e) {
+    return response(
+      {
+        error:
+          e instanceof ReviewError
+            ? e.message
+            : "Dynasty data is unavailable right now. Refresh in a moment.",
+      },
+      503,
+    );
+  }
+}

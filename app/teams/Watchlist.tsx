@@ -1,4 +1,5 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
 import type { CenterResult } from "@/lib/recruiting";
@@ -20,10 +21,19 @@ export function Watchlist({
   team: string;
   board: CenterResult;
 }) {
-  const key = "genesis:preview:watch:" + board.season + ":" + team;
+  const member = useMemberView();
+  const key =
+    (member ? "genesis:league:watch:" : "genesis:preview:watch:") +
+    board.season +
+    ":" +
+    team;
   const [saved, setSaved] = useState(() => readList(key));
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>("Targets");
+  const [tab, setTab] = useState<Tab>(
+    member && board.rows.some((p) => p.committed && p.school === team)
+      ? "Commits"
+      : "Targets",
+  );
   const [query, setQuery] = useState("");
   const [pos, setPos] = useState("");
   const [battles, setBattles] = useState(false);
@@ -98,6 +108,18 @@ export function Watchlist({
       {board.classWeek !== board.boardWeek && (
         <p>Class rankings from {board.classWeek}</p>
       )}
+      {member &&
+        board.news
+          .filter((n) => n.period === board.week && n.schools.includes(team))
+          .slice(0, 3)
+          .map((n) => (
+            <p key={n.id} className="team-event">
+              <strong>
+                {n.stars}★ · {n.period}
+              </strong>{" "}
+              {n.headline}
+            </p>
+          ))}
       <div className="td-tabs">
         {tabs.map((t) => (
           <button

@@ -1,0 +1,149 @@
+.ls .ls-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ls h1 {
+  margin: 10px 0;
+}
+.ls .ls-top button,
+.ls details a {
+  color: var(--gold);
+  font-weight: 650;
+}
+.ls .ls-options {
+  margin: 24px 0 14px;
+}
+.ls .ls-options > div {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #181a1d;
+  border-radius: 10px;
+}
+.ls .ls-options button {
+  padding: 10px 14px;
+  color: #ccc;
+  font-size: 14px;
+  border-radius: 7px;
+}
+.ls .ls-options button[aria-pressed="true"] {
+  color: #161310;
+  background: var(--metal);
+}
+.ls select,
+.member-report .report-period {
+  border: 1px solid #44474a;
+  background: #121314;
+  font-size: 14px;
+  padding: 10px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.ls .ls-feature {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ls .ls-feature button {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  background: linear-gradient(130deg, #202226, #101113);
+}
+.ls .ls-feature button[aria-pressed="true"] {
+  background: linear-gradient(125deg, #322b1d, #141517);
+  border-color: #b18d48;
+}
+.ls .ls-feature b {
+  font: 400 clamp(27px, 4vw, 50px)/1.3 var(--hub-display);
+  color: var(--gold);
+}
+.ls .ls-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.ls summary {
+  cursor: pointer;
+}
+.ls summary::-webkit-details-marker {
+  display: none;
+}
+.ls .ls-row > b,
+.ls details dd {
+  color: var(--gold);
+}
+.ls details,
+.ls section > .ls-row {
+  border-top: 1px solid var(--border);
+}
+.ls section > p {
+  margin: 8px 0 18px;
+}
+.ls small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ls .ls-row > b:last-child {
+  font-size: 18px;
+}
+.ls .ls-row > b > span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ls dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  background: #090a0c;
+  font-size: 13px;
+}
+.ls dd {
+  font-size: 18px;
+  font-weight: 700;
+}
+.ls details a {
+  display: inline-block;
+  margin: 14px 0;
+}
+@media (max-width: 620px) {
+  .ls .ls-options button {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  .ls .ls-feature {
+    gap: 6px;
+  }
+  .ls .ls-feature button {
+    padding: 10px 7px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .ls .ls-feature small {
+    font-size: 11px;
+  }
+  .ls .ls-feature small:first-child {
+    min-height: 34px;
+  }
+  .ls .ls-feature b {
+    font-size: clamp(19px, 5vw, 26px);
+  }
+  .ls .ls-row {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+  .ls select {
+    width: 100%;
+  }
+}

@@ -1,3 +1,5 @@
+import { memberRelease } from "@/lib/genesisRelease";
+import { memberReport } from "@/lib/memberReports";
 import { reply, withPreviewRoom } from "@/lib/previewRoom";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
 import { historySource } from "@/lib/historySource";
@@ -10,6 +12,7 @@ import {
 } from "@/lib/rankArchive";
 import { rankingWeeks } from "@/lib/newsroom";
 export async function GET(request: Request) {
+  if (memberRelease()) return memberReport(request, "history");
   return withPreviewRoom(request, false, async (scope) => {
     const { league, room, apiKey } = scope;
     const source = await connectDynasty(league, apiKey);

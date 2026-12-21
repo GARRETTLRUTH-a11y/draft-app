@@ -306,6 +306,7 @@ export function WeekPrep({
                       onChange={(e) => edit({ prompt: e.target.checked })}
                     />{" "}
                     Include check-in with Ready and Extension buttons
+                    {!preview && " and the weekly recap below"}
                   </label>
                   <p>
                     No match in the last 25 messages. Verify the channel first.

@@ -3,7 +3,9 @@ import { reply, withPreviewRoom } from "@/lib/previewRoom";
 import { readOperations, writeOperations } from "@/lib/roomStore";
 import { isGenesisPreview } from "@/lib/previewScope";
 import { getPause } from "@/lib/previewControls";
-import { readSnapshot } from "@/lib/readDynasty";
+import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
+import { recruitingFrom } from "@/lib/readRecruiting";
+import { buildCenter } from "@/lib/recruiting";
 import { checkBot } from "@/lib/launchRoster";
 import { promptStatus } from "@/lib/rtaPrompt";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -31,8 +33,9 @@ async function prepare(
 ) {
   if (scope.id !== genesisRoom) return reply({}, 404);
   const { league, room, apiKey } = scope;
-  const [snap, bot, state, pauses] = await Promise.all([
-    readSnapshot(league, apiKey, true),
+  const source = await connectDynasty(league, apiKey);
+  const [snap, bot, state, pauses, recruiting] = await Promise.all([
+    snapshotFrom(source, true),
     checkBot(),
     save ? null : readOperations(scope),
     save
@@ -42,6 +45,11 @@ async function prepare(
           getPause(scope, "picks"),
           getPause(scope, "sportsbook"),
         ]),
+    save && input.purpose !== "lines" && input.options?.prompt !== false
+      ? recruitingFrom({ ...source, calendar: () => source.calendar(true) })
+          .then((raw) => buildCenter(raw, room, league))
+          .catch(() => null)
+      : null,
   ]);
   const week = weekNumber(snap.league.data.season_text, room.seasonYear);
   if (week === null)
@@ -68,6 +76,7 @@ async function prepare(
     prompt,
     patch: state?.data,
     options: input.options,
+    recruiting,
   });
   if (
     (input.purpose !== "lines" && pauses[0]) ||

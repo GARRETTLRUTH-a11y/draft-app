@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { restoreLeagueSection } from "@/lib/leagueNavigation";
 export function useCommissionerFeed<Result>(
   endpoint:
     | "/api/genesis/room"
@@ -8,6 +9,7 @@ export function useCommissionerFeed<Result>(
     | `/api/genesis/coach?view=${number}`
     | "/api/genesis/newsroom"
     | "/api/genesis/history"
+    | "/api/genesis/stats"
     | "/api/genesis/legacy"
     | "/api/genesis/commissioner"
     | "/api/genesis/launch"
@@ -41,6 +43,12 @@ export function useCommissionerFeed<Result>(
         setLogin(true);
         return;
       }
+      if (
+        ["/history", "/newsroom", "/recruiting"].includes(
+          window.location.pathname,
+        )
+      )
+        restoreLeagueSection();
       currentUser.current = session.user.id;
       const r = await fetch(endpoint, {
         headers: { authorization: "Bearer " + session.access_token },

@@ -1,0 +1,89 @@
+.report-menu {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.report-menu a {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+  background: #141518;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 18px;
+}
+.report-menu a[aria-current],
+.report-menu a:hover {
+  color: var(--gold);
+  border-color: #b998505c;
+  background: #ebc56811;
+}
+.genesis .member-report {
+  margin-top: 22px;
+}
+@media (max-width: 640px) {
+  .report-menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .report-menu a {
+    padding: 10px 3px;
+    font-size: clamp(11px, 3vw, 13px);
+    text-align: center;
+    min-height: 42px;
+  }
+  .genesis .member-report {
+    margin-top: 16px;
+  }
+}
+.member-report .report-event {
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+}
+.report-event small,
+.member-report .team-event strong {
+  color: var(--gold);
+}
+.member-report .report-event h3 {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 6px 0;
+}
+.member-report .report-event a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+  margin-right: 18px;
+}
+.member-report .td-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 16px 0 0;
+  justify-content: flex-start;
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0 12px;
+}
+.member-report .team-event {
+  padding: 8px 0;
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .member-report .td-jump {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    text-align: center;
+  }
+  .report-event h3 {
+    font-size: 16px;
+  }
+}

@@ -1,3 +1,5 @@
+import { memberRelease } from "@/lib/genesisRelease";
+import { memberReport } from "@/lib/memberReports";
 import { getCache } from "@vercel/functions";
 import { withPreviewRoom, reply } from "@/lib/previewRoom";
 import { getPause } from "@/lib/previewControls";
@@ -13,6 +15,7 @@ import {
 } from "@/lib/newsroom";
 
 export function GET(request: Request) {
+  if (memberRelease()) return memberReport(request, "newsroom");
   return withPreviewRoom(request, false, async (scope) => {
     const { room, league, apiKey, id } = scope;
     const source = await connectDynasty(league, apiKey);

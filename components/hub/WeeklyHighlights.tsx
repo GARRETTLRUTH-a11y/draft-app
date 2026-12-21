@@ -1,0 +1,61 @@
+"use client";
+import Link from "next/link";
+import { useCommissionerFeed } from "./useCommissionerFeed";
+import { fastestClimber } from "@/lib/weeklyEdition";
+import type { NewsFeed } from "@/lib/newsroom";
+export function WeeklyHighlights({
+  team,
+  season,
+  stage,
+}: {
+  team?: string;
+  season: number;
+  stage: number;
+}) {
+  const { result } = useCommissionerFeed<NewsFeed>("/api/genesis/newsroom");
+  const news =
+    result?.fresh && result.season === season && result.week === stage - 1
+      ? result
+      : null;
+  const mover = news && !news.mismatches ? fastestClimber(news) : null;
+  const first = news && !news.mismatches ? news.rankings[0] : null;
+  const mine = news?.rankings.find((r) => r.name === team);
+  const recruits = news?.recruiting;
+  const update =
+    recruits?.recent[0] ?? recruits?.battles[0] ?? recruits?.commits[0];
+  return (
+    <section aria-label="Around Genesis" className="pl-highlights">
+      <Link href="/newsroom">
+        <span>Power rankings</span>
+        <strong>{first ? "#1 " + first.name : "Weekly newsroom"}</strong>
+        <small>
+          {mover
+            ? mover.name + " ↑" + mover.change + " to #" + mover.rank
+            : "Rankings, upsets and results"}{" "}
+          →
+        </small>
+      </Link>
+      <Link
+        href={
+          recruits?.recent.length
+            ? "/recruiting#updates"
+            : recruits?.battles.length
+              ? "/newsroom#recruiting"
+              : "/recruiting"
+        }
+      >
+        <span>Recruiting</span>
+        <strong>{update?.headline ?? "Commitments & flips"}</strong>
+        <small>{update?.detail ?? "See the recruiting board"} →</small>
+      </Link>
+      <Link href="/teams">
+        <span>{team ? "My team" : "Teams"}</span>
+        <strong>{team || "Scout the league"}</strong>
+        <small>
+          {mine && !news?.mismatches ? "#" + mine.rank + " in Genesis · " : ""}
+          Schedule & recruits →
+        </small>
+      </Link>
+    </section>
+  );
+}

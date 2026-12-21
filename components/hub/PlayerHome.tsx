@@ -11,6 +11,7 @@ import {
 import { genesisAvailableBankroll } from "@/lib/pickLedger";
 import { gameStatus, plays, schedule } from "@/lib/playerWeek";
 import { Team } from "./Sections";
+import { WeeklyHighlights } from "./WeeklyHighlights";
 
 const shapes = {
   check: "M4 12l5 5L20 6",
@@ -206,6 +207,11 @@ export function PlayerHome({
           </div>
         </article>
       </section>
+      <WeeklyHighlights
+        team={team}
+        season={room.seasonYear}
+        stage={room.currentWeek}
+      />
       <section aria-label="Weekly matchups">
         <div className="pl-list-head">
           <h2>Matchups</h2>

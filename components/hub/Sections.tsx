@@ -452,11 +452,13 @@ export function Picks({
   const all = room.genesisPicks?.matchups || [];
   const selected = all.find((m) => encodeURIComponent(m.id) === target);
   const [tab, setTab] = useState(
-    live?.genesis && viewer && target === "mine"
-      ? "My picks"
-      : selected?.status === "settled" || selected?.status === "voided"
-        ? "Results"
-        : "Lines",
+    live?.genesis && target === "leaderboard"
+      ? "Leaderboard"
+      : live?.genesis && viewer && target === "mine"
+        ? "My picks"
+        : selected?.status === "settled" || selected?.status === "voided"
+          ? "Results"
+          : "Lines",
   );
   const [history, setHistory] = useState(
     !!selected && !thisWeek(room, selected),

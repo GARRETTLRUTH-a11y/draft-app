@@ -1,10 +1,11 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
 import type { CenterResult, Prospect } from "@/lib/recruiting";
 
-const tabs = ["Board", "Battles", "Classes", "Discord"] as const;
+const tabs = ["Board", "Battles", "Classes", "Discord", "Updates"] as const;
 type Tab = (typeof tabs)[number];
 const number = (n: number) => n.toLocaleString("en-US");
 const when = (s: string) =>
@@ -24,12 +25,22 @@ export function Center() {
     return (
       <section className="gw-setup">
         <div className="gh-kicker">Genesis Dynasty</div>
-        <h2>Commissioner sign-in</h2>
+        <h2>League sign-in</h2>
         <p>
-          Use the account that owns the Genesis room to explore prospects,
-          compare classes and preview recruiting announcements.
+          Sign in with your Genesis account to compare prospects and classes.
         </p>
-        <Link className="gh-btn" href="/login?redirect=/recruiting">
+        <Link
+          className="gh-btn"
+          href={{
+            pathname: "/login",
+            query: {
+              redirect:
+                "/recruiting" +
+                window.location.search +
+                (window.location.hash === "#updates" ? "#updates" : ""),
+            },
+          }}
+        >
           Sign in to recruiting →
         </Link>
       </section>
@@ -56,12 +67,19 @@ export function Center() {
         </button>
       </div>
       {error && <section role="alert">{error}</section>}
-      {result && <Dashboard key={result.season} data={result} />}
+      {result && (
+        <Dashboard key={result.season + "/" + result.week} data={result} />
+      )}
     </>
   );
 }
 function Dashboard({ data: d }: { data: CenterResult }) {
-  const [tab, setTab] = useState<Tab>("Board");
+  const member = useMemberView();
+  const [tab, setTab] = useState<Tab>(
+    member && window.location.hash === "#updates" ? "Updates" : "Board",
+  );
+  const [period, setPeriod] = useState(d.week);
+  const changes = d.news.filter((n) => !period || n.period === period);
   const [school, setSchool] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("school");
     return requested && d.schools.includes(requested) ? requested : "";
@@ -161,14 +179,15 @@ function Dashboard({ data: d }: { data: CenterResult }) {
     [number(d.rows.length), "Prospects"],
     [number(d.battles), "Shared targets"],
     [number(d.commitCount), "Genesis commits"],
-    [number(d.poll?.alerts.length ?? 0), "Alerts queued"],
+    member
+      ? [number(d.news.filter((n) => n.period === d.week).length), "This week"]
+      : [number(d.poll?.alerts.length ?? 0), "Alerts queued"],
   ];
   return (
     <>
       {!d.fresh && (
         <p className="gw-warning">
-          Recruiting alerts are paused until a successful Dynasty sync within 24
-          hours. Showing the last available data.
+          Dynasty sync is delayed. Showing the latest available board.
         </p>
       )}
       <section className="rc-hero">
@@ -179,7 +198,16 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               key={label}
               onClick={() => {
                 reset();
-                change(i === 3 ? "Discord" : i === 1 ? "Battles" : "Board");
+                if (i === 3) setPeriod(d.week);
+                change(
+                  i === 3
+                    ? member
+                      ? "Updates"
+                      : "Discord"
+                    : i === 1
+                      ? "Battles"
+                      : "Board",
+                );
                 if (i === 2) setStatus("Genesis commits");
               }}
             >
@@ -195,11 +223,13 @@ function Dashboard({ data: d }: { data: CenterResult }) {
         role="group"
         aria-label="Recruiting sections"
       >
-        {tabs.map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>
-            {t}
-          </button>
-        ))}
+        {tabs
+          .filter((t) => (member ? t !== "Discord" : t !== "Updates"))
+          .map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>
+              {t}
+            </button>
+          ))}
       </div>
       {work && (
         <section className="rc-list">
@@ -350,6 +380,52 @@ function Dashboard({ data: d }: { data: CenterResult }) {
                 </button>
               </div>
             </details>
+          ))}
+        </section>
+      )}
+      {tab === "Updates" && (
+        <section className="rc-list">
+          <div className="gh-row">
+            <h2>Recruiting updates</h2>
+            <select
+              className="report-period"
+              value={period}
+              aria-label="Recruiting week"
+              onChange={(e) => setPeriod(e.target.value)}
+            >
+              <option value="">All weeks</option>
+              {[...new Set([d.week, ...d.news.map((n) => n.period)])].map(
+                (w) => (
+                  <option key={w}>{w}</option>
+                ),
+              )}
+            </select>
+          </div>
+          {!changes.length && (
+            <p className="rc-empty">
+              No Genesis signings, flips or commitment changes for this period
+              yet.
+            </p>
+          )}
+          {!changes.length && period && d.news.length > 0 && (
+            <button className="rc-reset" onClick={() => setPeriod("")}>
+              Show all {d.news.length} season updates →
+            </button>
+          )}
+          {changes.map((n) => (
+            <article className="report-event" key={n.id}>
+              <small>
+                {n.period} · {n.kind} · {n.stars}★
+              </small>
+              <h3>{n.headline}</h3>
+              <div>
+                {n.schools.map((t) => (
+                  <Link key={t} href={"/teams?school=" + encodeURIComponent(t)}>
+                    {t} →
+                  </Link>
+                ))}
+              </div>
+            </article>
           ))}
         </section>
       )}

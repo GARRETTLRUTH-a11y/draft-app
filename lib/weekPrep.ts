@@ -1,3 +1,6 @@
+import { weeklyEdition } from "./weeklyEdition";
+import { buildNews } from "./newsroom";
+import type { Center } from "./recruiting";
 import { leagueOrigin } from "@/lib/leagueShare";
 import { createHash } from "node:crypto";
 import { buildWeeklyPreview } from "./weeklyPreview";
@@ -48,6 +51,7 @@ type Input = {
   league: number;
   bot: Awaited<ReturnType<typeof checkBot>>;
   prompt: Awaited<ReturnType<typeof promptStatus>> | null;
+  recruiting?: Center | null;
   options?: Options;
   now?: number;
 };
@@ -115,6 +119,7 @@ export function prepareWeek({
   league,
   bot,
   prompt,
+  recruiting,
   options = {},
   now = Date.now(),
 }: Input) {
@@ -213,6 +218,18 @@ export function prepareWeek({
     plannedAdvanceTime: formatAdvanceWindow(target.advanceWindow),
     pingEveryone: false,
   })!;
+  if (!patch && !linesOnly && sendPrompt) {
+    try {
+      const edition = weeklyEdition(
+        buildNews(target, snap, league, now),
+        recruiting,
+      );
+      if (edition && (message.content?.length ?? 0) + edition.length < 1950)
+        message.content += "\n\n" + edition;
+    } catch {
+      // An optional newsroom feed must not prevent a verified check-in.
+    }
+  }
   if (linesOnly && !bot?.endpoint)
     blockers.push(
       "Couldn’t verify the Genesis bot and matchup channel. Try again.",
@@ -288,7 +305,9 @@ export function prepareWeek({
     );
     const text =
       genesisStarterMessage(title, line) +
-      "\n\n🎯 Choose a side here or in [Genesis Betting](<" + leagueOrigin + "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
+      "\n\n🎯 Choose a side here or in [Genesis Betting](<" +
+      leagueOrigin +
+      "/#picks>). 🔒 Your public pick and play-money wager lock when you submit. Neither can be changed.\n📺 Coaches, paste your Twitch or YouTube stream here at kickoff to close picks. Genesis checks Dynasty for the final.";
     const include = edit?.include ?? true;
     if (include) {
       if (!mapped)

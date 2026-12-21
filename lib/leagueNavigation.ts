@@ -1,7 +1,7 @@
 // Discord and email authentication can use the URL fragment themselves.
 // Carry only known league sections through the external round trip.
 const section =
-  /^(?:(?:picks|draft|weekly)(?:\/[a-zA-Z0-9_-]+)?|extension|rta|matchup-form)$/;
+  /^(?:(?:picks|draft|weekly)(?:\/[a-zA-Z0-9_-]+)?|extension|rta|matchup-form|updates|rankings|results|recruiting)$/;
 
 export function leagueReturnUrl(path: string, origin: string) {
   const url = new URL(path, origin);

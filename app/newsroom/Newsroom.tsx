@@ -1,4 +1,5 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
 import { Team } from "@/components/hub/Sections";
@@ -29,7 +30,7 @@ export function Newsroom() {
       <section className="gw-setup" aria-live="polite">
         <div className="gh-kicker">
           <i />
-          Genesis Dynasty · Preview
+          Genesis Dynasty
         </div>
         <h1>
           Weekly <em>newsroom</em>
@@ -37,11 +38,23 @@ export function Newsroom() {
         {login ? (
           <>
             <p>
-              Sign in with the Genesis room owner account to see power rankings,
-              game previews, recruiting headlines and Discord drafts.
+              Sign in with the Genesis account to see power rankings, game
+              previews and recruiting headlines.
             </p>
-            <Link className="gh-btn" href="/login?redirect=/newsroom">
-              Commissioner sign-in →
+            <Link
+              className="gh-btn"
+              href={{
+                pathname: "/login",
+                query: {
+                  redirect:
+                    "/newsroom" +
+                    (["#recruiting", "#results"].includes(window.location.hash)
+                      ? window.location.hash
+                      : ""),
+                },
+              }}
+            >
+              League sign-in →
             </Link>
           </>
         ) : error ? (
@@ -75,7 +88,14 @@ function Edition({
   busy: boolean;
   refresh: () => void;
 }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0]);
+  const member = useMemberView();
+  const [tab, setTab] = useState<(typeof tabs)[number]>(() =>
+    member && location.hash === "#recruiting"
+      ? "Recruiting"
+      : member && location.hash === "#results"
+        ? "Results"
+        : tabs[0],
+  );
   const h = d.highlight;
   const leader = d.rankings[0];
   const seed = (s: string) => {
@@ -92,7 +112,9 @@ function Edition({
         <div className="gh-kicker">
           <i /> Newsroom · {d.season} · Week {d.week}
         </div>
-        <span className="nr-badge">Preview</span>
+        <span className="nr-badge">
+          {member ? "Weekly edition" : "Preview"}
+        </span>
       </div>
       <section className="nr-hero">
         <strong>
@@ -156,22 +178,36 @@ function Edition({
       </div>
       {!d.fresh && (
         <p className="gw-warning">
-          Showing the last available results. Discord drafts need a successful
-          sync within 24 hours.
+          Showing the last available results. Waiting for a fresh Dynasty sync.
         </p>
       )}
       {!!d.mismatches && (
         <p className="gw-warning">
           Provisional rankings · {d.mismatches} team records differ from the
-          standings. The rankings draft is on hold.
+          standings.
         </p>
       )}
       <div className="nr-tabs" role="group" aria-label="Newsroom sections">
-        {tabs.map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-pressed={t === tab}>
-            {t}
-          </button>
-        ))}
+        {tabs
+          .filter((t) => !member || t !== "Discord")
+          .map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                setTab(t);
+                if (member)
+                  window.history.replaceState(
+                    window.history.state,
+                    "",
+                    "/newsroom" +
+                      (t === "Power rankings" ? "" : "#" + t.toLowerCase()),
+                  );
+              }}
+              aria-pressed={t === tab}
+            >
+              {t}
+            </button>
+          ))}
       </div>
       {tab === "Power rankings" ? (
         <Board d={d} />

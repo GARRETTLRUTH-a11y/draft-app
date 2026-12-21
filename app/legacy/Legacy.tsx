@@ -1,4 +1,5 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -59,7 +60,7 @@ export function Legacy() {
       <section className="gw-setup" aria-live="polite">
         <div className="gh-kicker">
           <i />
-          Genesis Dynasty · Preview
+          Genesis Dynasty
         </div>
         <h1>
           Coach <em>legacy</em>
@@ -67,9 +68,8 @@ export function Legacy() {
         {login ? (
           <>
             <p>
-              Sign in with the Genesis room owner account to see coaching
-              careers, review championship credits and manage Hall of Fame
-              classes.
+              Sign in with the Genesis account to see coaching careers,
+              rivalries and championships.
             </p>
             <Link
               className="gh-btn"
@@ -78,7 +78,7 @@ export function Legacy() {
                 query: { redirect: "/legacy" + window.location.hash },
               }}
             >
-              Commissioner sign-in →
+              League sign-in →
             </Link>
           </>
         ) : error ? (
@@ -111,6 +111,7 @@ function Center({
     updated && feed.revision !== null && updated.revision! > feed.revision
       ? updated
       : feed;
+  const member = useMemberView();
   const ranked = careers(d);
   const [location, navigate] = useState(address);
   const { tab, selected } = location;
@@ -163,7 +164,7 @@ function Center({
       <section className="lg-hero">
         <div className="gh-kicker">
           <i />
-          Genesis Dynasty · Preview
+          Genesis Dynasty
         </div>
         <h1>
           Coach <em>legacy</em>
@@ -176,7 +177,12 @@ function Center({
             <b>{d.trophies.length}</b>User titles
           </div>
           <div>
-            <b>{classes.length}</b>Hall of Famers
+            <b>
+              {member
+                ? ranked.filter((c) => c.honors.length).length
+                : classes.length}
+            </b>
+            {member ? "Title winners" : "Hall of Famers"}
           </div>
         </div>
       </section>
@@ -189,7 +195,7 @@ function Center({
           {busy ? "Refreshing…" : "Refresh ↻"}
         </button>
       </div>
-      {locked && (
+      {locked && !member && (
         <p role="alert">
           Private storage unavailable. Hall edits are disabled and manual
           credits may be missing.
@@ -208,7 +214,7 @@ function Center({
       >
         {(Object.keys(sections) as Tab[]).map((t) => (
           <button key={t} aria-pressed={t === tab} onClick={() => go(t)}>
-            {sections[t]}
+            {member && t === "hall" ? "Title leaders" : sections[t]}
             {t === "titles" && pending > 0 && " (" + pending + ")"}
           </button>
         ))}
@@ -220,7 +226,7 @@ function Center({
       )}
       {tab === "rank" ? (
         <>
-          {pending > 0 && (
+          {!member && pending > 0 && (
             <button className="lg-review hb-row" onClick={() => go("titles")}>
               <span>
                 {pending} {pending === 1 ? "title needs" : "titles need"} a
@@ -256,14 +262,12 @@ function Center({
                 Each PvP win earns {weights.pvp} points and each CPU win earns{" "}
                 {weights.cpu}. A national title adds {weights.national} and a
                 conference title adds {weights.conference}. Ties go to PvP wins,
-                then win percentage, then name. Hall of Fame selection is up to
-                the commissioner.
+                then win percentage, then name.
               </p>
               <p>
                 Older scores are incomplete. Different coach aliases stay
                 separate. Unassigned championships earn no points until
-                reviewed. Title edits update Coach Legacy only.{" "}
-                <Link href="/history">Check the record books →</Link>
+                reviewed. <Link href="/history">Check the record books →</Link>
               </p>
             </details>
             <div className="lg-table lg-head">
@@ -326,15 +330,51 @@ function Center({
                   <option key={n}>{n}</option>
                 ))}
               </select>
-              <button disabled={locked} onClick={() => manage(coach.name)}>
-                {coach.plaque ? "Manage entry" : "Nominate coach"} →
-              </button>
+              {!member && (
+                <button disabled={locked} onClick={() => manage(coach.name)}>
+                  {coach.plaque ? "Manage entry" : "Nominate coach"} →
+                </button>
+              )}
             </div>
             <Profile key={coach.name} r={coach} choose={choose} />
           </>
         ) : (
           <p>No coaches found.</p>
         )
+      ) : member && tab === "hall" ? (
+        <section>
+          <h2>Title leaders</h2>
+          <p>
+            National championships first, then conference titles. Only titles
+            matched to a coach count.
+          </p>
+          <div className="lg-grid">
+            {ranked
+              .filter((c) => c.honors.length)
+              .sort(
+                (a, b) =>
+                  b.national - a.national || b.conference - a.conference,
+              )
+              .map((c) => (
+                <article key={c.name} className="lg-medal">
+                  <small>{c.honors.length} titles</small>
+                  <h4>{c.name}</h4>
+                  <b>
+                    {c.national} national · {c.conference} conference
+                  </b>
+                  <p>
+                    {c.honors.map((t) => t.winner + " " + t.year).join(" · ")}
+                  </p>
+                  <button onClick={() => choose(c.name)}>
+                    Coach profile →
+                  </button>
+                </article>
+              ))}
+          </div>
+          {!ranked.some((c) => c.honors.length) && (
+            <p>No credited titles yet.</p>
+          )}
+        </section>
       ) : tab === "hall" ? (
         <section>
           <div className="hb-row">
@@ -435,12 +475,14 @@ function Center({
                             {e.name} · {e.reason}
                           </div>
                         ))}
-                      <button
-                        disabled={locked}
-                        onClick={() => open({ kind: "title", title: t })}
-                      >
-                        {assigned ? "Review credit" : "Assign coach"} →
-                      </button>
+                      {!member && (
+                        <button
+                          disabled={locked}
+                          onClick={() => open({ kind: "title", title: t })}
+                        >
+                          {assigned ? "Review credit" : "Assign coach"} →
+                        </button>
+                      )}
                     </article>
                   ))}
                 </div>

@@ -915,3 +915,115 @@
   min-width: 40px;
   min-height: 40px;
 }
+
+/* The annual draft stays beside the league switcher. */
+.pl-top .gh-bar nav {
+  gap: clamp(13px, 2vw, 32px);
+}
+.pl-top .pl-extra {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pl-top .pl-extra a {
+  padding: 12px 0;
+}
+.pl-top .pl-extra a:hover,
+.pl-top .pl-extra [aria-current] {
+  color: var(--gold);
+}
+@media (max-width: 1000px) {
+  .pl-top .pl-long {
+    display: none;
+  }
+  .pl-top .gh-bar .genesis-logo {
+    width: 115px;
+  }
+  .pl-top .pl-extra {
+    font-size: 13px;
+    gap: 12px;
+  }
+}
+@media (max-width: 840px) {
+  .pl-top .gh-bar {
+    height: auto;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding-top: 8px;
+  }
+  .pl-top .gh-bar nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    gap: 0;
+    height: 48px;
+    justify-content: space-between;
+  }
+  .pl-top .gh-bar nav a {
+    min-width: 0;
+    padding: 0 2px;
+    font-size: clamp(11px, 3.4vw, 15px);
+  }
+}
+.pl-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--border);
+  margin: 16px 0 22px;
+}
+.pl-highlights a {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: linear-gradient(115deg, #1c1b17, #121315 72%);
+  padding: 18px 22px;
+}
+.pl-highlights a:hover {
+  background: #29241c;
+}
+.pl-highlights a > span {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--gold);
+}
+.pl-highlights strong {
+  font: 400 21px/1.17 var(--hub-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.pl-highlights small {
+  font-size: 13px;
+  color: #c7c9ce;
+  margin-top: auto;
+}
+@media (max-width: 720px) {
+  .pl-highlights {
+    grid-template-columns: 1fr;
+  }
+  .pl-highlights a {
+    display: grid;
+    padding: 14px;
+    grid-template-columns: 30% minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 12px;
+  }
+  .pl-highlights a > span {
+    grid-row: span 2;
+    font-size: 10px;
+  }
+  .pl-highlights strong {
+    font-size: 17px;
+  }
+  .pl-highlights small {
+    font-size: 12px;
+  }
+}

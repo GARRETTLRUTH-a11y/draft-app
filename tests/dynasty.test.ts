@@ -2763,3 +2763,234 @@ test("One hour prompt, snooze, delay and resume preserve closed lines and reject
   assert.equal(resumed.status, "locked");
   assert.equal(resumed.watch?.nextAsk, now + 10800000);
 });
+
+import { GET as statRead } from "../app/api/genesis/stats/route";
+import { GET as recruitRead } from "../app/api/genesis/recruiting/route";
+import { leaders } from "../lib/leagueStats";
+import type { Center } from "../lib/recruiting";
+import { weeklyEdition } from "../lib/weeklyEdition";
+
+test("Approved check-in includes verified headlines and binds their text to approval", () => {
+  const f = opener();
+  const base = {
+    ...f,
+    patch: undefined,
+    prompt: { ...f.prompt, postedAt: null },
+    options: { prompt: true },
+  };
+  const c = {
+    season: 2029,
+    version: 9,
+    week: "Week 0",
+    boardWeek: "Week 0",
+    classWeek: "Week 0",
+    fresh: true,
+    battles: 3,
+    news: [
+      { stars: 5, period: "Week 0", headline: "Test Player commits to Baylor" },
+    ],
+    ranks: [],
+  } as unknown as Center;
+  const a = prepareWeek({ ...base, recruiting: c });
+  assert.equal(a.message.content, a.data.check.text);
+  assert.match(a.data.check.text, /commits to Baylor/);
+  assert.match(a.data.check.text, /newsroom/);
+  assert.doesNotMatch(a.data.check.text, /@everyone/);
+  const b = prepareWeek({ ...base, recruiting: { ...c, version: 8 } });
+  assert.doesNotMatch(b.data.check.text, /commits to Baylor/);
+  assert.throws(() => verifyApproval(b, a.data.revision));
+  assert.equal(
+    prepareWeek({ ...base, recruiting: c, options: { prompt: false } }).data
+      .check.include,
+    false,
+  );
+  const d = buildNews(f.room, f.snap, f.league, f.now);
+  assert.match(
+    weeklyEdition(
+      { ...d, mismatches: 0, issues: { ...d.issues, involvedGenesis: 0 } },
+      c,
+    ),
+    /Power rankings/,
+  );
+  assert.equal(weeklyEdition({ ...d, fresh: false }, c), "");
+});
+
+test("Member reports authorize before cache, select the correct school and keep preview writes closed", async (t) => {
+  const old = { ...process.env };
+  Object.assign(process.env, {
+    VERCEL_ENV: "production",
+    VERCEL_GIT_COMMIT_REF: "main",
+    GENESIS_RELEASE_MODE: "members",
+    GENESIS_ROOM_ID: genesisRoom,
+    GENESIS_LEAGUE_ID: "4242",
+    DYNASTY_API_KEY: "fixture-key",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-admin",
+    NEXT_PUBLIC_SUPABASE_URL: "https://fixture.invalid",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-anon",
+    DISCORD_CHANNEL_ID: "fixture",
+    DISCORD_BOT_TOKEN: "fixture",
+    DISCORD_APPLICATION_ID: "fixture",
+    DISCORD_PUBLIC_KEY: "fixture",
+    CRON_SECRET: "fixture",
+  });
+  t.after(() => {
+    process.env = old;
+  });
+  const { room, snap } = opener();
+  snap.league.data.last_sync_at = new Date().toISOString();
+  const period = snap.members.period,
+    base = { league_id: 4242, data_version: 9, period, season: 2029 };
+  const feeds: Record<string, unknown> = {
+    league: snap.league,
+    members: snap.members,
+    schedule: snap.schedule,
+    standings: snap.standings,
+    "team-stats": {
+      ...base,
+      data: ["Baylor", "LSU", "Georgia"].map((name, i) => ({
+        name,
+        team_key: i + 100,
+        games_played: 3,
+        stats: { OffPointsPerGame: 35 - i, DefPointsPerGame: 17 - i },
+        nil_spend: "hidden-nil",
+      })),
+    },
+    "player-stats": {
+      ...base,
+      data: [
+        {
+          team_key: 100,
+          name: "Baylor QB",
+          position: "QB",
+          stats: { passYards: 823, passTD: 9, secret: 1 },
+        },
+        { team_key: 102, name: "Georgia QB", stats: { passYards: 903 } },
+      ],
+    },
+    "awards/heisman": {
+      ...base,
+      data: [
+        {
+          team_name: "Baylor",
+          position: "QB",
+          name: "Baylor QB",
+          rank: 1,
+          stat_line: "9 TDs",
+        },
+      ],
+    },
+    recruits: {
+      ...base,
+      data: [
+        {
+          name: "A. Player",
+          prospect_key: 12,
+          school: { name: "LSU" },
+          position: "QB",
+          committed: true,
+          stars: 4,
+          national_rank: 25,
+          top_schools: [],
+          dev_trait: "hidden-trait",
+        },
+      ],
+    },
+    "recruits/commits": {
+      ...base,
+      data: [
+        {
+          name: "A. Player",
+          position: "QB",
+          kind: "commit",
+          stars: 4,
+          prospect_key: 12,
+          school: { name: "LSU" },
+          season_text: "2029 Wk 0",
+          period_id: 19,
+        },
+      ],
+    },
+    "recruits/classes": {
+      ...base,
+      data: [
+        {
+          name: "LSU",
+          rank: 7,
+          points: 342,
+          commits: { total: 1, five_star: 0, four_star: 1 },
+        },
+      ],
+    },
+    history: { ...base, data: [] },
+    periods: { ...base, data: [period] },
+  };
+  let person = "Coach 1",
+    reads = 0;
+  const calls: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input, init),
+        u = new URL(req.url);
+      calls.push(req.method);
+      if (u.host === "fixture.invalid") {
+        if (u.pathname === "/auth/v1/user")
+          return Response.json({ id: "member" });
+        if (u.pathname === "/rest/v1/seasons")
+          return Response.json([
+            { id: genesisRoom, season_data: room, user_id: "owner" },
+          ]);
+        if (u.pathname === "/rest/v1/season_participants")
+          return Response.json(
+            person ? [{ user_id: "member", player_name: person }] : [],
+          );
+      }
+      reads++;
+      const feed = feeds[u.pathname.replace(/^\/v1\//, "")];
+      return feed ? Response.json(feed) : Response.json({}, { status: 404 });
+    },
+  );
+  const request = () =>
+    new Request("https://test.invalid/", {
+      headers: { authorization: "Bearer member" },
+    });
+  const routes = {
+    teams: teamsGet,
+    history: historyGet,
+    stats: statRead,
+    legacy: legacyRead,
+    newsroom: newsGet,
+    recruiting: recruitRead,
+  };
+  for (const [k, get] of Object.entries(routes)) {
+    assert.equal((await get(new Request("https://test.invalid/"))).status, 401);
+    const response = await get(request());
+    assert.match(response.headers.get("cache-control") || "", /private/);
+    const data = await response.json();
+    assert.equal(response.status, 200, k + JSON.stringify(data).slice(0, 110));
+    assert.doesNotMatch(
+      JSON.stringify(data),
+      /hidden-nil|hidden-trait|secret|fixture-key|discordTeamRoleIds|extensionRequests|Member0|user_id/,
+    );
+    if (k === "teams") assert.equal(data.myTeam, "LSU");
+    if (k === "newsroom") assert.equal(data.rankings.length, 5);
+    if (k === "legacy") assert.equal(data.revision, null);
+    if (k === "stats") {
+      assert.equal(data.heisman.length, 1);
+      assert.equal(data.players.length, 1);
+      assert.equal(leaders(data.teams, "DefPointsPerGame")[0].name, "LSU");
+      assert.equal(leaders(data.players, "passYards", "LSU").length, 0);
+    }
+    if (k === "recruiting") assert.equal(data.news.length, 1);
+  }
+  person = "Coach 0";
+  assert.equal((await (await teamsGet(request())).json()).myTeam, "Baylor");
+  const before = reads;
+  person = "";
+  for (const get of Object.values(routes))
+    assert.equal((await get(request())).status, 403);
+  assert.equal(reads, before);
+  assert.equal((await legacyWrite(request())).status, 404);
+  assert.ok(calls.every((m) => m === "GET"));
+});

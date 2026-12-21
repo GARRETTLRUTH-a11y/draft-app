@@ -1,4 +1,5 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import { useState } from "react";
 import Link from "next/link";
 import { Team } from "@/components/hub/Sections";
@@ -46,7 +47,7 @@ export function History() {
       <section className="gw-setup" aria-live="polite">
         <div className="gh-kicker">
           <i />
-          Genesis Dynasty · Preview
+          Genesis Dynasty
         </div>
         <h1>
           League <em>history</em>
@@ -54,11 +55,21 @@ export function History() {
         {login ? (
           <>
             <p>
-              Sign in with the Genesis room owner account to explore career
-              records, rivalries, title games and past rankings.
+              Sign in with the Genesis account to explore career records,
+              rivalries, title games and past rankings.
             </p>
-            <Link className="gh-btn" href="/login?redirect=/history">
-              Commissioner sign-in →
+            <Link
+              className="gh-btn"
+              href={{
+                pathname: "/login",
+                query: {
+                  redirect:
+                    "/history" +
+                    (window.location.hash === "#rankings" ? "#rankings" : ""),
+                },
+              }}
+            >
+              League sign-in →
             </Link>
           </>
         ) : error ? (
@@ -115,7 +126,7 @@ function Book({
       <section className="hb-hero">
         <div className="gh-kicker">
           <i />
-          Genesis Dynasty · Preview
+          Genesis Dynasty
         </div>
         <h1>
           League <em>history</em>
@@ -611,6 +622,7 @@ function League({
   );
 }
 function Archive({ d }: { d: Feed }) {
+  const member = useMemberView();
   const weeks = [...d.weeks].reverse();
   const [choice, choose] = useState("");
   const w = weeks.find((t) => t.season + "/" + t.week === choice) ?? weeks[0];
@@ -660,11 +672,13 @@ function Archive({ d }: { d: Feed }) {
         {w.rebuilt
           ? "Reconstructed using results through this week and ratings at reconstruction."
           : "Snapshot · " + stamp(w.asOf)}{" "}
-        {saved
-          ? "Saved in the private archive."
-          : d.storage
-            ? "Awaiting the next scheduled save."
-            : "Temporary preview only. Download a copy to keep these rankings while private storage is offline."}
+        {member
+          ? "Download to keep a copy of this season’s rankings."
+          : saved
+            ? "Saved in the private archive."
+            : d.storage
+              ? "Awaiting the next scheduled save."
+              : "Temporary preview only. Download a copy to keep these rankings while private storage is offline."}
       </p>
       <div className="hb-row hb-download">
         <Link href="/newsroom">This week’s Newsroom →</Link>

@@ -27,7 +27,9 @@ export function PlayerNav({
               ["home", "Home", root + "#home"],
               ["weekly", "RTA", checkIn],
               ["picks", "Betting", root + "#picks"],
-              ["draft", "Draft", root + "#draft"],
+              ["teams", "Teams", "/teams"],
+              ["news", "News", "/newsroom"],
+              ["history", "League history", "/history"],
             ] as const
           ).map(([id, text, link]) => (
             <a
@@ -36,13 +38,27 @@ export function PlayerNav({
               aria-current={active === id ? "page" : undefined}
               title={id === "weekly" ? "Ready to advance" : undefined}
             >
-              {text}
+              {id === "history" ? (
+                <span>
+                  <span className="pl-long">League </span>History
+                </span>
+              ) : (
+                text
+              )}
             </a>
           ))}
         </nav>
-        <Link className="gh-subtle" href="/league">
-          My leagues
-        </Link>
+        <div className="pl-extra">
+          <a
+            href={root + "#draft"}
+            aria-current={active === "draft" ? "page" : undefined}
+          >
+            Draft
+          </a>
+          <Link className="gh-subtle" href="/league">
+            My leagues
+          </Link>
+        </div>
       </div>
     </header>
   );

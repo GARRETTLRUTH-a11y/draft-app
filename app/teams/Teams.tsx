@@ -1,4 +1,5 @@
 "use client";
+import { useMemberView } from "@/components/hub/MemberView";
 import { useState } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -6,8 +7,9 @@ import type { TeamDashboard, School } from "@/lib/teamDashboard";
 import type { CenterResult } from "@/lib/recruiting";
 import { Watchlist } from "./Watchlist";
 
+type DashboardData = TeamDashboard & { myTeam?: string | null };
 const preference = "genesis:team:preview";
-function initialSchool(d: TeamDashboard) {
+function initialSchool(d: DashboardData) {
   const requested = new URLSearchParams(window.location.search).get("school");
   let last = null;
   try {
@@ -15,24 +17,35 @@ function initialSchool(d: TeamDashboard) {
   } catch {}
   const known = (name: string | null) =>
     d.teams.find((t) => t.name === name)?.name;
-  return known(requested) || known(last) || known("Baylor") || d.teams[0].name;
+  return (
+    known(requested) ||
+    known(d.myTeam ?? null) ||
+    ("myTeam" in d ? null : known(last) || known("Baylor")) ||
+    d.teams[0].name
+  );
 }
 export function Teams() {
   const { result, login, busy, error, refresh } =
-    useCommissionerFeed<TeamDashboard>("/api/genesis/teams");
+    useCommissionerFeed<DashboardData>("/api/genesis/teams");
   if (login)
     return (
       <section className="gw-setup">
-        <div className="gh-kicker">Genesis Dynasty · Preview</div>
+        <div className="gh-kicker">Genesis Dynasty</div>
         <h1>
           Team <em>dashboard</em>
         </h1>
         <p>
-          Sign in with the commissioner account to explore team schedules,
-          compare opponents and save recruiting watchlists.
+          Sign in with your Genesis account to explore team schedules, compare
+          opponents and save recruiting watchlists.
         </p>
-        <Link className="gh-btn" href="/login?redirect=/teams">
-          Commissioner sign-in →
+        <Link
+          className="gh-btn"
+          href={{
+            pathname: "/login",
+            query: { redirect: "/teams" + window.location.search },
+          }}
+        >
+          League sign-in →
         </Link>
       </section>
     );
@@ -61,10 +74,11 @@ function Dashboard({
   busy,
   refresh,
 }: {
-  d: TeamDashboard;
+  d: DashboardData;
   busy: boolean;
   refresh: () => void;
 }) {
+  const member = useMemberView();
   const recruiting = useCommissionerFeed<CenterResult>(
     "/api/genesis/recruiting",
   );
@@ -72,9 +86,10 @@ function Dashboard({
   const team = d.teams.find((t) => t.name === choice) ?? d.teams[0];
   function choose(name: string) {
     setChoice(name);
-    try {
-      localStorage.setItem(preference, name);
-    } catch {}
+    if (!member)
+      try {
+        localStorage.setItem(preference, name);
+      } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set("school", name);
     url.hash = "";
@@ -129,7 +144,17 @@ function Dashboard({
         </button>
       </div>
       <div className="td-stamp" aria-live="polite">
-        Commissioner preview ·{" "}
+        {member ? (
+          d.myTeam && team.name !== d.myTeam ? (
+            <button className="td-text" onClick={() => choose(d.myTeam!)}>
+              Back to {d.myTeam} ·{" "}
+            </button>
+          ) : (
+            "Genesis Dynasty · "
+          )
+        ) : (
+          "Commissioner preview · "
+        )}
         {busy
           ? "Refreshing…"
           : d.syncedAt
@@ -180,6 +205,11 @@ function Dashboard({
         <a href="#matchup">Matchup</a>
         <a href="#recruits">Recruiting</a>
         <a href="#schedule">Schedule</a>
+        {member && (
+          <Link href={"/stats?school=" + encodeURIComponent(team.name)}>
+            Stat leaders →
+          </Link>
+        )}
       </div>
       <div className="td-panels">
         <div>

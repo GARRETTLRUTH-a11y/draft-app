@@ -1,6 +1,4 @@
-import { notFound } from "next/navigation";
-import { isGenesisPreview } from "@/lib/previewScope";
-import { PreviewHeader } from "@/components/hub/PreviewHeader";
+import { ReportPage } from "@/components/hub/ReportPage";
 import { Teams } from "./Teams";
 import "@/components/hub/hub.css";
 import "../weekly-preview/weekly.css";
@@ -13,13 +11,9 @@ export const metadata = {
 };
 
 export default function Page() {
-  if (!isGenesisPreview()) notFound();
   return (
-    <div className="gh genesis">
-      <PreviewHeader active="/teams" />
-      <main className="gh-wrap gw td">
-        <Teams />
-      </main>
-    </div>
+    <ReportPage path="/teams" style="td">
+      <Teams />
+    </ReportPage>
   );
 }

@@ -2562,3 +2562,9 @@ test("Register only the missing /rta command in the verified guild", async () =>
   );
   await assert.rejects(ensureRtaCommand("1584385921405554800", app, "demo", request));
 });
+
+test("The ratings timer is production-only and requires the private scheduler secret", async () => {
+  const { GET } = await import("../app/api/genesis/ratings/scheduled/route");
+  const result = await GET(new Request("https://example.invalid/api/genesis/ratings/scheduled"));
+  assert.equal(result.status,404);
+});

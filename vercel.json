@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
+    "genesis-team-ratings": {
+      "schedule": "8,18,28,38,48,58 * * * *",
+      "path": "/api/genesis/ratings/scheduled",
+      "requestMethod": "GET"
+    },
     "genesis-preview-week": {
       "schedule": "*/30 * * * *",
       "path": "/api/genesis/preview/scheduled",

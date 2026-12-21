@@ -1,4 +1,3 @@
-import { refreshRatings } from "@/lib/refreshRatings";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
 import { syncWager } from "@/lib/wagerStore";
 import { NextResponse } from "next/server";
@@ -169,10 +168,10 @@ export async function GET(request: Request) {
   const nowMs = Date.now();
 
   for (const row of seasons || []) {
-    const seasonData = await refreshRatings(row.id, row.season_data as SeasonData);
+    const seasonData = row.season_data as SeasonData;
     const reminders = seasonData.reminders || [];
 
-    let changed = seasonData !== row.season_data;
+    let changed = false;
 
     const nextReminders: ReminderSchedule[] = [];
     for (const reminder of reminders) {

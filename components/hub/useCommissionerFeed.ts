@@ -14,6 +14,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/sportscenter"
     | "/api/genesis/programs"
     | "/api/genesis/contacts"
+    | "/api/genesis/rules"
     | "/api/genesis/markets"
     | "/api/genesis/coaches"
     | `/api/genesis/gameday?week=${number}`

@@ -31,6 +31,7 @@ export function PlayerNav({
               ["news", "News", "/newsroom"],
               ["history", "League history", "/history"],
               ["contacts", "Contacts", "/contacts"],
+              ["rules", "Rules", "/rules"],
             ] as const
           ).map(([id, text, link]) => (
             <a

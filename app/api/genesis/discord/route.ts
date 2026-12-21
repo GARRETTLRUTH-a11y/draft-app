@@ -43,11 +43,22 @@ export async function POST(request: Request) {
   } catch {
     return reply({}, 400);
   }
-  if (event?.type === 1) return reply({ type: 1 });
+  if (event?.type === 1) {
+    console.log("Genesis Discord signed verification received");
+    return reply({ type: 1 });
+  }
   if (event?.application_id !== app) return reply({}, 403);
   const user = event?.member?.user?.id;
   if (!user || event.guild_id !== guild || !/^\d{16,20}$/.test(event.id))
     return reply({}, 403);
+  if (event.type === 2 && event.data?.name === "ping") {
+    console.log("Genesis Discord test ping received");
+    return reply(
+      privateReply(
+        "Pong! Genesis Testing is connected. No league changes made.",
+      ),
+    );
+  }
   const id = env.GENESIS_ROOM_ID?.trim(),
     league = Number(env.GENESIS_LEAGUE_ID),
     apiKey = env.DYNASTY_API_KEY?.trim();

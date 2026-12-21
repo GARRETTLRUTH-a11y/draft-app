@@ -2001,12 +2001,14 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
       .export({ type: "spki", format: "der" })
       .subarray(-32)
       .toString("hex");
-    const send = (type = 1, age = 0, valid = true) => {
+    const send = (type = 1, age = 0, valid = true, guild = "other") => {
       const ts = String(Math.floor(Date.now() / 1000) - age);
       const body = JSON.stringify({
         type,
         application_id: "123456789012345679",
-        guild_id: "other",
+        guild_id: guild,
+        id: "123456789012345670",
+        data: { name: "ping" },
         member: { user: { id: "123456789012345678" } },
       });
       const sig = sign(null, Buffer.from(ts + body), privateKey).toString(
@@ -2036,6 +2038,10 @@ test("The disabled test endpoint rejects production, bad signatures, stale reque
     assert.equal((await send(1, 500)).status, 401);
     assert.deepEqual(await (await send()).json(), { type: 1 });
     assert.equal((await send(3)).status, 403);
+    assert.equal((await send(2)).status, 403);
+    const pong = await (await send(2, 0, true, "123456789012345678")).json();
+    assert.equal(pong.data.flags, 64);
+    assert.match(pong.data.content, /Pong!/);
     process.env.DISCORD_APPLICATION_ID = "123456789012345679";
     assert.equal((await send()).status, 404);
     delete process.env.DISCORD_APPLICATION_ID;
@@ -2078,4 +2084,57 @@ test("OAuth-only coaches use the Discord pairing and conflicting legacy accounts
   };
   assert.deepEqual(await resolveIdentity(admin(false), "test", user), first);
   await assert.rejects(resolveIdentity(admin(true), "test", user));
+});
+
+import { registerTestCommands } from "../lib/testCommands";
+test("Test registration checks identity, stays guild-only and avoids repeated writes", async () => {
+  const old = { ...process.env };
+  const app = "1584391599729934378",
+    guild = "1584385921405554800";
+  const commands: object[] = [];
+  let client = "different";
+  const mock: typeof fetch = async (url, init) => {
+    if (String(url).endsWith("/users/@me"))
+      return Response.json({ id: client, bot: true });
+    assert.equal(
+      url,
+      "https://discord.com/api/v10/applications/" +
+        app +
+        "/guilds/" +
+        guild +
+        "/commands",
+    );
+    if (init?.method === "POST") {
+      const c = {
+        ...JSON.parse(String(init.body)),
+        application_id: app,
+        guild_id: guild,
+      };
+      commands.push(c);
+      return Response.json(c);
+    }
+    return Response.json(commands);
+  };
+  try {
+    Object.assign(process.env, {
+      VERCEL_ENV: "production",
+      VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
+      GENESIS_TEST_DISCORD_APPLICATION_ID: app,
+      GENESIS_TEST_DISCORD_GUILD_ID: guild,
+      GENESIS_TEST_DISCORD_PUBLIC_KEY: "fixture",
+      GENESIS_TEST_DISCORD_BOT_TOKEN: "test-only",
+    });
+    assert.equal(await registerTestCommands(mock), "disabled");
+    process.env.VERCEL_ENV = "preview";
+    assert.equal(await registerTestCommands(mock), "wrong test bot");
+    client = app;
+    for (let i = 0; i < 2; i++)
+      assert.equal(
+        await registerTestCommands(mock),
+        "6 guild commands verified",
+      );
+    assert.equal(commands.length, 6);
+  } finally {
+    process.env = old;
+  }
 });

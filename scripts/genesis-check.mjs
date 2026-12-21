@@ -1,3 +1,4 @@
+import { registerTestCommands } from "../lib/testCommands.ts";
 import { rehearse } from "../lib/weekRehearsal.ts";
 import { discordAudit } from "../lib/coachAccess.ts";
 import { gameButtons, weekButtons, payloads } from "../lib/discordCards.ts";
@@ -29,6 +30,12 @@ import { Schedules, SchedulesApiError } from "@vercel/schedules";
 const env = process.env;
 async function check() {
   if (!isGenesisPreview()) return;
+  const status = await registerTestCommands().catch((error) =>
+    /^Discord HTTP [0-9]{3}$/.test(error.message)
+      ? error.message
+      : "registration unavailable",
+  );
+  console.log("Genesis Discord commands", status);
   if (!env.DYNASTY_API_KEY?.trim())
     return console.log("Genesis preview waiting for key");
   const id = Number(env.GENESIS_LEAGUE_ID);

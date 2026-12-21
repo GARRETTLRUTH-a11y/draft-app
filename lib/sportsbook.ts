@@ -56,13 +56,14 @@ const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
 // Regress short records toward .500 so a Week 0 win cannot dominate the line.
 export function prices(a: Team, h: Team, neutral = false, genesis?: number) {
-  const form = (t: Team) => (t.wins + 2) / (t.wins + t.losses + 4);
+  // With no coach context, price only from team attributes and venue.
+  // A general W-L record mixes PvP and CPU games.
   const ratings =
-    (h.overall - a.overall) * 0.65 +
-    (h.offense - a.defense - (a.offense - h.defense)) * 0.22;
-  const record = (form(h) - form(a)) * 10;
-  const venue = neutral ? 0 : 2.5;
-  const spread = genesis ?? half(clamp(ratings + record + venue, -35, 35)); // away handicap
+    clamp((h.overall - a.overall) * 0.25, -3, 3) +
+    clamp((h.offense - a.offense + h.defense - a.defense) * 0.07, -1.5, 1.5);
+  const venue = neutral ? 0 : 1;
+  const raw = ratings + venue;
+  const spread = genesis ?? (Math.sign(raw) * half(Math.abs(raw)) || 0);
   const total = half(
     clamp(
       54.5 + 0.55 * (a.offense + h.offense - a.defense - h.defense),
@@ -79,7 +80,7 @@ export function prices(a: Team, h: Team, neutral = false, genesis?: number) {
     awayML,
     homeML,
     ratings: half(ratings),
-    record: half(record),
+    record: 0,
     venue,
   };
 }

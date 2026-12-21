@@ -129,9 +129,14 @@ export function Sportsbook({ ownerPlaying }: { ownerPlaying: boolean }) {
                     <details>
                       <summary>How this line was set</summary>
                       <p>
-                        Confirmed spreads take priority over model projections.
-                        Moneylines follow the spread. The total compares both
-                        offenses with the opposing defenses.
+                        The commissioner confirms each spread. New projections
+                        weigh coach PvP results by opponent strength, shared
+                        opponents and head-to-head games. Team ratings can add
+                        up to 4.5 points. Home field adds one point unless the
+                        site is neutral. CPU wins add nothing and losses cost at
+                        most 1.5 points per coach. Moneylines follow the spread.
+                        The total compares both offenses with the opposing
+                        defenses.
                       </p>
                     </details>
                   )}

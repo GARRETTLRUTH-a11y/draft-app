@@ -81,7 +81,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const seasonData = await refreshRatings(seasonId, season.season_data as SeasonData);
+    const {room:seasonData, snapshot} = await refreshRatings(seasonId, season.season_data as SeasonData);
     const stage =
       payload.stage?.trim() ||
       seasonData.periodLabel?.trim() ||
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
         nextSeasonData,
         awayTeam,
         homeTeam,
-        Boolean(payload.neutral)
+        Boolean(payload.neutral), snapshot, Math.min(stageNumber, seasonData.currentWeek) - 1
       ),
       stage,
       seasonYear,

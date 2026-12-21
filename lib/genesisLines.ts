@@ -1,8 +1,8 @@
+import { coachForm, lineEvidence, type LineSnapshot } from "./lineForm";
 import type {
   GenesisHistoricalGame,
   GenesisHistory,
   GenesisPostseasonAchievement,
-  GenesisPostseasonAchievementType,
   SeasonData,
   SeasonPlayer,
 } from "@/lib/season";
@@ -127,7 +127,7 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function roundHalf(value: number) {
-  return Math.round(value * 2) / 2;
+  return Math.sign(value) * Math.round(Math.abs(value) * 2) / 2 || 0;
 }
 
 function normalize(value: string) {
@@ -1100,316 +1100,16 @@ export function buildGenesisMatchupHistoryCard(
 }
 function rating(player: SeasonPlayer | undefined, key: "overallRating" | "offenseRating" | "defenseRating") {
   const value = player?.[key];
-  return typeof value === "number" ? value : 85;
-}
-
-function gameMarginForTeam(game: GenesisHistoricalGame, team: string) {
-  const target = normalize(team);
-  if (normalize(game.teamA) === target) return game.scoreA - game.scoreB;
-  if (normalize(game.teamB) === target) return game.scoreB - game.scoreA;
-  return null;
-}
-
-function historicalWeight(
-  game: GenesisHistoricalGame,
-  currentSeasonYear: number,
-  margin: number
-) {
-  const age =
-    typeof game.seasonYear === "number"
-      ? Math.max(0, currentSeasonYear - game.seasonYear)
-      : 2;
-
-  const seasonWeight = Math.pow(0.82, age);
-  const gameTypeWeight =
-    game.gameType === "pvp"
-      ? 1
-      : game.gameType === "cpu"
-        ? margin < 0
-          ? 0.32
-          : 0.02
-        : 0.2;
-
-  return seasonWeight * gameTypeWeight;
-}
-
-function weightedTeamForm(
-  games: GenesisHistoricalGame[],
-  team: string,
-  currentSeasonYear: number
-) {
-  let numerator = 0;
-  let denominator = 0;
-  let count = 0;
-
-  for (const game of games) {
-    const margin = gameMarginForTeam(game, team);
-    if (margin == null) continue;
-    const weight = historicalWeight(game, currentSeasonYear, margin);
-    numerator += clamp(margin, -35, 35) * weight;
-    denominator += weight;
-    count++;
-  }
-
-  return {
-    margin: denominator ? numerator / denominator : 0,
-    count,
-  };
-}
-
-function weightedPlayerPvpForm(
-  games: GenesisHistoricalGame[],
-  playerName: string | undefined,
-  currentSeasonYear: number
-) {
-  if (!playerName) return { margin: 0, count: 0 };
-
-  const target = normalize(playerName);
-  let numerator = 0;
-  let denominator = 0;
-  let count = 0;
-
-  for (const game of games) {
-    if (game.gameType !== "pvp") continue;
-
-    let margin: number | null = null;
-    if (game.playerA && normalize(game.playerA) === target) {
-      margin = game.scoreA - game.scoreB;
-    } else if (game.playerB && normalize(game.playerB) === target) {
-      margin = game.scoreB - game.scoreA;
-    }
-
-    if (margin == null) continue;
-
-    const age =
-      typeof game.seasonYear === "number"
-        ? Math.max(0, currentSeasonYear - game.seasonYear)
-        : 2;
-    const weight = Math.pow(0.75, age);
-
-    numerator += clamp(margin, -30, 30) * weight;
-    denominator += weight;
-    count++;
-  }
-
-  return {
-    margin: denominator ? numerator / denominator : 0,
-    count,
-  };
-}
-
-function weightedPvpTeamHeadToHead(
-  games: GenesisHistoricalGame[],
-  awayTeam: string,
-  homeTeam: string,
-  currentSeasonYear: number
-) {
-  const away = normalize(awayTeam);
-  const home = normalize(homeTeam);
-  let numerator = 0;
-  let denominator = 0;
-  let count = 0;
-
-  for (const game of games) {
-    if (game.gameType !== "pvp") continue;
-
-    const a = normalize(game.teamA);
-    const b = normalize(game.teamB);
-    const isMatch =
-      (a === away && b === home) ||
-      (a === home && b === away);
-    if (!isMatch) continue;
-
-    const awayMargin =
-      a === away ? game.scoreA - game.scoreB : game.scoreB - game.scoreA;
-
-    const age =
-      typeof game.seasonYear === "number"
-        ? Math.max(0, currentSeasonYear - game.seasonYear)
-        : 2;
-    const weight = Math.pow(0.84, age);
-
-    numerator += clamp(awayMargin, -35, 35) * weight;
-    denominator += weight;
-    count++;
-  }
-
-  return {
-    margin: denominator ? numerator / denominator : 0,
-    count,
-  };
-}
-
-function weightedCoachHeadToHead(
-  games: GenesisHistoricalGame[],
-  awayPlayerName: string | undefined,
-  homePlayerName: string | undefined,
-  currentSeasonYear: number
-) {
-  if (!awayPlayerName || !homePlayerName) {
-    return { margin: 0, count: 0 };
-  }
-
-  const away = normalize(awayPlayerName);
-  const home = normalize(homePlayerName);
-  let numerator = 0;
-  let denominator = 0;
-  let count = 0;
-
-  for (const game of games) {
-    if (game.gameType !== "pvp" || !game.playerA || !game.playerB) continue;
-
-    const a = normalize(game.playerA);
-    const b = normalize(game.playerB);
-    const isMatch =
-      (a === away && b === home) ||
-      (a === home && b === away);
-    if (!isMatch) continue;
-
-    const awayMargin =
-      a === away ? game.scoreA - game.scoreB : game.scoreB - game.scoreA;
-
-    const age =
-      typeof game.seasonYear === "number"
-        ? Math.max(0, currentSeasonYear - game.seasonYear)
-        : 2;
-    const weight = Math.pow(0.86, age);
-
-    numerator += clamp(awayMargin, -35, 35) * weight;
-    denominator += weight;
-    count++;
-  }
-
-  return {
-    margin: denominator ? numerator / denominator : 0,
-    count,
-  };
-}
-
-function weightedCpuLossPenalty(
-  games: GenesisHistoricalGame[],
-  playerName: string | undefined,
-  teamName: string,
-  currentSeasonYear: number
-) {
-  const playerTarget = playerName ? normalize(playerName) : "";
-  const teamTarget = normalize(teamName);
-  let penalty = 0;
-  let count = 0;
-
-  for (const game of games) {
-    if (game.gameType !== "cpu") continue;
-
-    let margin: number | null = null;
-
-    if (playerTarget && game.playerA && normalize(game.playerA) === playerTarget) {
-      margin = game.scoreA - game.scoreB;
-    } else if (
-      playerTarget &&
-      game.playerB &&
-      normalize(game.playerB) === playerTarget
-    ) {
-      margin = game.scoreB - game.scoreA;
-    } else if (normalize(game.teamA) === teamTarget) {
-      margin = game.scoreA - game.scoreB;
-    } else if (normalize(game.teamB) === teamTarget) {
-      margin = game.scoreB - game.scoreA;
-    }
-
-    if (margin == null || margin >= 0) continue;
-
-    const age =
-      typeof game.seasonYear === "number"
-        ? Math.max(0, currentSeasonYear - game.seasonYear)
-        : 2;
-    const recency = Math.pow(0.78, age);
-    const lossSeverity = clamp(Math.abs(margin) / 10, 0.6, 2.5);
-
-    penalty -= lossSeverity * recency;
-    count++;
-  }
-
-  return {
-    adjustment: clamp(penalty, -5, 0),
-    count,
-  };
-}
-
-function postseasonAchievementValue(type: GenesisPostseasonAchievementType) {
-  // Hierarchy: CFP/national-title résumé > conference-title résumé > raw team ratings.
-  // Direct PvP is still substantially stronger than every résumé signal.
-  switch (type) {
-    case "championship":
-      return 3;
-    case "championship_appearance":
-      return 2.1;
-    case "semifinal_appearance":
-      return 1.55;
-    case "playoff_appearance":
-      return 1.15;
-    case "conference_championship":
-      return 0.9;
-    case "conference_championship_appearance":
-      return 0.6;
-  }
-}
-
-function weightedPostseasonScore(
-  achievements: GenesisPostseasonAchievement[],
-  playerName: string | undefined,
-  teamName: string,
-  currentSeasonYear: number
-) {
-  const playerTarget = playerName ? normalize(playerName) : "";
-  const teamTarget = normalize(teamName);
-  let score = 0;
-  let count = 0;
-
-  for (const achievement of achievements) {
-    const playerMatch =
-      Boolean(playerTarget) &&
-      Boolean(achievement.player) &&
-      normalize(achievement.player || "") === playerTarget;
-    const teamMatch =
-      !achievement.player &&
-      Boolean(achievement.team) &&
-      normalize(achievement.team || "") === teamTarget;
-
-    if (!playerMatch && !teamMatch) continue;
-
-    const age =
-      typeof achievement.seasonYear === "number"
-        ? Math.max(0, currentSeasonYear - achievement.seasonYear)
-        : 2;
-    const recency = Math.pow(0.82, age);
-
-    score += postseasonAchievementValue(achievement.type) * recency;
-    count++;
-  }
-
-  return {
-    score: clamp(score, 0, 5),
-    count,
-  };
-}
-
-function directPvpAdjustment(margin: number, count: number) {
-  if (count <= 0) return 0;
-
-  const factor =
-    count >= 4 ? 0.6 :
-    count === 3 ? 0.55 :
-    count === 2 ? 0.45 :
-    0.35;
-
-  return clamp(margin * factor, -12, 12);
+  return typeof value === "number" && value > 0 && value <= 99 ? value : 85;
 }
 
 export function buildGenesisLine(
   seasonData: SeasonData,
   awayTeam: string,
   homeTeam: string,
-  neutral: boolean
+  neutral: boolean,
+  snapshot?: LineSnapshot,
+  before = seasonData.currentWeek - 1
 ): GenesisLineResult {
   const awayPlayer = playerForTeam(seasonData.players, awayTeam);
   const homePlayer = playerForTeam(seasonData.players, homeTeam);
@@ -1425,116 +1125,24 @@ export function buildGenesisLine(
   const homeOffense = rating(homePlayer, "offenseRating");
   const homeDefense = rating(homePlayer, "defenseRating");
 
+  const available = (n?: number) => n != null && n > 0 && n <= 99;
+  const diff = (a?: number, b?: number) => available(a) && available(b) ? a! - b! : 0;
   const completeRatings = [
-    awayPlayer.overallRating,
-    awayPlayer.offenseRating,
-    awayPlayer.defenseRating,
-    homePlayer.overallRating,
-    homePlayer.offenseRating,
-    homePlayer.defenseRating,
-  ].filter((value) => typeof value === "number").length;
-
-  const overallComponent = (awayOverall - homeOverall) * 0.45;
-  const matchupComponent =
-    ((awayOffense - homeDefense) - (homeOffense - awayDefense)) * 0.16;
+    awayPlayer.overallRating, awayPlayer.offenseRating, awayPlayer.defenseRating,
+    homePlayer.overallRating, homePlayer.offenseRating, homePlayer.defenseRating,
+  ].filter(available).length;
+  const overallComponent = clamp(diff(awayPlayer.overallRating, homePlayer.overallRating) * .25, -3, 3);
+  const matchupComponent = clamp((
+    diff(awayPlayer.offenseRating, homePlayer.offenseRating) +
+    diff(awayPlayer.defenseRating, homePlayer.defenseRating)
+  ) * .07, -1.5, 1.5);
   const ratingMargin = overallComponent + matchupComponent;
-
-  const modelHistory = genesisModelGames(seasonData);
-  const games = modelHistory.games;
-  const awayTeamForm = weightedTeamForm(games, awayTeam, seasonData.seasonYear);
-  const homeTeamForm = weightedTeamForm(games, homeTeam, seasonData.seasonYear);
-  const awayPlayerForm = weightedPlayerPvpForm(
-    games,
-    awayPlayer.name,
-    seasonData.seasonYear
-  );
-  const homePlayerForm = weightedPlayerPvpForm(
-    games,
-    homePlayer.name,
-    seasonData.seasonYear
-  );
-
-  const achievements = seasonData.genesisHistory?.postseasonAchievements || [];
-  const awayPostseason = weightedPostseasonScore(
-    achievements,
-    awayPlayer.name,
-    awayTeam,
-    seasonData.seasonYear
-  );
-  const homePostseason = weightedPostseasonScore(
-    achievements,
-    homePlayer.name,
-    homeTeam,
-    seasonData.seasonYear
-  );
-  const postseasonAdjustment = clamp(
-    awayPostseason.score - homePostseason.score,
-    -4.5,
-    4.5
-  );
-
-  const awayCpuLosses = weightedCpuLossPenalty(
-    games,
-    awayPlayer.name,
-    awayTeam,
-    seasonData.seasonYear
-  );
-  const homeCpuLosses = weightedCpuLossPenalty(
-    games,
-    homePlayer.name,
-    homeTeam,
-    seasonData.seasonYear
-  );
-  const cpuLossAdjustment = clamp(
-    awayCpuLosses.adjustment - homeCpuLosses.adjustment,
-    -5,
-    5
-  );
-
-  const teamHistoryAdjustment =
-    (awayTeamForm.margin - homeTeamForm.margin) * 0.025;
-  const playerHistoryAdjustment =
-    (awayPlayerForm.margin - homePlayerForm.margin) * 0.1;
-
-  const teamPvpHeadToHead = weightedPvpTeamHeadToHead(
-    games,
-    awayTeam,
-    homeTeam,
-    seasonData.seasonYear
-  );
-  const coachHeadToHead = weightedCoachHeadToHead(
-    games,
-    awayPlayer.name,
-    homePlayer.name,
-    seasonData.seasonYear
-  );
-
-  // Direct human-vs-human history is the strongest historical signal.
-  // Prefer coach-vs-coach history (even if the users changed teams); fall
-  // back to team-vs-team PvP history when player identities were unavailable.
-  const directMatchupSource =
-    coachHeadToHead.count > 0 ? coachHeadToHead : teamPvpHeadToHead;
-  const directMatchupAdjustment = directPvpAdjustment(
-    directMatchupSource.margin,
-    directMatchupSource.count
-  );
-
-  const rawHistoryAdjustment =
-    teamHistoryAdjustment +
-      playerHistoryAdjustment +
-      postseasonAdjustment +
-      cpuLossAdjustment +
-      directMatchupAdjustment;
-  const historyAdjustment = clamp(
-    rawHistoryAdjustment,
-    -16,
-    16
-  );
-
-  const homeFieldAdjustment = neutral ? 0 : -2.5;
-  const awayMargin = roundHalf(
-    ratingMargin + historyAdjustment + homeFieldAdjustment
-  );
+  const form = coachForm(lineEvidence(seasonData, snapshot, before), awayPlayer.name, homePlayer.name);
+  const historyGamesUsed = form.used;
+  const rawHistoryAdjustment = form.gap + form.shared + form.direct + form.cpu;
+  const historyAdjustment = clamp(rawHistoryAdjustment, -18, 18);
+  const homeFieldAdjustment = neutral ? 0 : -1;
+  const awayMargin = roundHalf(ratingMargin + historyAdjustment + homeFieldAdjustment);
 
   const averageOffense = (awayOffense + homeOffense) / 2;
   const averageDefense = (awayDefense + homeDefense) / 2;
@@ -1553,28 +1161,10 @@ export function buildGenesisLine(
     Math.round(projectedTotal - projectedAwayScore)
   );
 
-  const historyGamesUsed = new Set([
-    ...games
-      .filter(
-        (game) =>
-          gameMarginForTeam(game, awayTeam) != null ||
-          gameMarginForTeam(game, homeTeam) != null
-      )
-      .map((game) => game.id),
-  ]).size;
-
+  // Coverage describes the two samples, never a probability of covering.
   const confidenceScore = Math.round(
-    clamp(
-      45 +
-        completeRatings * 4 +
-        Math.min(18, historyGamesUsed * 1.1) +
-        Math.min(8, (awayPlayerForm.count + homePlayerForm.count) * 1.1) +
-        Math.min(12, directMatchupSource.count * 3) +
-        Math.min(6, (awayPostseason.count + homePostseason.count) * 1.2) +
-        Math.min(4, (awayCpuLosses.count + homeCpuLosses.count) * 1.5),
-      45,
-      88
-    )
+    4 * completeRatings + 5 * Math.min(12, ...form.counts) +
+    2 * Math.min(8, form.common + form.meetings)
   );
 
   const confidence =
@@ -1587,45 +1177,15 @@ export function buildGenesisLine(
     ? `${favorite} -${spread.toFixed(1)}`
     : "Pick'em";
 
-  const notes: string[] = [];
-  if (modelHistory.excludedVoidResults > 0) {
-    notes.push(
-      `${modelHistory.excludedVoidResults} auto-sim/force-win result${modelHistory.excludedVoidResults === 1 ? " was" : "s were"} excluded from Genesis performance history.`
-    );
-  }
-  notes.push(
-    completeRatings === 6
-      ? "Uses complete OVR/OFF/DEF ratings for both teams."
-      : "One or more team ratings are missing; 85 is used as a neutral fallback."
-  );
-
-  if (historyGamesUsed > 0) {
-    notes.push(
-      `Uses ${historyGamesUsed} relevant historical league game${historyGamesUsed === 1 ? "" : "s"}; PvP results are weighted far more heavily than CPU results.`
-    );
-  } else {
-    notes.push("No relevant parsed league history is available yet.");
-  }
-
-  if (directMatchupSource.count > 0) {
-    notes.push(
-      `Direct PvP history: ${directMatchupSource.count} matchup${directMatchupSource.count === 1 ? "" : "s"}, weighted average margin ${directMatchupSource.margin >= 0 ? "+" : ""}${directMatchupSource.margin.toFixed(1)} from ${awayTeam}'s perspective.`
-    );
-  }
-
-  if (awayPostseason.count + homePostseason.count > 0) {
-    notes.push(
-      `Postseason résumé contributes ${postseasonAdjustment >= 0 ? "+" : ""}${postseasonAdjustment.toFixed(1)} points from ${awayTeam}'s perspective; CFP/national-title success ranks above conference-title success, and both remain below direct PvP.`
-    );
-  }
-
-  if (awayCpuLosses.count + homeCpuLosses.count > 0) {
-    notes.push(
-      `CPU wins are treated as nearly neutral; CPU losses apply a ${cpuLossAdjustment >= 0 ? "+" : ""}${cpuLossAdjustment.toFixed(1)}-point relative adjustment from ${awayTeam}'s perspective.`
-    );
-  }
-
-  notes.push(neutral ? "Neutral site: no home-field adjustment." : `${homeTeam} receives a 2.5-point home-field adjustment.`);
+  const signed = (n: number) => (n > 0 ? "+" : "") + n.toFixed(1);
+  const notes = [
+    `PvP games · ${awayTeam} ${form.counts[0]} / ${homeTeam} ${form.counts[1]}. Positive points favor ${awayTeam}.`,
+    `Opponent-adjusted coach strength ${signed(form.gap)} · Shared opponents (${form.common}) ${signed(form.shared)} · Head-to-head (${form.meetings}) ${signed(form.direct)}.`,
+    `Team ratings ${signed(ratingMargin)} · CPU losses ${signed(form.cpu)} · ${neutral ? "Neutral field 0" : "Home field −1"}.`,
+    ...(Math.abs(rawHistoryAdjustment) > 18 ? ["The combined history adjustment is capped at 18 points."] : []),
+    ...(Math.min(...form.counts) < 3 ? ["Limited PvP history. Coach estimates lean toward league average."] : []),
+    ...(completeRatings < 6 ? ["Missing ratings are excluded from the spread. The score projection uses 85 for missing values."] : []),
+  ];
 
   return {
     awayTeam,
@@ -1658,15 +1218,14 @@ export function buildGenesisLine(
       offenseDefenseMatchupComponent:
         Math.round(matchupComponent * 10) / 10,
       teamFormComponent:
-        Math.round(teamHistoryAdjustment * 10) / 10,
+        Math.round(form.shared * 10) / 10,
       coachPvpFormComponent:
-        Math.round(playerHistoryAdjustment * 10) / 10,
+        Math.round(form.gap * 10) / 10,
       directPvpComponent:
-        Math.round(directMatchupAdjustment * 10) / 10,
-      postseasonComponent:
-        Math.round(postseasonAdjustment * 10) / 10,
+        Math.round(form.direct * 10) / 10,
+      postseasonComponent: 0,
       cpuLossComponent:
-        Math.round(cpuLossAdjustment * 10) / 10,
+        Math.round(form.cpu * 10) / 10,
       historyBeforeCap:
         Math.round(rawHistoryAdjustment * 10) / 10,
       historyAfterCap:
@@ -1693,7 +1252,7 @@ export function genesisStarterMessage(
     "📈 **GENESIS LINE**",
     `**${line.displayLine}**`,
     `Projected: **${line.awayTeam} ${line.projectedAwayScore} – ${line.homeTeam} ${line.projectedHomeScore}**`,
-    `Confidence: **${line.confidence} (${line.confidenceScore}%)**`,
-    `History: ${line.historyGamesUsed} relevant league game${line.historyGamesUsed === 1 ? "" : "s"} used`,
+    `Data coverage: **${line.confidence} (${line.confidenceScore}%)**`,
+    `History: ${line.historyGamesUsed} relevant PvP game${line.historyGamesUsed === 1 ? "" : "s"} used`,
   ].join("\n");
 }

@@ -286,7 +286,7 @@ function workspace(
     recap: view?.details.drafts.recap || "",
   };
   const model = (a: string, h: string, n: boolean) => ({
-    ...buildGenesisLine(room, a, h, n),
+    ...buildGenesisLine(room, a, h, n, view && snap ? snap : undefined),
     stage: label,
     seasonYear: season,
   });
@@ -301,6 +301,7 @@ function workspace(
         line: signedAwayLine(line),
         confidence: line.confidenceScore,
         history: line.historyGamesUsed,
+        notes: line.notes,
         projection: line.projectedAwayScore + "–" + line.projectedHomeScore,
       };
     });
@@ -983,6 +984,7 @@ function workspace(
         projection: q.projectedAwayScore + "–" + q.projectedHomeScore,
         confidence: q.confidenceScore,
         history: q.historyGamesUsed,
+        notes: q.notes,
       };
     },
   };

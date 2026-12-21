@@ -1,3 +1,6 @@
+import { buildGenesisLine } from "../lib/genesisLines.ts";
+import { coachForm, lineEvidence } from "../lib/lineForm.ts";
+import { weekNumber, teamKey } from "../lib/dynasty.ts";
 import { cpuAt } from "../lib/autopilot.ts";
 import { buildWeeklyPreview } from "../lib/weeklyPreview.ts";
 import { createHash } from "node:crypto";
@@ -40,6 +43,118 @@ export async function checkFeeds(room, env) {
       reclassified: report.details.games.filter((g) => g.override).length,
       affectedLines: room.genesisPicks?.matchups.filter((m) => m.cpuOnly)
         .length,
+    };
+  });
+  // Replay each settled game using only earlier results. Team ratings are a
+  // current snapshot, so these errors are diagnostic, not a historical quote.
+  await check("spread audit", () => {
+    const ev = lineEvidence(room, snap);
+    const prior = lineEvidence(room, undefined, 0);
+    // Isolate the coach signal across prior seasons. The order of home/away
+    // and historical rosters is not guaranteed for archived Discord results.
+    const archive = [];
+    for (const g of prior.games) {
+      if (g.week === null) continue;
+      const training = lineEvidence(
+        {
+          ...room,
+          seasonYear: g.year,
+          players: [],
+          genesisPicks: {
+            matchups: (room.genesisPicks?.matchups ?? []).filter(
+              (m) => m.status === "voided",
+            ),
+          },
+          genesisHistory: {
+            ...room.genesisHistory,
+            games: room.genesisHistory.games.filter(
+              (h) => h.playerA && h.playerB && h.gameType === "pvp",
+            ),
+          },
+        },
+        undefined,
+        g.week,
+      );
+      const form = coachForm(training, g.a, g.b);
+      const estimate = Math.max(
+        -18,
+        Math.min(18, form.gap + form.shared + form.direct),
+      );
+      archive.push({ actual: g.actual, estimate });
+    }
+    const rows = [];
+    const seen = new Set();
+    for (const m of room.genesisPicks?.matchups ?? []) {
+      const w =
+        m.seasonWeek != null
+          ? m.seasonWeek - 1
+          : weekNumber(m.stage || "", m.seasonYear);
+      const key = [
+        w,
+        ...[teamKey(m.awayTeam), teamKey(m.homeTeam)].sort(),
+      ].join("/");
+      if (
+        m.status !== "settled" ||
+        m.cpuOnly ||
+        m.seasonYear !== room.seasonYear ||
+        w === null ||
+        w < 0 ||
+        w >= room.currentWeek - 1 ||
+        !Number.isFinite(m.awayLine) ||
+        !Number.isInteger(m.finalAwayScore) ||
+        !Number.isInteger(m.finalHomeScore) ||
+        m.finalAwayScore === m.finalHomeScore ||
+        seen.has(key) ||
+        [m.awayTeam, m.homeTeam].some(
+          (t) =>
+            cpuAt(room, t, w + 1) || !room.players.some((p) => p.team === t),
+        )
+      )
+        continue;
+      seen.add(key);
+      const next = buildGenesisLine(
+        room,
+        m.awayTeam,
+        m.homeTeam,
+        m.neutral,
+        snap,
+        w,
+      );
+      const margin = m.finalAwayScore - m.finalHomeScore;
+      rows.push({
+        actual: margin,
+        posted: -m.awayLine,
+        next: next.calculation.finalAwayMargin,
+        prior: next.historyGamesUsed,
+      });
+    }
+    const error = (estimate, sample = rows) =>
+      sample.length
+        ? Number(
+            (
+              sample.reduce(
+                (sum, r) => sum + Math.abs(r.actual - estimate(r)),
+                0,
+              ) / sample.length
+            ).toFixed(2),
+          )
+        : null;
+    return {
+      historicalCoachOnly: {
+        n: archive.length,
+        even: error(() => 0, archive),
+        model: error((r) => r.estimate, archive),
+      },
+      pvp: ev.games.length,
+      priorSeasons: prior.games.length,
+      coaches: new Set(ev.games.flatMap((g) => [g.a, g.b])).size,
+      settled: rows.length,
+      withHistory: rows.filter((r) => r.prior > 0).length,
+      mae: {
+        even: error(() => 0),
+        posted: error((r) => r.posted),
+        new: error((r) => r.next),
+      },
     };
   });
   await check("rankings", () => {

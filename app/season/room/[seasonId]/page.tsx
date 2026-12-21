@@ -3951,13 +3951,13 @@ export default function SeasonRoomPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-xs font-black uppercase tracking-wide text-slate-500">
-                        Confidence
+                        Data coverage
                       </p>
                       <p className="text-lg font-black text-fuchsia-200">
-                        {genesisLine.confidence} · {genesisLine.confidenceScore}%
+                        {genesisLine.confidence} · {genesisLine.confidenceScore}/100
                       </p>
                       <p className="text-xs text-slate-500">
-                        {genesisLine.historyGamesUsed} relevant history games
+                        {genesisLine.historyGamesUsed} PvP games
                       </p>
                     </div>
                   </div>
@@ -4112,10 +4112,9 @@ export default function SeasonRoomPage() {
                             {[
                               ["OVR ratings", calculation.overallRatingsComponent],
                               ["OFF/DEF matchup", calculation.offenseDefenseMatchupComponent],
-                              ["Team form", calculation.teamFormComponent],
-                              ["Coach PvP form", calculation.coachPvpFormComponent],
+                              ["Shared opponents", calculation.teamFormComponent],
+                              ["Opponent-adjusted PvP", calculation.coachPvpFormComponent],
                               ["Direct PvP", calculation.directPvpComponent],
-                              ["Postseason", calculation.postseasonComponent],
                               ["CPU losses", calculation.cpuLossComponent],
                               ["Home field", calculation.homeFieldComponent],
                             ].map(([label, value]) => (
@@ -4162,7 +4161,7 @@ export default function SeasonRoomPage() {
                               Projected score: <strong className="text-white">{pending.line.awayTeam} {pending.line.projectedAwayScore} – {pending.line.homeTeam} {pending.line.projectedHomeScore}</strong>
                             </span>
                             <span>
-                              Confidence: <strong className="text-white">{pending.line.confidence} ({pending.line.confidenceScore}%)</strong>
+                              Data coverage · <strong className="text-white">{pending.line.confidence} ({pending.line.confidenceScore}/100)</strong>
                             </span>
                             <span>
                               Relevant games: <strong className="text-white">{pending.line.historyGamesUsed}</strong>

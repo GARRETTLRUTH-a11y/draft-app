@@ -142,7 +142,9 @@ export function buildBook(
           ? teamKey(linked.awayTeam) === teamKey(a.name)
             ? linked.awayLine
             : -linked.awayLine
-          : signedAwayLine(buildGenesisLine(ratedRoom, a.name, h.name, neutral))
+          : signedAwayLine(
+              buildGenesisLine(ratedRoom, a.name, h.name, neutral, snap, w),
+            )
         : undefined;
     const candidate: Event = {
       id,

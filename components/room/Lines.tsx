@@ -8,6 +8,7 @@ type Quote = {
   projection: string;
   confidence: number;
   history: number;
+  notes?: string[];
 };
 export function Lines({ d, run }: Props) {
   const teams = d.coaches
@@ -61,9 +62,9 @@ export function Lines({ d, run }: Props) {
               <a href="/sportsbook">Sportsbook →</a>
             </div>
             <p>
-              The original Genesis model combines EA ratings, coach history,
-              head-to-head results and home field. Confirmed lines create unsent
-              Discord threads.
+              Coach PvP results carry the most weight. Genesis compares opponent
+              strength, shared opponents and head-to-head games before factoring
+              in team ratings and home field. Review the spread before posting.
             </p>
             {d.proposed.map((g) => (
               <div className="op-list op-row" key={g.away}>
@@ -150,9 +151,17 @@ export function Lines({ d, run }: Props) {
                     {quote.display} · {quote.projection}
                   </h3>
                   <p>
-                    {quote.confidence}% confidence · {quote.history} historical
+                    {quote.confidence}/100 data coverage · {quote.history} PvP
                     games
                   </p>
+                  {quote.notes && (
+                    <details>
+                      <summary>Why this spread?</summary>
+                      {quote.notes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </details>
+                  )}
                   <label>
                     Away spread · negative favors {away}
                     <input

@@ -31,8 +31,14 @@ export function applyRatingSnapshot(
   return { ...room, players };
 }
 
-export async function refreshRatings(id: string, room: SeasonData) {
-  if (id !== genesisRoom || !memberRelease()) return room;
+export async function refreshRatings(
+  id: string,
+  room: SeasonData,
+): Promise<{
+  room: SeasonData;
+  snapshot?: Awaited<ReturnType<typeof readSnapshot>>;
+}> {
+  if (id !== genesisRoom || !memberRelease()) return { room };
   try {
     const league = Number(process.env.GENESIS_LEAGUE_ID);
     const snapshot = await readSnapshot(
@@ -40,9 +46,9 @@ export async function refreshRatings(id: string, room: SeasonData) {
       process.env.DYNASTY_API_KEY!.trim(),
       true,
     );
-    return applyRatingSnapshot(room, snapshot, league);
+    return { room: applyRatingSnapshot(room, snapshot, league), snapshot };
   } catch {
     console.warn("Genesis ratings unavailable. Keeping last saved values.");
-    return room;
+    return { room };
   }
 }

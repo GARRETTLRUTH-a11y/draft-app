@@ -311,7 +311,7 @@ export function prepareWeek({
     const edit = edits.get(id);
     const neutral = edit?.neutral ?? false;
     const model = {
-      ...buildGenesisLine(rated, away, home, neutral),
+      ...buildGenesisLine(rated, away, home, neutral, snap, stage - 1),
       stage: label,
       seasonYear: year,
     };
@@ -359,7 +359,14 @@ export function prepareWeek({
       state: "",
       display: line.displayLine,
       line: market,
-      draft: { include, neutral, text, model: signedAwayLine(model), mapped },
+      draft: {
+        include,
+        neutral,
+        text,
+        model: signedAwayLine(model),
+        notes: model.notes,
+        mapped,
+      },
     });
   }
   const move = d.ahead === 1 && (!patch || patch.stage < stage);

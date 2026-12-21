@@ -1,3 +1,4 @@
+import { refreshRatings } from "@/lib/refreshRatings";
 import { cpuAt } from "@/lib/autopilot";
 import { weekNumber } from "@/lib/dynasty";
 import { leagueOrigin } from "@/lib/leagueShare";
@@ -127,14 +128,15 @@ export async function POST(request: Request) {
     // second Discord/OpenAI history pass while the user is waiting.
     let nextSeasonData = seasonData;
 
+    const pricing = awayTeam && homeTeam ? await refreshRatings(seasonId, seasonData) : null;
     const generatedLine =
-      awayTeam && homeTeam
+      awayTeam && homeTeam && pricing
         ? {
             ...buildGenesisLine(
-              nextSeasonData,
+              pricing.room,
               awayTeam,
               homeTeam,
-              Boolean(payload.neutral)
+              Boolean(payload.neutral), pricing.snapshot, Math.min(stageNumber, seasonData.currentWeek) - 1
             ),
             stage,
             seasonYear,

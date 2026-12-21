@@ -29,7 +29,8 @@ const away = {
   record: "1-1",
 };
 const home = { ...away, name: "LSU" };
-const line = prices(away, home);
+// A previously confirmed spread must survive changes to model pricing.
+const line = prices(away, home, false, 2.5);
 const game: Event = {
   id: "g",
   week: 3,
@@ -53,11 +54,12 @@ const book: Book = {
 };
 const pick = offer(line, "spread", "away");
 const ledger = place(book, emptyLedger(), "g", "Baylor", pick, 300, now);
-test("Symmetric ratings, neutral fields, records and moneyline payouts", () => {
+test("Symmetric ratings, neutral fields, no raw W-L bonus and moneyline payouts", () => {
   assert.equal(line.spread, 2.5);
+  assert.equal(prices(away, home).spread, 1);
   assert.equal(prices(away, home, true).spread, 0);
-  assert.ok(prices({ ...away, wins: 4 }, home).spread < 2.5);
-  assert.ok(prices(away, { ...home, overall: 88 }).spread > 2.5);
+  assert.equal(prices({ ...away, wins: 4 }, home).spread, 1);
+  assert.ok(prices(away, { ...home, overall: 88 }).spread > 1);
   assert.equal(line.awayML, -line.homeML);
   assert.equal(profit(100, 150), 150);
   assert.equal(profit(100, -150), 66.67);

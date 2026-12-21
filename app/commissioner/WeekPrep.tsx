@@ -446,6 +446,12 @@ export function WeekPrep({
                             recalculate
                           </small>
                           <details>
+                            <summary>Why this spread?</summary>
+                            {g.draft.notes.map((note) => (
+                              <p key={note}>{note}</p>
+                            ))}
+                          </details>
+                          <details>
                             <summary>Discord draft and projection</summary>
                             <p>
                               {g.draft.mapped

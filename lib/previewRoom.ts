@@ -1,3 +1,11 @@
+import { genesisRoom } from "./genesisRelease";
+import { formatWeekLabel, periodHeading } from "./season";
+export type LiveWeekInfo = {
+  current: string;
+  next: string;
+  heading: string;
+  url: string;
+} | null;
 import { launchAction, launchReview } from "./launchReview";
 import { discordAudit } from "./coachAccess";
 import type { Patch } from "./roomPreview";
@@ -22,6 +30,7 @@ export async function withPreviewRoom(
   scheduled: boolean,
   handle: (context: {
     room: SeasonData;
+    live: LiveWeekInfo;
     league: number;
     apiKey: string;
     id: string;
@@ -111,6 +120,22 @@ export async function withPreviewRoom(
       launchReview: () => launchReview(admin, launch()),
       launchAction: (input) => launchAction(admin, launch(), input),
       room,
+      live:
+        !scheduled && id === genesisRoom
+          ? {
+              current:
+                base.periodLabel?.trim() || formatWeekLabel(base.currentWeek),
+              next: base.periodLabel?.trim()
+                ? ""
+                : formatWeekLabel(base.currentWeek + 1),
+              heading: periodHeading(
+                base.periodLabel,
+                base.currentWeek,
+                base.seasonYear,
+              ),
+              url: "https://cfb-draft.vercel.app/season/room/" + genesisRoom,
+            }
+          : null,
       operations,
       audit: (p) => discordAudit(admin, id, base, p),
       loadDraft: () => loadBoard(admin, owner, base),

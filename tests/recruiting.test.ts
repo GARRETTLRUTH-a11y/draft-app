@@ -190,6 +190,18 @@ test("Recruiting endpoints require the room owner or cron secret and perform onl
     let owner = false;
     const routes: Record<string, unknown> = {
       "/v1/league": f.league,
+      "/v1/schedule": {
+        league_id: 444,
+        data_version: 32,
+        season: 2029,
+        data: [],
+      },
+      "/v1/members": {
+        league_id: 444,
+        data_version: 32,
+        period: f.league.data.current_period,
+        data: [],
+      },
       "/v1/recruits": f.board,
       "/v1/recruits/classes": f.classes,
       "/v1/recruits/commits": f.changes,
@@ -226,7 +238,7 @@ test("Recruiting endpoints require the room owner or cron secret and perform onl
     owner = true;
     const response = await GET(req("owner"));
     assert.equal(response.status, 200);
-    assert.equal(reads, 4);
+    assert.equal(reads, 6);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.doesNotMatch(await response.text(), /fixture-|Private Coach/);
     assert.deepEqual(await (await scheduled(req("fixture-cron"))).json(), {

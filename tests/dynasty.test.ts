@@ -2158,3 +2158,115 @@ test("Test registration checks identity, stays guild-only and avoids repeated wr
     process.env = old;
   }
 });
+
+import { seasonCalendar } from "../lib/dynastyCalendar";
+import { matchPrompt } from "../lib/rtaPrompt";
+import { genesisRoom } from "../lib/genesisRelease";
+
+function indexedCalendar() {
+  const f = fixture();
+  f.league.data.season_text =
+    f.league.data.current_period!.season_text =
+    f.members.period.season_text =
+      "2029 Wk 4";
+  f.room.currentWeek = 4;
+  f.room.readyPlayerIdsByWeek[4] = [2];
+  f.members.data[0].opponent = "at Cincinnati";
+  const first = f.schedule.data[0];
+  f.schedule.data = [
+    {
+      ...first,
+      kind: "user_vs_cpu",
+      week: 4,
+      displayed_week: "Week 3",
+      home: { ...first.home, team: "Cincinnati", team_key: 888, user_id: -1 },
+    },
+    {
+      ...first,
+      key: 23,
+      kind: "user_vs_cpu",
+      week: 5,
+      displayed_week: "Week 4",
+      home: { ...first.home, team: "Colorado", team_key: 999, user_id: -1 },
+    },
+    { ...f.schedule.data[1], week: 4, displayed_week: "Week 3" },
+  ];
+  return f;
+}
+test("API period 4 means display Week 3, retains Week 3 check-ins and excludes next week's opponent", () => {
+  const f = indexedCalendar();
+  const c = seasonCalendar(f.league, f.members, f.schedule);
+  const view = project({ ...f, ...c });
+  assert.equal(view.review.week.label, "Week 3");
+  assert.equal(view.review.week.stage, 4);
+  assert.equal(view.details.ahead, 0);
+  assert.equal(view.summary.ready, 1);
+  assert.equal(c.period(f.standings.period).season_text, "Week 3");
+  assert.equal(c.label("2029 Wk 5"), "Week 4");
+  assert.equal(c.label("Conference Championship"), "Conference Championship");
+  assert.ok(
+    view.details.games.some(
+      (g) => g.away === "Baylor" && g.home === "Cincinnati",
+    ),
+  );
+  assert.doesNotMatch(JSON.stringify(view.details.drafts), /Colorado|Week 4/);
+  assert.equal(f.league.data.season_text, "2029 Wk 4");
+  assert.equal(f.members.period.id, c.members.period.id);
+});
+test("A direct calendar remains direct. Conflicting schedule evidence and mixed data versions fail closed", () => {
+  const f = indexedCalendar();
+  f.schedule.data.forEach((g) => g.week--);
+  assert.equal(
+    seasonCalendar(f.league, f.members, f.schedule).league,
+    f.league,
+  );
+  f.schedule.data.forEach((g) => g.week++);
+  f.members.data[0].opponent = "Colorado";
+  f.members.data[2].opponent = "California";
+  assert.throws(
+    () => seasonCalendar(f.league, f.members, f.schedule),
+    /opponents/,
+  );
+  f.schedule.data_version++;
+  assert.throws(
+    () => seasonCalendar(f.league, f.members, f.schedule),
+    /snapshot changed/,
+  );
+});
+test("Week 0 is not preseason. The next actual advance uses the following game's week", () => {
+  const f = indexedCalendar();
+  for (const n of [1, 5]) {
+    f.league.data.season_text =
+      f.league.data.current_period!.season_text =
+      f.members.period.season_text =
+        "Week " + n;
+    f.members.data[0].opponent = n === 1 ? "" : "Colorado";
+    f.schedule.data.push({
+      ...f.schedule.data[0],
+      key: 99,
+      week: 1,
+      displayed_week: "Week 0",
+    });
+    const c = seasonCalendar(f.league, f.members, f.schedule);
+    assert.equal(c.league.data.season_text, "Week " + (n - 1));
+  }
+});
+test("Discord delivery proof requires the current season, week, app and ready button and returns no message content", () => {
+  const f = indexedCalendar();
+  const message = {
+    id: "111111111111111111",
+    timestamp: stamp,
+    author: { id: "app" },
+    content: "@everyone\n# Week 3 2029\n## Planned advance",
+    components: [{ components: [{ custom_id: "ready:" + genesisRoom }] }],
+  };
+  assert.deepEqual(matchPrompt([message], "app", f.room), { postedAt: stamp });
+  for (const patch of [
+    { content: "# Week 4 2029" },
+    { content: "# Week 3 2028" },
+    { author: { id: "coach" } },
+    { components: [] },
+    { components: [{ components: [{ custom_id: "ready:other" }] }] },
+  ])
+    assert.equal(matchPrompt([{ ...message, ...patch }], "app", f.room), null);
+});

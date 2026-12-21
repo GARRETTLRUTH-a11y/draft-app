@@ -19,9 +19,9 @@ export const running: Pauses = {
 };
 type Scope = { league: number; id: string; room: { seasonYear: number } };
 export const weeklyKey = (league: number, id: string) =>
-  "genesis-preview-v2-" + league + "-" + id;
+  "genesis-preview-v3-" + league + "-" + id;
 export const recruitingKey = (league: number, id: string, season: number) =>
-  "genesis-preview-recruiting-v1-" + league + "-" + id + "-" + season;
+  "genesis-preview-recruiting-v2-" + league + "-" + id + "-" + season;
 function key(scope: Scope, setting: Switch) {
   if (!isGenesisPreview()) throw Error("Not a preview");
   return [

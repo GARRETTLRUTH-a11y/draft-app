@@ -1,11 +1,18 @@
 "use client";
+import { LiveWeek } from "@/components/room/LiveWeek";
+import type { LiveWeekInfo } from "@/lib/previewRoom";
 import Link from "next/link";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
-import type { Overview, Channel, Draft } from "@/lib/commissioner";
+import type {
+  Overview as BaseOverview,
+  Channel,
+  Draft,
+} from "@/lib/commissioner";
 import type { Switch } from "@/lib/previewControls";
 
+type Overview = BaseOverview & { live: LiveWeekInfo };
 const endpoint = "/api/genesis/commissioner";
 const stamp = (date: string | number) =>
   new Date(date).toLocaleString("en-US", {
@@ -242,6 +249,9 @@ function Console({
           Refresh ↻
         </button>
       </div>
+      {tab === "Overview" && (
+        <LiveWeek key={d.live?.heading} live={d.live} game={w?.label} />
+      )}
       <div className="cc-tabs" id="cc-tabs">
         <Link className="cc-link" href="/commissioner/launch">
           Launch prep →

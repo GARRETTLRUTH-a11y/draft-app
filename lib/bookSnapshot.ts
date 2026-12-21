@@ -190,4 +190,4 @@ export function buildBook(
   };
 }
 export const bookKey = (league: number, id: string, season: number) =>
-  ["genesis-book-preview", league, id, season].join("-");
+  ["genesis-book-preview-v2", league, id, season].join("-");

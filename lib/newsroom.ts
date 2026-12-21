@@ -35,7 +35,7 @@ export type Edition = {
   stories: Story[];
 };
 export const editionKey = (league: number, id: string, year: number) =>
-  ["genesis-news-preview", league, id, year].join("-");
+  ["genesis-news-preview-v2", league, id, year].join("-");
 const safe = (s: string) =>
   s
     .replace(/[<>@_*~|\r\n`\\]/g, " ")

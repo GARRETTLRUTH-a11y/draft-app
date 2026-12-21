@@ -1,3 +1,5 @@
+import { checkBot } from "@/lib/launchRoster";
+import { promptStatus } from "@/lib/rtaPrompt";
 import { rehearse } from "@/lib/weekRehearsal";
 import { BlobPreconditionFailedError } from "@vercel/blob";
 import { reply, withPreviewRoom } from "@/lib/previewRoom";
@@ -10,6 +12,8 @@ import { ReviewError } from "@/lib/dynasty";
 function handle(request: Request, write: boolean) {
   return withPreviewRoom(request, false, async (scope) => {
     const { room, league, apiKey } = scope;
+    if (!write && new URL(request.url).searchParams.get("prompt") === "1")
+      return reply(await promptStatus(scope.id, room, await checkBot()));
     let input: (Input & { revision: string }) | null = null;
     if (write) {
       if (
@@ -50,6 +54,7 @@ function handle(request: Request, write: boolean) {
     const payload = (data: typeof result.data) => ({
       ...data,
       paused: !!paused,
+      live: scope.live,
     });
     if (!input) return reply(payload(result.data));
     const stale = () =>
@@ -70,6 +75,14 @@ function handle(request: Request, write: boolean) {
     )
       return reply(
         { error: "Picks are paused. Review commissioner controls." },
+        409,
+      );
+    if (input.action === "advance" && !result.data.staging)
+      return reply(
+        {
+          error:
+            "Refresh to use the rollover rehearsal. The current season follows the game schedule.",
+        },
         409,
       );
     if (input.action === "rehearse") {

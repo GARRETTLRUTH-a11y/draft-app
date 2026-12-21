@@ -1,4 +1,6 @@
 "use client";
+import { LiveWeek } from "@/components/room/LiveWeek";
+import type { LiveWeekInfo } from "@/lib/previewRoom";
 import { useState } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -6,6 +8,7 @@ import type { WeeklyView, Fixture } from "@/lib/weeklyPreview";
 import type { Background } from "@/lib/weeklyHistory";
 
 type Result = WeeklyView & {
+  live: LiveWeekInfo;
   weeklyPause?: number;
   checkedAt: string;
   background: Background | null;
@@ -178,6 +181,11 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
           </p>
         )}
       </section>
+      <LiveWeek
+        key={result.live?.heading}
+        live={result.live}
+        game={week.label}
+      />
       <div className="gw-feed">
         <p className={age >= 60 ? "gw-warning" : ""}>
           Dynasty synced {elapsed} ago · {timestamp(week.syncedAt)}

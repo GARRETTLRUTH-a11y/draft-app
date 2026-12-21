@@ -127,6 +127,12 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
       console.log("Genesis scheduled review completed");
       return reply({ ok: true });
     }
-    return reply({ ...view, checkedAt, background, weeklyPause });
+    return reply({
+      ...view,
+      live: scope.live,
+      checkedAt,
+      background,
+      weeklyPause,
+    });
   });
 }

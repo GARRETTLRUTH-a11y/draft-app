@@ -36,15 +36,16 @@ export function GET(request: Request) {
         cached<Monitor["sportsbook"]>(bookKey(league, id, room.seasonYear)),
         cached<Monitor["newsroom"]>(editionKey(league, id, room.seasonYear)),
       ]);
-    return reply(
-      commissionerOverview(room, league, snap, raw, {
+    return reply({
+      live: scope.live,
+      ...commissionerOverview(room, league, snap, raw, {
         pauses,
         weekly,
         recruiting,
         sportsbook,
         newsroom,
       }),
-    );
+    });
   });
 }
 export function PUT(request: Request) {

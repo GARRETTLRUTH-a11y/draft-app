@@ -1,4 +1,6 @@
 "use client";
+import { LiveWeek } from "@/components/room/LiveWeek";
+import type { LiveWeekInfo } from "@/lib/previewRoom";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -8,7 +10,7 @@ import { Team } from "@/components/hub/Sections";
 import { DraftRoom } from "./DraftRoom";
 import { Lines } from "./Lines";
 import { Bot } from "./Bot";
-export type Data = ConsoleData & { paused: boolean };
+export type Data = ConsoleData & { paused: boolean; live: LiveWeekInfo };
 export type Props = { d: Data; run: (input: Input, prompt?: string) => void };
 export const when = (s: string) =>
   new Date(s).toLocaleString("en-US", {
@@ -181,6 +183,13 @@ export function Room() {
           {busy ? "Checking…" : "Refresh ↻"}
         </button>
       </div>
+      {!d.staging && (tab === "weekly" || tab === "discord") && (
+        <LiveWeek
+          key={d.live?.heading}
+          live={d.live}
+          game={d.syncedAt ? d.label : undefined}
+        />
+      )}
       {d.staging && (
         <div className="op-alert op-row">
           <span>
@@ -378,7 +387,7 @@ function Weekly({ d, run }: Props) {
       {d.stage > d.storedStage && (
         <div className="op-alert op-row">
           <span>
-            EA moved to {d.label}. This view starts with fresh check-ins.
+            In-game schedule · {d.label}. Review the opening draft here.
           </span>
           <button
             onClick={() =>
@@ -390,7 +399,7 @@ function Weekly({ d, run }: Props) {
               )
             }
           >
-            Sync preview →
+            Prepare unsent draft →
           </button>
         </div>
       )}
@@ -439,7 +448,7 @@ function Weekly({ d, run }: Props) {
         <aside>
           <section>
             <div className="gh-kicker">Commissioner</div>
-            <h2>Advance week</h2>
+            <h2>{d.staging ? "Advance test season" : "Week review"}</h2>
             <p className={d.canAdvance ? "op-ok" : "op-warn"}>
               {d.canAdvance
                 ? "Ready for review"
@@ -465,7 +474,7 @@ function Weekly({ d, run }: Props) {
                 .join(" / ")}
             </p>
             <div className="op-inset">
-              <small>Current window</small>
+              <small>Preview advance window</small>
               <strong>{d.window}</strong>
               <label>
                 Change window
@@ -479,10 +488,10 @@ function Weekly({ d, run }: Props) {
               <button
                 onClick={() => run({ action: "window", value: windowText })}
               >
-                Save window
+                Save in preview
               </button>
             </div>
-            {d.next && (
+            {d.staging && d.next && (
               <>
                 <label>
                   Next advance window
@@ -520,20 +529,29 @@ function Weekly({ d, run }: Props) {
                 </button>
               </>
             )}
-            <p>
-              Advance the actual dynasty in-game. Use this button to test the
-              website rollover.
-            </p>
-            {d.ahead > 0 && (
+            {!d.staging && (
+              <>
+                <details>
+                  <summary>Preview Discord check-in</summary>
+                  <pre>{d.bot.nudge}</pre>
+                </details>
+                <p>
+                  Use the Discord tab to rehearse a rollover on a temporary
+                  copy. This leaves the current week in place.
+                </p>
+                <a href="#discord">Discord rehearsal →</a>
+              </>
+            )}
+            {d.ahead > 0 && !d.syncedAt && (
               <button
                 onClick={() =>
                   run(
                     { action: "weekReset" },
-                    "Clear the preview week, deadline and check-in edits? The newest verified EA week will be shown.",
+                    "Clear the preview week, deadline and check-in edits? The original room will be used until a game sync is available.",
                   )
                 }
               >
-                Return to synced week
+                Reset preview week edits
               </button>
             )}
           </section>

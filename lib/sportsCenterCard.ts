@@ -33,7 +33,7 @@ function honors(d: Division) {
       (p) =>
         lead +
         " · " +
-        safe(p.name) +
+        safe(p.name).replace(/^([A-Z])\.(?=[A-Z])/, "$1. ") +
         " (" +
         safe(p.school) +
         ")\n" +
@@ -68,13 +68,7 @@ export function sportsCenterCard(
     l = loser(main);
   const lead =
     label(w) +
-    (main.upset
-      ? " knocked off "
-      : margin(main) <= 3
-        ? " edged "
-        : margin(main) <= 8
-          ? " held off "
-          : " beat ") +
+    (main.upset ? " knocked off " : margin(main) <= 3 ? " edged " : " beat ") +
     label(l) +
     ", " +
     w.score +
@@ -85,7 +79,7 @@ export function sportsCenterCard(
   const high = [...pvp].sort((a, b) => combined(b) - combined(a))[0];
   const story =
     close >= 2
-      ? close + " of " + pvp.length + " PvP games finished within one score."
+      ? "The league had " + close + " one-score PvP games."
       : high && high !== main && combined(high) >= 70
         ? safe(high.away.name) +
           " and " +
@@ -139,11 +133,26 @@ export function sportsCenterCard(
       ? awards
       : null;
   if (a) {
-    add("🏆  PvP players of the week", honors(a.pvp));
+    const best = honors(a.pvp);
+    if (
+      best.length &&
+      a.pvp.offense.length === 1 &&
+      a.pvp.defense.length === 1 &&
+      a.pvp.offense[0].school === a.pvp.defense[0].school
+    ) {
+      card.description =
+        lead + " " + safe(a.pvp.offense[0].school) + " swept both PvP awards.";
+    }
+    add("🏆  PvP players of the week", best);
     add("🎮  Players of the week vs CPU", honors(a.cpu));
     const beat = a.extras.find((e) => e.title === "Bad beat");
     if (beat)
-      add("🎯  Bad beat", [safe(beat.name) + " · " + safe(beat.detail)]);
+      add("🎯  Bad beat", [
+        safe(beat.name) +
+          (beat.detail.startsWith("Missed the spread by 0.5 ·")
+            ? " missed the cover by half a point."
+            : " · " + safe(beat.detail)),
+      ]);
   }
   if (
     center?.fresh &&

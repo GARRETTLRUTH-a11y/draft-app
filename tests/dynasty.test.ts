@@ -3350,3 +3350,129 @@ test("Previews preserve the published quote, recaps validate totals and never us
   res.data.key++;
   assert.equal(recap(g, res, 4242, f.league.data_version, names), null);
 });
+
+import { sportsCenterCard } from "../lib/sportsCenterCard";
+test("SportsCenter uses the prior display week, verified awards and that week's recruiting only", async () => {
+  const { read, build } = awardsFixture();
+  const news = build(),
+    awards = await read();
+  const center = {
+    fresh: true,
+    season: news.season,
+    version: news.version,
+    news: [
+      {
+        destination: "Baylor",
+        period: "Week 1",
+        headline: "Four Star commits to Baylor",
+        stars: 4,
+        position: "HB",
+      },
+      {
+        destination: "Baylor",
+        period: "Week 2",
+        headline: "Following week",
+        stars: 5,
+        position: "QB",
+      },
+    ],
+  } as Center;
+  const card = sportsCenterCard(news, awards, center)!;
+  assert.ok(card);
+  assert.equal(card.url, "https://genesiscfb.vercel.app/sportscenter?week=1");
+  assert.match(card.description, /Baylor knocked off No. 2 LSU/);
+  const text = JSON.stringify(card);
+  for (const detail of ["35–31", "Runner 1", "Passer 2", "Four Star"])
+    assert.ok(text.includes(detail), detail);
+  assert.doesNotMatch(
+    text,
+    /Following week|Member0|discordUser|Coach 1|user_id|@everyone|<@/,
+  );
+  assert.equal(sportsCenterCard(news, awards, center, news.week), null);
+  assert.equal(sportsCenterCard({ ...news, week: 0 }), null);
+  assert.equal(sportsCenterCard({ ...news, fresh: false }), null);
+  assert.equal(sportsCenterCard({ ...news, games: [] }), null);
+  const partial = sportsCenterCard(
+    news,
+    { ...awards, pvp: { ...awards.pvp, review: 1 } },
+    center,
+  )!;
+  assert.doesNotMatch(JSON.stringify(partial), /Runner 1/);
+  assert.match(JSON.stringify(partial), /Passer 2/);
+  const stale = sportsCenterCard(
+    news,
+    { ...awards, version: 77 },
+    { ...center, version: 77 },
+  )!;
+  assert.doesNotMatch(JSON.stringify(stale), /Four Star|Passer 2/);
+});
+function weekOneOpener() {
+  const f = opener();
+  const { snap, room } = f;
+  room.extensionRequests = [];
+  const period = snap.league.data.current_period!;
+  for (const x of [period, snap.members.period, snap.standings.period])
+    x.season_text = "2029 Wk 1";
+  snap.league.data.season_text = period.season_text;
+  const game = snap.schedule.data[0];
+  snap.schedule.data = [
+    snap.schedule.data[1],
+    { ...game, key: 11, week: 1, displayed_week: "Week 1" },
+  ];
+  for (const i of [2, 3, 4]) snap.members.data[i].opponent = "Bye";
+  return {
+    ...f,
+    patch: undefined,
+    prompt: { label: "Week 1 2029", checked: true, postedAt: null },
+  };
+}
+test("One RTA message carries the reviewed card only on a verified week change", () => {
+  const f = weekOneOpener();
+  const p = prepareWeek(f);
+  assert.deepEqual(p.data.blockers, []);
+  assert.ok(p.data.move);
+  assert.ok(p.data.check.withRecap);
+  assert.deepEqual(p.message.embeds, [p.data.check.recap]);
+  assert.ok(p.message.components?.length);
+  assert.deepEqual(p.message.allowed_mentions.parse, []);
+  assert.match(p.data.check.recap!.title, /Week 0 recap/);
+  assert.match(p.message.content!, /Week 1/);
+  assert.ok(!p.message.content!.includes("Week 0 recap"));
+  assert.equal(
+    prepareWeek({ ...f, options: { prompt: false } }).message.embeds.length,
+    0,
+  );
+  const optedOut = prepareWeek({ ...f, options: { recap: false } });
+  assert.equal(optedOut.message.embeds.length, 0);
+  assert.ok(optedOut.data.check.include);
+  assert.throws(() => verifyApproval(optedOut, p.data.revision));
+  assert.equal(
+    prepareWeek({ ...f, prompt: { ...f.prompt, postedAt: stamp } }).message
+      .embeds.length,
+    0,
+  );
+  assert.equal(
+    prepareWeek({ ...f, room: p.target, purpose: "lines" }).message.embeds
+      .length,
+    0,
+  );
+  assert.equal(
+    prepareWeek({ ...f, room: p.target, options: { prompt: true } }).message
+      .embeds.length,
+    0,
+  );
+  for (const state of ["reserved", "posted"] as const) {
+    const next = prepareWeek({
+      ...f,
+      room: { ...p.target, weekDeliveries: { [p.checkKey]: state } },
+      options: { prompt: true },
+    });
+    assert.equal(next.message.embeds.length, 0);
+    assert.equal(next.data.check.include, false);
+    assert.throws(() => verifyApproval(next, p.data.revision));
+  }
+  f.snap.schedule.data[0].away.score = 56;
+  const updated = prepareWeek(f);
+  assert.notDeepEqual(p.data.check.recap, updated.data.check.recap);
+  assert.throws(() => verifyApproval(updated, p.data.revision));
+});

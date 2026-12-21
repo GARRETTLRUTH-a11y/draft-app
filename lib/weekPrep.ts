@@ -2,6 +2,7 @@ import { preview as gamePreview, recordedSeries } from "./gameDay";
 import type { LeagueStats } from "./leagueStats";
 import { buildTeams } from "./teamDashboard";
 import type { WeeklyAwards } from "./weeklyAwards";
+import { sportsCenterCard, type RecapCard } from "./sportsCenterCard";
 import { weeklyEdition } from "./weeklyEdition";
 import { buildNews } from "./newsroom";
 import type { Center } from "./recruiting";
@@ -38,6 +39,7 @@ export type WeeklyRoom = SeasonData & {
 };
 export type Options = {
   prompt?: boolean;
+  recap?: boolean;
   deadline?: string;
   lines?: {
     key: string;
@@ -89,6 +91,7 @@ function choices(input: Options) {
     !input ||
     typeof input !== "object" ||
     Array.isArray(input) ||
+    (input.recap !== undefined && typeof input.recap !== "boolean") ||
     (input.prompt !== undefined && typeof input.prompt !== "boolean") ||
     (input.deadline !== undefined &&
       (typeof input.deadline !== "string" ||
@@ -226,13 +229,22 @@ export function prepareWeek({
     plannedAdvanceTime: formatAdvanceWindow(target.advanceWindow),
     pingEveryone: false,
   })!;
+  let recap: RecapCard | null = null;
+  const nextWeek = d.ahead === 1 && stage > 1;
   if (!patch && !linesOnly && sendPrompt) {
     try {
+      const news = buildNews(target, snap, league, now);
+      if (nextWeek && news.week === stage - 1)
+        recap = sportsCenterCard(news, awards, recruiting);
+      if (recap && options.recap !== false) message.embeds.push(recap);
+      // Keep the opener focused on the new week. The gold card carries
+      // last week's scores, honors and commitments in the very same send.
       const edition = weeklyEdition(
-        buildNews(target, snap, league, now),
+        news,
         recruiting,
-        awards,
+        nextWeek ? null : awards,
         1948 - (message.content?.length ?? 0),
+        nextWeek,
       );
       if (edition && (message.content?.length ?? 0) + edition.length < 1950)
         message.content += "\n\n" + edition;
@@ -376,6 +388,8 @@ export function prepareWeek({
       drafted,
       canPrompt,
       include: sendPrompt,
+      recap,
+      withRecap: !!recap && options.recap !== false,
       text: message.content!,
     },
   };

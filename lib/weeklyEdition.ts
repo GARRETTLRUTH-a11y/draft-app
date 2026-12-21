@@ -23,6 +23,7 @@ export function weeklyEdition(
   center?: Center | null,
   awards?: WeeklyAwards | null,
   limit = 1680,
+  openerOnly = false,
 ) {
   const lines: string[] = [];
   if (!news.fresh) return "";
@@ -108,7 +109,7 @@ export function weeklyEdition(
     const moves = center.news
       .filter((e) => {
         const n = weekNumber(e.period, news.season);
-        return n === news.week || n === news.week - 1;
+        return n === news.week || (!openerOnly && n === news.week - 1);
       })
       .sort(
         (a, b) =>

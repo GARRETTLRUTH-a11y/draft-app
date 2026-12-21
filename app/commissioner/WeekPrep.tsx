@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RecapPreview } from "@/components/hub/RecapPreview";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import type { WeekReview, Options, Purpose } from "@/lib/weekPrep";
@@ -10,6 +11,7 @@ type Receipt = {
   advanced: boolean;
   threads: string[];
   prompt: boolean;
+  recap?: boolean;
 };
 const stamp = (s: string) =>
   new Date(s).toLocaleString("en-US", {
@@ -21,6 +23,7 @@ const stamp = (s: string) =>
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const defaults = (r: WeekReview): Options => ({
   prompt: r.check.include,
+  recap: r.check.recap ? r.check.withRecap : undefined,
   deadline: r.deadline,
   lines: r.games.flatMap((g) =>
     g.draft && g.line
@@ -166,7 +169,7 @@ export function WeekPrep({
           <h2>Week opener</h2>
           <p>
             After advancing on the console, review the new RTA week, check-in
-            post and PvP lines together.
+            post, SportsCenter recap and PvP lines together.
           </p>
           <button
             className="wp-main wp-secondary"
@@ -194,7 +197,9 @@ export function WeekPrep({
             {receipt.prompt
               ? preview
                 ? "Check-in drafted."
-                : "Check-in posted."
+                : receipt.recap
+                  ? "Check-in and SportsCenter posted together."
+                  : "Check-in posted."
               : "Check-in skipped."}{" "}
             {receipt.threads.length} PvP{" "}
             {receipt.threads.length === 1 ? "thread" : "threads"}{" "}
@@ -306,13 +311,44 @@ export function WeekPrep({
                       onChange={(e) => edit({ prompt: e.target.checked })}
                     />{" "}
                     Include check-in with Ready and Extension buttons
-                    {!preview && " and the weekly recap below"}
+                    {!preview && " and weekly headlines"}
                   </label>
                   <p>
                     No match in the last 25 messages. Verify the channel first.
                     No @everyone ping.
                   </p>
                   {options.prompt && <pre>{review.check.text}</pre>}
+                  {options.prompt && review.check.recap && (
+                    <>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!options.recap}
+                          onChange={(e) => edit({ recap: e.target.checked })}
+                        />
+                        Attach {review.check.recap.title}
+                      </label>
+                      {options.recap && (
+                        <>
+                          <p>
+                            One message in the weekly check-in channel. The card
+                            appears above the RTA buttons.
+                          </p>
+                          <RecapPreview card={review.check.recap} />
+                        </>
+                      )}
+                    </>
+                  )}
+                  {options.prompt &&
+                    !preview &&
+                    review.move &&
+                    review.from !== "Preseason" &&
+                    !review.check.recap && (
+                      <p>
+                        No verified recap available. This check-in will go out
+                        without the SportsCenter card.
+                      </p>
+                    )}
                 </>
               ) : (
                 <p>Check-in unavailable. Verify the Discord channel.</p>
@@ -457,7 +493,11 @@ export function WeekPrep({
                   {!linesOnly && (
                     <>
                       {review.move ? "Open week" : "Keep week"} ·{" "}
-                      {review.check.include ? "1 check-in" : "No check-in"}{" "}
+                      {review.check.withRecap
+                        ? "1 check-in with SportsCenter"
+                        : review.check.include
+                          ? "1 check-in"
+                          : "No check-in"}{" "}
                       ·{" "}
                     </>
                   )}

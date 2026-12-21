@@ -153,6 +153,7 @@ async function prepare(
     advanced: plan.data.move,
     threads: plan.jobs.map((j) => j.title),
     prompt: plan.data.check.include,
+    recap: plan.data.check.withRecap,
   });
 }
 

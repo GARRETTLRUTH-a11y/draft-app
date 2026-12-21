@@ -30,6 +30,15 @@ import { Schedules, SchedulesApiError } from "@vercel/schedules";
 const env = process.env;
 async function check() {
   if (!isGenesisPreview()) return;
+  const project = env.NEXT_PUBLIC_SUPABASE_URL?.match(
+    /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/,
+  )?.[1];
+  if (project)
+    console.log(
+      "Genesis auth settings https://supabase.com/dashboard/project/" +
+        project +
+        "/auth/url-configuration",
+    );
   const status = await registerTestCommands().catch((error) =>
     /^Discord HTTP [0-9]{3}$/.test(error.message)
       ? error.message

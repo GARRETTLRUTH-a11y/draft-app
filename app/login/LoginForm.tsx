@@ -1,5 +1,6 @@
 "use client";
 
+import { destination, returnKey, callbackPath } from "@/lib/previewLogin";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -25,14 +26,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const target = searchParams.get("redirect");
-  const redirectTarget = preview
-    ? target &&
-      /^\/(?:coach|commissioner|teams|newsroom|legacy|history|weekly-preview|recruiting|sportsbook)?(?:#[^\s]*)?$/.test(
-        target,
-      )
-      ? target
-      : "/"
-    : target || "/create";
+  const redirectTarget = preview ? destination(target) : target || "/create";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -121,10 +115,19 @@ function LoginPageContent({ preview }: { preview: boolean }) {
     setIsLoading(true);
     setMessage("");
 
+    if (preview) {
+      try {
+        sessionStorage.setItem(returnKey, redirectTarget);
+      } catch {
+        setMessage(
+          "Allow browser storage or use your season email and password.",
+        );
+        setIsLoading(false);
+        return;
+      }
+    }
     const redirectTo =
-      typeof window !== "undefined"
-        ? `${window.location.origin}${redirectTarget}`
-        : undefined;
+      window.location.origin + (preview ? callbackPath : redirectTarget);
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
@@ -169,7 +172,8 @@ function LoginPageContent({ preview }: { preview: boolean }) {
             <h1 className="mt-4 text-4xl font-black">
               {preview ? (
                 <>
-                  League <em>sign-in</em>
+                  {redirectTarget === "/coach" ? "Coach" : "League"}{" "}
+                  <em>sign-in</em>
                 </>
               ) : (
                 "Login / Signup"
@@ -178,7 +182,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
 
             <p className="mt-3 text-slate-400">
               {preview
-                ? "Use Discord or your existing season account. Your team and access follow your sign-in."
+                ? "Use the same account you used for the league. If Discord opens the old site, sign in here with your season email and password."
                 : "This is the first step toward saving drafts to your account."}
             </p>
           </div>

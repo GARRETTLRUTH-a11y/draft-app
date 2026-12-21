@@ -49,6 +49,7 @@ export function proxy(request: NextRequest) {
       "/recruiting",
       "/dynasty-preview",
       "/login",
+      "/login/callback",
       "/coach",
       "/icon",
       "/apple-icon",

@@ -16,7 +16,7 @@ import type { readSnapshot } from "./readDynasty";
 import { weeklyReport } from "./weeklyReport";
 
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
-export type Fixture = WeekGame & { kind: "PvP" | "CPU" };
+export type Fixture = WeekGame & { kind: "PvP" | "CPU"; cpu?: "away" | "home" };
 const plain = (s: string) => s.replace(/[<>@\r\n*_|`~]/g, " ").trim();
 
 // Only project forward within one regular season. The original room, including
@@ -189,6 +189,7 @@ export function buildWeeklyPreview(
         away: a?.team || g.away.team,
         home: h?.team || g.home.team,
         kind,
+        cpu: kind === "CPU" ? (a ? "home" : "away") : undefined,
         final: g.played ? g.away.score + "–" + g.home.score : null,
       };
       if (conflict.has(key)) continue;

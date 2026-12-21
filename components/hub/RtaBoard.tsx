@@ -1,4 +1,5 @@
 "use client";
+import { SchoolName } from "@/components/School";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -184,7 +185,9 @@ export function TeamReadiness({
           <article key={p.id} className={status ? "rt-done" : ""}>
             <div className="rt-row">
               <div>
-                <h3>{p.team || p.name}</h3>
+                <h3>
+                  {p.team ? <SchoolName name={p.team} size={25} /> : p.name}
+                </h3>
                 <small>
                   {p.name}
                   {mine === p.id ? " · You" : ""}

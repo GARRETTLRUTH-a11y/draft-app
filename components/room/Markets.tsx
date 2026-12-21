@@ -1,4 +1,5 @@
 "use client";
+import { Scores, Matchup } from "@/components/School";
 import { useState, useEffect } from "react";
 import { Team } from "@/components/hub/Sections";
 import {
@@ -246,8 +247,8 @@ export function Picks({
                   </span>
                 </div>
                 <div className="mg-game">
-                  <Team name={m.away} /> <small>AT</small>{" "}
-                  <Team name={m.home} />
+                  <Team name={m.away} player /> <small>AT</small>{" "}
+                  <Team name={m.home} player />
                 </div>
                 {m.status === "open" ? (
                   <MarketGrid
@@ -270,7 +271,13 @@ export function Picks({
                   />
                 ) : (
                   <p>
-                    {m.display} {m.final && " · Final " + m.final}
+                    {m.display}{" "}
+                    {m.final && (
+                      <>
+                        {" "}
+                        · Final <Scores final={m.final} />
+                      </>
+                    )}
                     {m.autoGraded && " · EA graded"}
                   </p>
                 )}
@@ -286,9 +293,9 @@ export function Picks({
               <article key={i}>
                 <small>Awaiting commissioner confirmation</small>
                 <div className="mg-game">
-                  <Team name={m.away} />
+                  <Team name={m.away} player />
                   <small>AT</small>
-                  <Team name={m.home} />
+                  <Team name={m.home} player />
                 </div>
                 <span>Projected spread · {m.display}</span>
               </article>
@@ -359,9 +366,15 @@ export function Picks({
                   </small>
                   <div className="op-row">
                     <b>
-                      {t.away} at {t.home}
+                      <Matchup away={t.away} home={t.home} />
                     </b>
-                    <span>{t.final && "Final " + t.final}</span>
+                    <span>
+                      {t.final && (
+                        <>
+                          Final <Scores final={t.final} />
+                        </>
+                      )}
+                    </span>
                   </div>
                   <p>
                     {labels[t.price.market]} · {selection(t.price, t)} · Stake{" "}

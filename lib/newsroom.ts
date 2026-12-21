@@ -18,7 +18,13 @@ type School = Pick<
   | "wins"
   | "losses"
 >;
-type Side = { name: string; key: number; score: number; poll: number | null };
+type Side = {
+  name: string;
+  key: number;
+  score: number;
+  poll: number | null;
+  player: boolean;
+};
 type Final = {
   week: number;
   away: Side;
@@ -45,6 +51,10 @@ const round = (n: number) => Math.round(n * 10) / 10;
 function side(s: GameSide, names: Map<number, string>): Side {
   return {
     name: names.get(s.team_key) || s.team,
+    player:
+      names.has(s.team_key) &&
+      s.user_id >= 0 &&
+      s.user_name?.toLowerCase() !== "pc-sync-01",
     key: s.team_key,
     score: s.score,
     poll:
@@ -191,6 +201,8 @@ function rank(schools: School[], all: Final[], through: number) {
           return {
             week: g.week,
             opponent: other.name,
+            player: us.player,
+            opponentPlayer: other.player,
             home: g.home.key === id,
             won,
             us: us.score,

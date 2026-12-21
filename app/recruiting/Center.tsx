@@ -1,4 +1,6 @@
 "use client";
+import { SchoolName } from "@/components/School";
+import { RecruitStars } from "@/components/RecruitStars";
 import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
@@ -355,7 +357,9 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               <summary>
                 <span className="rc-rank">{rank(c.rank)}</span>
                 <div>
-                  <b>{c.name}</b>
+                  <b>
+                    <SchoolName name={c.name} />
+                  </b>
                   <small>
                     {c.conference} · {rank(c.conferenceRank)}
                   </small>
@@ -367,8 +371,8 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               </summary>
               <div className="rc-expanded">
                 <p>
-                  {c.five} five-star · {c.four} four-star · {number(c.nil)} NIL
-                  committed
+                  {c.five} × <RecruitStars stars={5} /> · {c.four} ×{" "}
+                  <RecruitStars stars={4} /> · {number(c.nil)} NIL committed
                 </p>
                 <button
                   className="rc-reset"
@@ -422,7 +426,8 @@ function Dashboard({ data: d }: { data: CenterResult }) {
           {changes.map((n) => (
             <article className="report-event" key={n.id}>
               <small>
-                {n.period} · {n.kind} · {n.stars}★ {n.position}
+                {n.period} · {n.kind} · <RecruitStars stars={n.stars} />{" "}
+                {n.position}
                 {!!n.nationalRank &&
                   n.nationalRank > 0 &&
                   " · " +
@@ -434,7 +439,7 @@ function Dashboard({ data: d }: { data: CenterResult }) {
               <div>
                 {n.schools.map((t) => (
                   <Link key={t} href={"/teams?school=" + encodeURIComponent(t)}>
-                    {t} →
+                    <SchoolName name={t} size={19} /> →
                   </Link>
                 ))}
               </div>
@@ -454,12 +459,18 @@ function Player({ p }: { p: Prospect }) {
         <div>
           <b>{p.name}</b> <span className="rc-pos">{p.pos}</span>
           <small>
-            {p.place || p.year} · <span className="rc-stars">{p.stars}★</span>
+            {p.place || p.year} · <RecruitStars stars={p.stars} />
             {p.transfer ? " · Portal" : ""}
           </small>
         </div>
         <div className="rc-end">
-          <b>{p.school || p.stage || "Open"}</b>
+          <b>
+            {p.school ? (
+              <SchoolName name={p.school} size={19} />
+            ) : (
+              p.stage || "Open"
+            )}
+          </b>
           <small>
             {p.committed
               ? p.signed
@@ -578,7 +589,9 @@ function Discord({ data: d }: { data: CenterResult }) {
           <div className="rc-draft">
             <b>Example only · Flip</b>
             <p>Jordan Sample flips from LSU to Baylor</p>
-            <p>5★ QB · National #2</p>
+            <p>
+              <RecruitStars stars={5} /> QB · National #2
+            </p>
           </div>
         )}
       </section>

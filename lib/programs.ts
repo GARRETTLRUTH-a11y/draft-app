@@ -5,7 +5,7 @@ import type { Center } from "./recruiting";
 import { playerMetrics } from "./leagueStats";
 import { teamKey, weekNumber } from "./dynasty";
 import { careers, type LegacyFeed } from "./legacy";
-import { scoreLine, type News } from "./newsroom";
+import { scoreLine, winner, loser, type News } from "./newsroom";
 import type { WeeklyAwards } from "./weeklyAwards";
 type Source = Awaited<ReturnType<typeof connectDynasty>>;
 type Snapshot = Awaited<ReturnType<typeof snapshotFrom>>;
@@ -374,6 +374,8 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
   const results = games.map((g) => ({
     pvp: g.pvp,
     line: scoreLine(g),
+    first: winner(g),
+    second: loser(g),
     upset: g.upset,
   }));
   const headline =

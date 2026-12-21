@@ -1,4 +1,10 @@
 "use client";
+import {
+  SchoolName,
+  Score,
+  ScheduleKey,
+  Scores as ScorePair,
+} from "@/components/School";
 import { useMemberView } from "@/components/hub/MemberView";
 import { useState } from "react";
 import Link from "next/link";
@@ -277,25 +283,34 @@ function Book({
 }
 function Scores({ games }: { games: Result[] }) {
   return (
-    <div className="hb-scores">
-      {[...games].reverse().map((g, i) => (
-        <div key={i}>
-          <small>
-            {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"} · {g.source}
-          </small>
-          {[g.a, g.b]
-            .sort((a, b) => b.score - a.score)
-            .map((p) => (
-              <div className="hb-row" key={p.team}>
-                <div>
-                  {p.team} <span>{p.coach || (!p.human ? "CPU" : "")}</span>
+    <>
+      {" "}
+      <ScheduleKey />
+      <div className="hb-scores">
+        {[...games].reverse().map((g, i) => (
+          <div key={i}>
+            <small>
+              {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"} · {g.source}
+            </small>
+            {[g.a, g.b]
+              .sort((a, b) => b.score - a.score)
+              .map((p) => (
+                <div className="hb-row" key={p.team}>
+                  <div>
+                    <SchoolName name={p.team} player={p.human} />{" "}
+                    <span className="hb-coach">
+                      {p.coach || (!p.human ? "CPU" : "")}
+                    </span>
+                  </div>
+                  <b>
+                    <Score value={p.score} player={p.human} />
+                  </b>
                 </div>
-                <b>{p.score}</b>
-              </div>
-            ))}
-        </div>
-      ))}
-    </div>
+              ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 function LeadersList({ names }: { names: string[] }) {
@@ -576,7 +591,8 @@ function Honors({
             With a user team
           </label>
         </div>
-        <p>Winners appear first. A gold star marks a user-controlled school.</p>
+        <p>Winners appear first.</p>
+        <ScheduleKey />
         {!shown.length && <p>No title games recorded for this selection.</p>}
         {shown.map((t, i) => (
           <div
@@ -587,15 +603,19 @@ function Honors({
               {t.year} · {t.national ? "National championship" : t.conference}
             </small>
             <div className="hb-match">
-              <strong>
-                {t.user && <em>★ </em>}
-                {t.winner}
-              </strong>
-              <b>{t.score || "vs"}</b>
-              <span>
-                {t.runnerUser && <em>★ </em>}
-                {t.loser}
-              </span>
+              <SchoolName name={t.winner} player={t.user} size={21} />
+              <b>
+                {t.score ? (
+                  <ScorePair
+                    final={t.score}
+                    first={t.user}
+                    second={t.runnerUser}
+                  />
+                ) : (
+                  "vs"
+                )}
+              </b>
+              <SchoolName name={t.loser} player={t.runnerUser} size={21} />
             </div>
           </div>
         ))}

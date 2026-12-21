@@ -1,4 +1,5 @@
 "use client";
+import { Matchup, Scores } from "@/components/School";
 import { useMemberView } from "@/components/hub/MemberView";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -669,7 +670,13 @@ function GameList({ games, name }: { games: Result[]; name: string }) {
               </small>
               <div className="hb-row">
                 <span>
-                  {us.team} vs {other.team}{" "}
+                  <Matchup
+                    away={us.team}
+                    home={other.team}
+                    awayPlayer={us.human}
+                    homePlayer={other.human}
+                    separator="vs"
+                  />{" "}
                   {other.coach
                     ? "· " + other.coach
                     : !other.human
@@ -677,7 +684,12 @@ function GameList({ games, name }: { games: Result[]; name: string }) {
                       : ""}
                 </span>
                 <b className={won ? "gw-good" : "hb-loss"}>
-                  {won ? "W" : "L"} {us.score}–{other.score}
+                  {won ? "W" : "L"}{" "}
+                  <Scores
+                    final={us.score + "–" + other.score}
+                    first={us.human}
+                    second={other.human}
+                  />
                 </b>
               </div>
             </div>

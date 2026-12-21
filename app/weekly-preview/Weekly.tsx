@@ -1,4 +1,10 @@
 "use client";
+import {
+  FixtureNames,
+  FixtureScore,
+  SchoolName,
+  ScheduleKey,
+} from "@/components/School";
 import { LiveWeek } from "@/components/room/LiveWeek";
 import type { LiveWeekInfo } from "@/lib/previewRoom";
 import { useState } from "react";
@@ -276,6 +282,7 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
           </section>
           <section>
             <h2>Game tracker</h2>
+            <ScheduleKey />
             <p>
               {review.week.games.length} PvP ·{" "}
               {d.games.length - review.week.games.length} CPU · {summary.finals}{" "}
@@ -343,7 +350,7 @@ function Board({ result, busy }: { result: Result; busy: boolean }) {
           {coaches.map((r) => (
             <div key={r.id} className="gw-item">
               <div>
-                <b>{r.team || "Unassigned"}</b>
+                <b>{r.team ? <SchoolName name={r.team} /> : "Unassigned"}</b>
                 <p>{r.name}</p>
                 <p>{r.game}</p>
               </div>
@@ -386,14 +393,16 @@ function GameLine({ game: g }: { game: Fixture }) {
     <div className="gw-item">
       <div>
         <b>
-          {g.away} at {g.home}
+          <FixtureNames game={g} />
         </b>
         <p>{g.kind}</p>
       </div>
       <div>
         {g.final ? (
           <>
-            <b className="gw-good">{g.final}</b>
+            <b>
+              <FixtureScore game={g} />
+            </b>
             <p>Final</p>
           </>
         ) : (

@@ -1,4 +1,6 @@
 "use client";
+import { Score, Scores, SchoolName, ScheduleKey } from "@/components/School";
+import { RecruitStars, RecruitingText } from "@/components/RecruitStars";
 import { RecapPreview } from "./RecapPreview";
 import { useState } from "react";
 import Link from "next/link";
@@ -213,7 +215,9 @@ function Day({ d }: { d: GameDay }) {
         <div className="gx-grid">
           {[a, b].map((t) => (
             <article key={t.name}>
-              <Link href={school(t.name)}>{t.name} →</Link>
+              <Link href={school(t.name)}>
+                <SchoolName name={t.name} /> →
+              </Link>
               <p>
                 {t.share == null
                   ? "Yardage pending"
@@ -255,8 +259,11 @@ function Day({ d }: { d: GameDay }) {
               </a>
             </div>
             <h2>
-              {g.away} {g.final?.away} <em>{g.final ? "–" : "at"}</em> {g.home}{" "}
-              {g.final?.home}
+              <SchoolName name={g.away} player size={30} />{" "}
+              {g.final && <Score player value={g.final.away} />}{" "}
+              <em>{g.final ? "–" : "at"}</em>{" "}
+              <SchoolName name={g.home} player size={30} />{" "}
+              {g.final && <Score player value={g.final.home} />}
             </h2>
             {g.series && <small>{g.series}</small>}
             {g.angle && <p>Key matchup · {g.angle}</p>}
@@ -291,7 +298,26 @@ function Day({ d }: { d: GameDay }) {
     </>
   );
 }
+function FinalLine({ game }: { game: Issue["results"][number] }) {
+  const { first, second } = game;
+  return (
+    <>
+      <SchoolName name={first.name} player={first.player} rank={first.poll} />{" "}
+      <Scores
+        final={first.score + "–" + second.score}
+        first={first.player}
+        second={second.player}
+      />{" "}
+      <SchoolName
+        name={second.name}
+        player={second.player}
+        rank={second.poll}
+      />
+    </>
+  );
+}
 function Paper({ d }: { d: Issue }) {
+  const results = new Map(d.results.map((g) => [g.line, g]));
   return (
     <>
       <Hero
@@ -349,10 +375,17 @@ function Paper({ d }: { d: Issue }) {
       <div className="gx-grid">
         <section>
           <h2>{d.features?.games.length ? "PvP storylines" : "Scoreboard"}</h2>
+          {!!d.results.length && <ScheduleKey />}
           {d.features?.games.map((g) => (
             <article key={g.score}>
               {g.upset && <small>RANKED UPSET</small>}
-              <b>{g.score}</b>
+              <b>
+                {results.has(g.score) ? (
+                  <FinalLine game={results.get(g.score)!} />
+                ) : (
+                  g.score
+                )}
+              </b>
               <p>{g.story}</p>
             </article>
           ))}
@@ -363,7 +396,8 @@ function Paper({ d }: { d: Issue }) {
             .filter((g) => !d.features?.games.length || !g.pvp)
             .map((g) => (
               <p key={g.line}>
-                <b>{g.upset ? "Upset" : g.pvp ? "PvP" : "CPU"}</b> · {g.line}
+                <b>{g.upset ? "Upset" : g.pvp ? "PvP" : "CPU"}</b> ·{" "}
+                <FinalLine game={g} />
               </p>
             ))}
           {!d.results.length && <p>Waiting for the first final.</p>}
@@ -385,7 +419,7 @@ function Paper({ d }: { d: Issue }) {
             <article key={p.kind + p.name + p.school}>
               <small>{p.kind}</small>
               <h3>
-                {p.name} · {p.school}
+                {p.name} · <SchoolName name={p.school} />
               </h3>
               <p>{p.line}</p>
             </article>
@@ -403,13 +437,15 @@ function Paper({ d }: { d: Issue }) {
         {d.recruiting?.steal && (
           <article>
             <small>Recruiting steal of the week</small>
-            <h3>{d.recruiting.steal}</h3>
+            <h3>
+              <RecruitingText text={d.recruiting.steal} />
+            </h3>
           </article>
         )}
         {d.recruiting?.moves.length ? (
           d.recruiting.moves.map((m, i) => (
             <p key={i}>
-              {m.stars}★ {m.position} · {m.headline}
+              <RecruitStars stars={m.stars} /> {m.position} · {m.headline}
             </p>
           ))
         ) : (
@@ -421,7 +457,7 @@ function Paper({ d }: { d: Issue }) {
             {d.recruiting.battles.map((p, i) => (
               <p key={i}>
                 <b>
-                  {p.stars}★ {p.pos} {p.name}
+                  <RecruitStars stars={p.stars} /> {p.pos} {p.name}
                 </b>{" "}
                 · {p.stage} · {p.targets.join(" vs. ")}
               </p>
@@ -824,7 +860,7 @@ function Roster({
               <details key={s.name}>
                 <summary>
                   <b>
-                    {i + 1}. {s.name}
+                    {i + 1}. <SchoolName name={s.name} />
                   </b>
                   <strong>{num(s.nil?.total)}</strong>
                 </summary>
@@ -855,7 +891,9 @@ function Roster({
                   <details key={s.name}>
                     <summary>
                       <span>
-                        <b>{s.name}</b>
+                        <b>
+                          <SchoolName name={s.name} />
+                        </b>
                         <small>
                           {s.commits} commitments · {s.blue} blue chips
                         </small>
@@ -864,13 +902,13 @@ function Roster({
                     </summary>
                     <p>
                       Class rank {s.rank ? "#" + s.rank : "—"} · Top commitment{" "}
-                      {s.best ?? "pending"}
+                      {s.best ? <RecruitingText text={s.best} /> : "pending"}
                     </p>
                     {classes.signings
                       .filter((p) => p.school === s.name)
                       .map((p) => (
                         <p key={p.name + p.rank}>
-                          {p.stars}★ {p.pos} {p.name}
+                          <RecruitStars stars={p.stars} /> {p.pos} {p.name}
                         </p>
                       ))}
                   </details>
@@ -886,7 +924,9 @@ function Roster({
                 .sort((a, b) => b.net - a.net)
                 .map((s) => (
                   <div key={s.name} className="gx-row">
-                    <b>{s.name}</b>
+                    <b>
+                      <SchoolName name={s.name} />
+                    </b>
                     <small>
                       {s.added} in · {s.lost} out
                     </small>

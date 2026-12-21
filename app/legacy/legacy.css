@@ -452,7 +452,7 @@
   .lg-summary {
     font-size: 14px;
   }
-  .lg .gh-team span {
+  .lg .gh-team .gd-logo {
     display: grid;
   }
 }

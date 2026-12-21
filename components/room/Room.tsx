@@ -1,4 +1,5 @@
 "use client";
+import { FixtureNames, FixtureScore, ScheduleKey } from "@/components/School";
 import { LiveWeek } from "@/components/room/LiveWeek";
 import type { LiveWeekInfo } from "@/lib/previewRoom";
 import { useState, useEffect, useRef } from "react";
@@ -132,8 +133,8 @@ export function Room() {
           {login ? (
             <>
               <p>
-                Use Discord or your season account. Coaches can check in
-                and make picks. The room owner can manage league settings.
+                Use Discord or your season account. Coaches can check in and
+                make picks. The room owner can manage league settings.
               </p>
               <Link
                 className="op-primary"
@@ -560,12 +561,13 @@ function Weekly({ d, run }: Props) {
               <h2>Weekly slate</h2>
               <a href="#lines">Lines →</a>
             </div>
+            <ScheduleKey />
             {d.games.map((g, i) => (
               <div className="op-list op-row" key={i}>
                 <strong>
-                  {g.away} at {g.home}
+                  <FixtureNames game={g} />
                 </strong>
-                <small>{g.final || g.kind}</small>
+                <small>{g.final ? <FixtureScore game={g} /> : g.kind}</small>
               </div>
             ))}
             {!d.games.length && <p>No verified fixtures for this week.</p>}

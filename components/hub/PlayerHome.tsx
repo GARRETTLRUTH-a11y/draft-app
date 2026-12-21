@@ -1,3 +1,4 @@
+import { SchoolName, Scores, ScheduleKey } from "@/components/School";
 import { useState } from "react";
 import Image from "next/image";
 import type { MemberWeek } from "@/lib/memberWeek";
@@ -9,7 +10,7 @@ import {
   type SeasonPlayer,
 } from "@/lib/season";
 import { genesisAvailableBankroll } from "@/lib/pickLedger";
-import { gameStatus, plays, schedule } from "@/lib/playerWeek";
+import { gameStatus, plays, schedule, rosterCheck } from "@/lib/playerWeek";
 import { Team } from "./Sections";
 import { WeeklyHighlights } from "./WeeklyHighlights";
 
@@ -59,6 +60,7 @@ export function PlayerHome({
   const snapshot = memberWeek ?? currentDynastyWeek(room, week);
   const games = schedule(room, snapshot?.games ?? [], team, viewer);
   const mine = games.find((g) => plays(team, g.away, g.home));
+  const assigned = rosterCheck(room.players);
   const bye = team && memberWeek?.byes?.includes(team);
   const ids = room.readyPlayerIdsByWeek[room.currentWeek] ?? [];
   const checked = player && ids.includes(player.id);
@@ -101,7 +103,9 @@ export function PlayerHome({
           <h1>{week}</h1>
           {team && (
             <div className="pl-match">
-              <strong>{team}</strong>
+              <strong>
+                <SchoolName name={team} size={30} player />
+              </strong>
               {mine ? (
                 <>
                   <span>
@@ -111,9 +115,15 @@ export function PlayerHome({
                       : "vs"}
                   </span>
                   <strong>
-                    {teamKey(team) === teamKey(mine.away)
-                      ? mine.home
-                      : mine.away}
+                    <SchoolName
+                      name={
+                        teamKey(team) === teamKey(mine.away)
+                          ? mine.home
+                          : mine.away
+                      }
+                      size={30}
+                      player={mine.pvp}
+                    />
                   </strong>
                 </>
               ) : bye ? (
@@ -122,9 +132,14 @@ export function PlayerHome({
               {mine?.final && (
                 <small>
                   Final ·{" "}
-                  {teamKey(team) === teamKey(mine.away)
-                    ? mine.final
-                    : mine.final.split("–").reverse().join("–")}
+                  <Scores
+                    final={
+                      teamKey(team) === teamKey(mine.away)
+                        ? mine.final
+                        : mine.final.split("–").reverse().join("–")
+                    }
+                    second={mine.pvp}
+                  />
                 </small>
               )}
             </div>
@@ -228,6 +243,7 @@ export function PlayerHome({
             ))}
           </div>
         </div>
+        <ScheduleKey />
         <div className="gh-board">
           {!visible.length && (
             <p className="gh-empty" role="status">
@@ -239,6 +255,8 @@ export function PlayerHome({
             </p>
           )}
           {visible.map(({ away, home, final, match, pvp }) => {
+            const awayPlayer = pvp || assigned(away),
+              homePlayer = pvp || assigned(home);
             const state = match && gameStatus(match, team, viewer);
             const label =
               state === "saved"
@@ -262,9 +280,9 @@ export function PlayerHome({
                 }
               >
                 <div className="gh-pair">
-                  <Team name={away} />
+                  <Team name={away} player={awayPlayer} />
                   <small>{match?.neutral ? "vs" : "at"}</small>
-                  <Team name={home} />
+                  <Team name={home} player={homePlayer} />
                 </div>
                 <div className="pl-type">
                   {match?.isGameOfWeek
@@ -273,7 +291,17 @@ export function PlayerHome({
                       ? "PvP"
                       : "CPU"}
                 </div>
-                <div className="gh-line">{final || match?.displayLine}</div>
+                <div className="gh-line">
+                  {final ? (
+                    <Scores
+                      final={final}
+                      first={awayPlayer}
+                      second={homePlayer}
+                    />
+                  ) : (
+                    match?.displayLine
+                  )}
+                </div>
                 <div
                   className={
                     "gh-result" + (!final && state === "open" ? " pl-open" : "")

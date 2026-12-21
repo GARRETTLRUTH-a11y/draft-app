@@ -1,4 +1,5 @@
 "use client";
+import { Scores, Matchup } from "@/components/School";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -94,17 +95,19 @@ export function Sportsbook({ ownerPlaying }: { ownerPlaying: boolean }) {
                         : g.status}
                     </small>
                     <b>
-                      {g.score
-                        ? g.score.away + "–" + g.score.home
-                        : g.line
-                          ? "O/U " + g.line.total
-                          : ""}
+                      {g.score ? (
+                        <Scores final={g.score.away + "–" + g.score.home} />
+                      ) : g.line ? (
+                        "O/U " + g.line.total
+                      ) : (
+                        ""
+                      )}
                     </b>
                   </div>
                   {(["away", "home"] as const).map((side) => (
                     <div className="op-row op-list" key={side}>
                       <div>
-                        <Team name={g[side].name} />
+                        <Team name={g[side].name} player />
                         <small>
                           {g[side].record} · {g[side].overall} OVR
                         </small>
@@ -164,9 +167,15 @@ function ResultRow({ game: g }: { game: Event }) {
     <div className="sb-row">
       <small>Wk {g.week}</small>
       <strong>
-        {g.away.name} at {g.home.name}
+        <Matchup away={g.away.name} home={g.home.name} />
       </strong>
-      <b>{g.score ? g.score.away + "–" + g.score.home : g.status}</b>
+      <b>
+        {g.score ? (
+          <Scores final={g.score.away + "–" + g.score.home} />
+        ) : (
+          g.status
+        )}
+      </b>
     </div>
   );
 }

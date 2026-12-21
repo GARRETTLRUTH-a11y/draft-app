@@ -1,4 +1,6 @@
 "use client";
+import { RecruitingText } from "@/components/RecruitStars";
+import { SchoolName } from "@/components/School";
 import Link from "next/link";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
 import type { Division, WeeklyAwards } from "@/lib/weeklyAwards";
@@ -137,7 +139,9 @@ export function Awards({ week }: { week?: number }) {
             <article key={a.title}>
               <span>{a.title}</span>
               <h3>{a.name}</h3>
-              <p>{a.detail}</p>
+              <p>
+                <RecruitingText text={a.detail} />
+              </p>
             </article>
           ))}
         </div>
@@ -257,7 +261,7 @@ function Player({ player: p }: { player: Performance }) {
       </div>
       <Link href={"/teams?school=" + encodeURIComponent(p.school)}>
         {p.position && p.position + " · "}
-        {p.school} →
+        <SchoolName name={p.school} /> →
       </Link>
       <p>{p.line}</p>
       <small>

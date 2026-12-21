@@ -1,4 +1,5 @@
 "use client";
+import { RecruitStars } from "@/components/RecruitStars";
 import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
@@ -115,7 +116,7 @@ export function Watchlist({
           .map((n) => (
             <p key={n.id} className="team-event">
               <strong>
-                {n.stars}★ · {n.period}
+                <RecruitStars stars={n.stars} /> · {n.period}
               </strong>{" "}
               {n.headline}
             </p>
@@ -237,7 +238,8 @@ export function Watchlist({
               <summary>
                 <strong>{p.name}</strong> · {p.pos}
                 <span>
-                  {p.stars}★ {p.rank > 0 && " · #" + p.rank}
+                  <RecruitStars stars={p.stars} />{" "}
+                  {p.rank > 0 && " · #" + p.rank}
                 </span>
                 <small>
                   {p.committed

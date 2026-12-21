@@ -1,4 +1,6 @@
 "use client";
+import { SchoolName } from "@/components/School";
+import { RecruitingText } from "@/components/RecruitStars";
 import Link from "next/link";
 import { useCommissionerFeed } from "./useCommissionerFeed";
 import { fastestClimber } from "@/lib/weeklyEdition";
@@ -33,11 +35,13 @@ export function WeeklyHighlights({
         <Link href="/newsroom">
           <span>Power rankings</span>
           <strong>
-            {first
-              ? "#1 " + first.name
-              : news?.mismatches
-                ? "Provisional rankings"
-                : "Weekly newsroom"}
+            {first ? (
+              <SchoolName name={first.name} rank={1} size={22} />
+            ) : news?.mismatches ? (
+              "Provisional rankings"
+            ) : (
+              "Weekly newsroom"
+            )}
           </strong>
           <small>
             {mover
@@ -57,7 +61,14 @@ export function WeeklyHighlights({
         >
           <span>Recruiting</span>
           <strong>{update?.headline ?? "Commitments & flips"}</strong>
-          <small>{update?.detail ?? "See the recruiting board"} →</small>
+          <small>
+            {update?.detail ? (
+              <RecruitingText text={update.detail} />
+            ) : (
+              "See the recruiting board"
+            )}{" "}
+            →
+          </small>
         </Link>
         <Link href="/awards">
           <span>Weekly awards</span>
@@ -66,7 +77,9 @@ export function WeeklyHighlights({
         </Link>
         <Link href="/teams">
           <span>{team ? "My team" : "Teams"}</span>
-          <strong>{team || "Scout the league"}</strong>
+          <strong>
+            {team ? <SchoolName name={team} size={22} /> : "Scout the league"}
+          </strong>
           <small>
             {mine && !news?.mismatches
               ? "#" + mine.rank + " in Genesis · "

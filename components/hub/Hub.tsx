@@ -1,5 +1,7 @@
 "use client";
 
+import { rosterCheck } from "@/lib/playerWeek";
+import { Scores, ScheduleKey } from "@/components/School";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -176,6 +178,7 @@ export function Hub({
         ),
     )
     .map((g) => ({ ...g, match: null }));
+  const assigned = rosterCheck(room.players);
   const list = [...games, ...extra].sort(
     (a, b) =>
       Number(!!b.match?.isGameOfWeek) - Number(!!a.match?.isGameOfWeek) ||
@@ -391,6 +394,7 @@ export function Hub({
                   <Icon name="arrow" />
                 </a>
               </div>
+              <ScheduleKey />
               <section aria-label="Weekly matchups" className="gh-board">
                 {!list.length && (
                   <p className="gh-empty">No matchups posted for {week}.</p>
@@ -406,9 +410,9 @@ export function Hub({
                     }
                   >
                     <div className="gh-pair">
-                      <Team name={away} />
+                      <Team name={away} player={!!match || assigned(away)} />
                       <small>at</small>
-                      <Team name={home} />
+                      <Team name={home} player={!!match || assigned(home)} />
                     </div>
                     <div className="gh-line">
                       {match?.isGameOfWeek && (
@@ -419,7 +423,14 @@ export function Hub({
                     <div className="gh-result">
                       {final ? (
                         <>
-                          <b>{final}</b> Final
+                          <b>
+                            <Scores
+                              final={final}
+                              first={!!match || assigned(away)}
+                              second={!!match || assigned(home)}
+                            />
+                          </b>{" "}
+                          Final
                         </>
                       ) : match?.status === "open" ? (
                         <span>

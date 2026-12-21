@@ -56,6 +56,13 @@ export function discordThread(
   );
 }
 
+export function rosterCheck(players: readonly { team?: string | null }[]) {
+  const teams = new Set(
+    players.map((p) => teamKey(p.team ?? "")).filter(Boolean),
+  );
+  return (school: string) => teams.has(teamKey(school));
+}
+
 export function schedule(
   room: SeasonData,
   games: WeekGame[],
@@ -67,9 +74,7 @@ export function schedule(
   );
   const key = (a: string, h: string) =>
     [teamKey(a), teamKey(h)].sort().join("|");
-  const teams = new Set(
-    room.players.map((p) => teamKey(p.team)).filter(Boolean),
-  );
+  const assigned = rosterCheck(room.players);
   const rows = new Map<
     string,
     WeekGame & { pvp: boolean; match?: GenesisPickMatchup }
@@ -77,7 +82,7 @@ export function schedule(
   for (const g of games)
     rows.set(key(g.away, g.home), {
       ...g,
-      pvp: teams.has(teamKey(g.away)) && teams.has(teamKey(g.home)),
+      pvp: assigned(g.away) && assigned(g.home),
     });
   for (const m of matches) {
     const away = m.awayTeam,

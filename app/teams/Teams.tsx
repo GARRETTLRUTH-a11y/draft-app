@@ -1,4 +1,5 @@
 "use client";
+import { SchoolName, Scores, ScheduleKey, TeamLogo } from "@/components/School";
 import { useMemberView } from "@/components/hub/MemberView";
 import { useState } from "react";
 import Link from "next/link";
@@ -179,6 +180,7 @@ function Dashboard({
           {d.label} · {team.conference}
         </div>
         <h1>
+          <TeamLogo name={team.name} size={70} />{" "}
           {team.rank && <em>#{team.rank} </em>}
           {team.name}
         </h1>
@@ -243,8 +245,12 @@ function Dashboard({
               <>
                 <h2>
                   {next.home ? "vs" : "at"}{" "}
-                  {next.stats?.rank ? "#" + next.stats.rank + " " : ""}
-                  {next.opponent}
+                  <SchoolName
+                    name={next.opponent}
+                    rank={next.stats?.rank}
+                    player={next.kind !== "CPU"}
+                    size={32}
+                  />
                 </h2>
                 <p>
                   {[
@@ -306,7 +312,12 @@ function Dashboard({
             )}
             {current?.played && (
               <p className="td-note">
-                {current.label} · {current.opponent} · {score(current)}
+                {current.label} ·{" "}
+                <SchoolName
+                  name={current.opponent}
+                  player={current.kind !== "CPU"}
+                />{" "}
+                · {score(current)}
               </p>
             )}
           </section>
@@ -351,11 +362,21 @@ function Dashboard({
 }
 type Game = School["games"][number];
 function score(g: Game) {
-  return g.score
-    ? (g.score.won ? "W " : "L ") + g.score.us + "–" + g.score.them
-    : g.played
-      ? "Check score"
-      : g.kind;
+  return g.score ? (
+    <>
+      <span className={g.score.won ? "gw-good" : "td-loss"}>
+        {g.score.won ? "W" : "L"}
+      </span>{" "}
+      <Scores
+        final={g.score.us + "–" + g.score.them}
+        second={g.kind !== "CPU"}
+      />
+    </>
+  ) : g.played ? (
+    "Check score"
+  ) : (
+    g.kind
+  );
 }
 function Schedule({
   team,
@@ -380,6 +401,7 @@ function Schedule({
           PvP only
         </button>
       </div>
+      <ScheduleKey />
       {team.skipped > 0 && (
         <p className="gw-warning">Unverified games omitted · {team.skipped}</p>
       )}
@@ -390,16 +412,18 @@ function Schedule({
           key={g.id}
         >
           <small>{g.label}</small>
-          <div>
-            {g.home ? "vs " : "at "}
+          <div className="td-opponent">
+            <span>{g.home ? "vs" : "at"}</span>
             {g.related ? (
-              <button onClick={() => choose(g.opponent)}>{g.opponent}</button>
+              <button onClick={() => choose(g.opponent)}>
+                <SchoolName name={g.opponent} player={g.kind !== "CPU"} />
+              </button>
             ) : (
-              <strong>{g.opponent}</strong>
+              <SchoolName name={g.opponent} player={g.kind !== "CPU"} />
             )}
-            {g.id === team.nextId && <small>Next</small>}
           </div>
-          <b className={g.score ? (g.score.won ? "gw-good" : "td-loss") : ""}>
+          <b>
+            {g.id === team.nextId && <small>Next</small>}
             {score(g)}
           </b>
         </div>

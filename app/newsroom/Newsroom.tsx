@@ -1,4 +1,11 @@
 "use client";
+import {
+  Score as Points,
+  SchoolName,
+  Scores,
+  ScheduleKey,
+} from "@/components/School";
+import { RecruitingText } from "@/components/RecruitStars";
 import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
 import { useState } from "react";
@@ -130,10 +137,11 @@ function Edition({
         {h ? (
           <>
             <h1>
-              {h.away}
-              {h.score && " " + h.score.away}{" "}
-              <em>{h.score ? "–" : h.neutral ? "vs" : "at"}</em> {h.home}
-              {h.score && " " + h.score.home}
+              <SchoolName name={h.away} player size={36} />{" "}
+              {h.score && <Points player value={h.score.away} />}{" "}
+              <em>{h.score ? "–" : h.neutral ? "vs" : "at"}</em>{" "}
+              <SchoolName name={h.home} player size={36} />{" "}
+              {h.score && <Points player value={h.score.home} />}
             </h1>
             <div className="nr-seeds">
               {seed(h.away)}
@@ -403,13 +411,20 @@ function Breakdown({ t }: { t: Row }) {
         <div className="nr-game" key={g.week + "-" + g.opponent}>
           <small>W{g.week}</small>
           <div>
-            {g.home ? "vs" : "at"} {g.opponent} {g.pvp && "· PvP"}
+            {g.home ? "vs" : "at"}{" "}
+            <SchoolName name={g.opponent} player={g.opponentPlayer} />{" "}
+            {g.pvp && "· PvP"}
             <small>
               Other games {g.oppWins}–{g.oppLosses}
             </small>
           </div>
           <b className={g.won ? "gw-good" : "nr-down"}>
-            {g.won ? "W" : "L"} {g.us}–{g.them}
+            {g.won ? "W" : "L"}{" "}
+            <Scores
+              first={g.player}
+              second={g.opponentPlayer}
+              final={g.us + "–" + g.them}
+            />
           </b>
         </div>
       ))}
@@ -461,6 +476,7 @@ function Results({ d }: { d: NewsFeed }) {
         Numbers show national rankings at kickoff. An upset means a lower-ranked
         or unranked team beat a Top 25 opponent.
       </p>
+      <ScheduleKey />
       {!games.length && <p>No confirmed finals for this selection.</p>}
       {weeks.map((w) => {
         const finals = games.filter((g) => g.week === w);
@@ -505,11 +521,10 @@ function Score({ g }: { g: Game }) {
           }
           key={s.key}
         >
-          <span>
-            {s.poll ? "#" + s.poll + " " : ""}
-            {s.name}
-          </span>
-          <b>{s.score}</b>
+          <SchoolName name={s.name} rank={s.poll} player={s.player} size={27} />
+          <b>
+            <Points player={s.player} value={s.score} />
+          </b>
         </div>
       ))}
     </article>
@@ -540,7 +555,9 @@ function Recruiting({ d }: { d: NewsFeed }) {
                     <article key={i}>
                       <strong>{item.label}</strong>
                       <h4>{item.headline}</h4>
-                      <p>{item.detail}</p>
+                      <p>
+                        <RecruitingText text={item.detail} />
+                      </p>
                     </article>
                   ))}
                 </div>

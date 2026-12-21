@@ -1,4 +1,5 @@
 "use client";
+import { Matchup, Scores } from "@/components/School";
 import Link from "next/link";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -272,7 +273,7 @@ function Wager({
                   )
                 }
               >
-                {l.away} at {l.home}
+                <Matchup away={l.away} home={l.home} />
                 <span>
                   {selected.includes(l.id) ? "✓ " : ""}
                   {l.label}
@@ -573,7 +574,8 @@ function Tickets({ d }: { d: Report }) {
             <b>
               {t.name}
               <small>
-                {t.stage} · {t.final || "Awaiting final"}
+                {t.stage} ·{" "}
+                {t.final ? <Scores final={t.final} /> : "Awaiting final"}
               </small>
             </b>
             <span>

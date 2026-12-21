@@ -1,4 +1,5 @@
 "use client";
+import { SchoolName } from "@/components/School";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
@@ -104,7 +105,13 @@ export function RtaPanel({
             <div className="pl-mine">
               <div>
                 <small>{source ? "✓ Ready · " + source : "Your status"}</small>
-                <h2>{player.team || player.name}</h2>
+                <h2>
+                  {player.team ? (
+                    <SchoolName name={player.team} size={32} />
+                  ) : (
+                    player.name
+                  )}
+                </h2>
                 <p>
                   {ready
                     ? "You’re checked in for " + week + "."

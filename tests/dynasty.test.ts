@@ -408,6 +408,13 @@ test("CPU games, completed games and readiness stay independent, duplicate games
   const v = project(f);
   assert.equal(v.details.remaining, 2);
   assert.equal(v.details.games.length, 3);
+  assert.equal(v.details.games.find((g) => g.kind === "CPU")?.cpu, "home");
+  assert.ok(
+    v.details.games.filter((g) => g.kind === "PvP").every((g) => !g.cpu),
+  );
+  const reverse = fixture();
+  reverse.schedule.data = [{ ...base, away: cpu, home: base.away }];
+  assert.equal(project(reverse).details.games[0]?.cpu, "away");
   assert.equal(v.details.verified, true);
   assert.equal(v.review.week.games.length, 2);
   assert.equal(v.summary.finals, 1);
@@ -820,6 +827,11 @@ test("Rankings double PvP, cap margins, use opponents’ other games, and never 
   assert.equal(d.rankings.length, 5);
   assert.equal(d.games.length, 3);
   assert.equal(t.parts.record, 27);
+  const shutout = d.games.find((g) => g.home.score === 60)!;
+  assert.equal(shutout.away.player, true);
+  assert.equal(shutout.home.player, false);
+  assert.equal(t.schedule[0].opponentPlayer, false);
+  assert.equal(t.schedule[1].opponentPlayer, true);
   assert.equal(t.margin, -0.3);
   assert.equal(t.sos, 50);
   assert.equal(t.schedule[0].oppLosses, 1);

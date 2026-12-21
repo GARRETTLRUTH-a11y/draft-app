@@ -1,11 +1,12 @@
 "use client";
+import { SchoolName, Score } from "@/components/School";
 import { WagerEditor } from "./WagerEditor";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { discordThread, gameStatus, thisWeek } from "@/lib/playerWeek";
 import { currentDynastyWeek, teamKey } from "@/lib/dynasty";
 import type { MemberWeek } from "@/lib/memberWeek";
-import { teamColor, teamConferenceWithOverrides } from "@/lib/cfbTeams";
+import { teamConferenceWithOverrides } from "@/lib/cfbTeams";
 import {
   formatWeekLabel,
   type SeasonData,
@@ -29,35 +30,8 @@ export type Live = {
   guild?: string;
   genesis?: boolean;
 };
-const initials: Record<string, string> = {
-  Baylor: "BU",
-  Houston: "UH",
-  Tennessee: "T",
-  Missouri: "M",
-  Illinois: "I",
-  "NC State": "NC",
-};
-export function Team({ name }: { name: string }) {
-  const symbol =
-    initials[name] ||
-    (name.toUpperCase() === name
-      ? name.slice(0, 3)
-      : name
-          .split(/\s+/)
-          .map((w) => w[0])
-          .join("")
-          .slice(0, 3));
-  return (
-    <span className="gh-team">
-      <span
-        aria-hidden="true"
-        style={{ backgroundColor: teamColor(name) || "#31343a" }}
-      >
-        {symbol}
-      </span>
-      {name}
-    </span>
-  );
+export function Team({ name, player }: { name: string; player?: boolean }) {
+  return <SchoolName name={name} player={player} board />;
 }
 export function Draft({
   room,
@@ -281,10 +255,15 @@ function Line({
         const value = spread(t === "away" ? m.awayLine : -m.awayLine);
         return (
           <div key={t} className="gh-row gh-side">
-            <Team name={team} />
+            <Team name={team} player />
             {m.status === "settled" && (
               <strong>
-                {t === "away" ? m.finalAwayScore : m.finalHomeScore}
+                <Score
+                  player
+                  value={
+                    (t === "away" ? m.finalAwayScore : m.finalHomeScore) ?? "—"
+                  }
+                />
               </strong>
             )}
             {active ? (

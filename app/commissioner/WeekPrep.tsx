@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  FixtureNames,
+  FixtureScore,
+  Matchup,
+  SchoolName,
+  Scores,
+} from "@/components/School";
 import Link from "next/link";
 import { RecapPreview } from "@/components/hub/RecapPreview";
 import { useState } from "react";
@@ -366,9 +373,18 @@ export function WeekPrep({
               return (
                 <article key={g.key} className="wp-game">
                   <div className="wp-tag">
-                    {g.state || (choice?.include ? "New thread" : "Excluded")}
+                    {g.state?.startsWith("Final · ") ? (
+                      <>
+                        Final ·{" "}
+                        <Scores final={g.state.slice("Final · ".length)} />
+                      </>
+                    ) : (
+                      g.state || (choice?.include ? "New thread" : "Excluded")
+                    )}
                   </div>
-                  <h4>{g.title}</h4>
+                  <h4>
+                    <Matchup away={g.away} home={g.home} />
+                  </h4>
                   {g.display && (
                     <strong className="wp-price">{g.display}</strong>
                   )}
@@ -458,12 +474,19 @@ export function WeekPrep({
               </summary>
               {review.cpu.map((g, i) => (
                 <p key={i}>
-                  {g.away} at {g.home}
-                  {g.final ? " · Final " + g.final : ""}
+                  <FixtureNames game={g} />
+                  {g.final && (
+                    <>
+                      {" "}
+                      · Final <FixtureScore game={g} />
+                    </>
+                  )}
                 </p>
               ))}
               {review.byes.map((t) => (
-                <p key={t}>{t} · Bye</p>
+                <p key={t}>
+                  <SchoolName name={t} player /> · Bye
+                </p>
               ))}
             </details>
           )}

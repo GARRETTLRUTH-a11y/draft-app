@@ -158,9 +158,6 @@
   font-weight: 650;
   margin-left: 4px;
 }
-.rc-stars {
-  color: var(--gold);
-}
 .rc-expanded {
   padding: 0 18px 16px 84px;
   font-size: 14px;

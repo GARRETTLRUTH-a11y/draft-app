@@ -1,3 +1,9 @@
+import {
+  discordThread,
+  gameStatus,
+  schedule,
+  thisWeek,
+} from "../lib/playerWeek";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial, example } from "../components/hub/sample";
@@ -67,4 +73,61 @@ test("standings reflect spread results and exclude voided picks", () => {
   assert.ok(
     genesisBankrollRows(voided).every((r) => r.availableBankroll === 500),
   );
+});
+
+test("Weekly actions separate available lines from saved picks, own games and closed lines", () => {
+  assert.equal(gameStatus(one, "Baylor", "sample"), "open");
+  assert.equal(gameStatus(one, "LSU", "sample"), "own");
+  assert.equal(gameStatus(one, "Tennessee"), "own");
+  assert.equal(
+    gameStatus({ ...one, picks: { sample: pick } }, "Baylor", "sample"),
+    "saved",
+  );
+  assert.equal(gameStatus({ ...one, status: "locked" }, "LSU"), "locked");
+  assert.equal(gameStatus(final, "Baylor"), "settled");
+});
+test("Week filters respect internal week numbers, including old Discord thread titles", () => {
+  assert.ok(thisWeek(initial, one));
+  assert.ok(!thisWeek(initial, { ...one, seasonWeek: 8 }));
+  assert.ok(!thisWeek(initial, { ...one, seasonYear: 2028 }));
+  assert.ok(
+    thisWeek(initial, {
+      ...one,
+      seasonWeek: undefined,
+      stage: "",
+      threadName: "LSU @ Tennessee (Week 8, 2029)",
+    }),
+  );
+});
+test("The slate merges the API and Discord, preserving scores and excluding old and voided lines", () => {
+  const room: SeasonData = {
+    ...initial,
+    genesisPicks: {
+      matchups: [
+        one,
+        { ...two, status: "voided" },
+        { ...final, seasonWeek: 7 },
+      ],
+    },
+  };
+  const rows = schedule(room, [
+    { away: "Tennessee", home: "LSU", final: "17–28" },
+    { away: "Baylor", home: "Cincinnati", final: null },
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].pvp, false);
+  assert.equal(rows[1].pvp, true);
+  assert.equal(rows[1].match?.id, one.id);
+  assert.equal(rows[1].final, "28–17");
+});
+test("Discord links target only valid league threads and reject the testing server", () => {
+  const guild = "123456789123456789",
+    thread = "987654321987654321",
+    message = "123456789123456788";
+  const base = "https://discord.com/channels/" + guild + "/" + thread;
+  assert.equal(discordThread(guild, thread, message), base + "/" + message);
+  assert.equal(discordThread(guild, thread, "invalid"), base);
+  assert.equal(discordThread(guild, "../test"), null);
+  assert.equal(discordThread(undefined, thread), null);
+  assert.equal(discordThread("1584385921405554800", thread), null);
 });

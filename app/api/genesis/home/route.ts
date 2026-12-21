@@ -1,9 +1,45 @@
 import type { SeasonData } from "@/lib/season";
 import { getCache } from "@vercel/functions";
-import { memberWeek, type MemberWeek } from "@/lib/memberWeek";
+import { weeklyBundle, coachWeek, type WeeklyBundle } from "@/lib/memberWeek";
+import { PVP_PARENT_CHANNEL_ID } from "@/lib/discordPvpThreads";
+
 import { readSnapshot } from "@/lib/readDynasty";
 import { memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { createClient } from "@supabase/supabase-js";
+
+// Resolve the original PvP channel once per cache window. Never use the test server.
+async function leagueServer() {
+  try {
+    const cache = getCache();
+    const key = "genesis-pvp-server/" + PVP_PARENT_CHANNEL_ID;
+    const cached = await cache.get(key).catch(() => null);
+    if (typeof cached === "string") return cached;
+    const response = await fetch(
+      "https://discord.com/api/v10/channels/" + PVP_PARENT_CHANNEL_ID,
+      {
+        headers: {
+          Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
+        },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(2500),
+      },
+    );
+    if (!response.ok) return;
+    const { guild_id, id } = await response.json();
+    if (
+      id !== PVP_PARENT_CHANNEL_ID ||
+      typeof guild_id !== "string" ||
+      !/^\d{16,21}$/.test(guild_id) ||
+      guild_id === "1584385921405554800"
+    )
+      return;
+    await cache.set(key, guild_id, { ttl: 21600 }).catch(() => {});
+    return guild_id;
+  } catch {
+    return;
+  }
+}
 
 // Resolve the private home room only for members who can already read it.
 export async function GET(request: Request) {
@@ -43,35 +79,45 @@ export async function GET(request: Request) {
         .eq("id", id)
         .maybeSingle();
   if (data?.id !== id) return denied();
-  if (data.user_id !== user.id) {
+  let playerName: string | undefined;
+  if (weekly || data.user_id !== user.id) {
     const { data: member, error } = await client
       .from("season_participants")
-      .select("user_id")
+      .select("user_id,player_name")
       .eq("season_id", id)
       .eq("user_id", user.id)
       .maybeSingle();
-    if (error || member?.user_id !== user.id) return denied();
+    if (error || member?.user_id !== user.id) {
+      if (data.user_id !== user.id) return denied();
+    } else playerName = member.player_name;
   }
   const commissioner = weeklyRelease() && data.user_id === user.id;
   if (!weekly || !("season_data" in data) || !data.season_data)
     return Response.json({ id, commissioner }, { headers });
   const league = Number(process.env.GENESIS_LEAGUE_ID);
-  const key = ["genesis-members", id, league, data.updated_at].join("/");
-  let week: MemberWeek | null = null;
+  const server = leagueServer();
+  const key = ["genesis-week-v2", id, league, data.updated_at].join("/");
+  let bundle: WeeklyBundle | null = null;
   try {
     const cache = getCache();
-    week = (await cache.get(key).catch(() => null)) as MemberWeek | null;
-    if (!week) {
+    bundle = (await cache.get(key).catch(() => null)) as WeeklyBundle | null;
+    if (!bundle) {
       const snap = await readSnapshot(
         league,
         process.env.DYNASTY_API_KEY!.trim(),
         true,
       );
-      week = memberWeek(data.season_data as SeasonData, snap, league);
-      if (week) await cache.set(key, week, { ttl: 60 }).catch(() => {});
+      bundle = weeklyBundle(data.season_data as SeasonData, snap, league);
+      if (bundle) await cache.set(key, bundle, { ttl: 60 }).catch(() => {});
     }
   } catch {
     /* A coach can always use the original check-in while Dynasty refreshes. */
   }
-  return Response.json({ id, updatedAt: data.updated_at, week }, { headers });
+  const week = bundle
+    ? coachWeek(bundle, data.season_data as SeasonData, playerName)
+    : null;
+  return Response.json(
+    { id, updatedAt: data.updated_at, week, guild: await server },
+    { headers },
+  );
 }

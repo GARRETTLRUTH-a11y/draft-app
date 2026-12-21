@@ -2437,10 +2437,17 @@ test("Weekly route is private and disabled outside the preview and explicit rele
   }
 });
 
-import { memberWeek } from "../lib/memberWeek";
+import { coachWeek, memberWeek, weeklyBundle } from "../lib/memberWeek";
 test("Member week only shares aggregate, aligned readiness and verified matchups", () => {
   const { room, snap, league, now } = opener();
   const summary = memberWeek(room, snap, league, now)!;
+  const bundle = weeklyBundle(room, snap, league, now)!;
+  const player = room.players.find((p) => bundle.gameReady.includes(p.id));
+  assert.ok(player);
+  assert.equal(coachWeek(bundle, room, player.name).readyInGame, true);
+  assert.equal(coachWeek(bundle, room, "unknown").readyInGame, false);
+  assert.equal(summary.readyInGame, false);
+  assert.ok(!("gameReady" in summary));
   assert.equal(summary.ready, 3);
   assert.equal(summary.games.length, 2);
   assert.doesNotMatch(

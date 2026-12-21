@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { discordThread, gameStatus, thisWeek } from "@/lib/playerWeek";
+import { currentDynastyWeek, teamKey } from "@/lib/dynasty";
+import type { MemberWeek } from "@/lib/memberWeek";
 import { teamColor, teamConferenceWithOverrides } from "@/lib/cfbTeams";
 import {
   formatWeekLabel,
@@ -15,7 +18,14 @@ import {
   saveGenesisPick,
 } from "@/lib/pickLedger";
 
-export type Live = { seasonId: string; owner: boolean; viewer?: string };
+export type Live = {
+  seasonId: string;
+  owner: boolean;
+  viewer?: string;
+  team?: string;
+  guild?: string;
+  genesis?: boolean;
+};
 const initials: Record<string, string> = {
   Baylor: "BU",
   Houston: "UH",
@@ -208,12 +218,14 @@ function spread(points: number) {
 }
 function Line({
   match: m,
+  ended,
   live,
   viewer,
   available,
   save,
 }: {
   match: GenesisPickMatchup;
+  ended: boolean;
   live?: Live;
   viewer?: string;
   available: number;
@@ -223,6 +235,10 @@ function Line({
   const [amount, setAmount] = useState("25");
   const [error, setError] = useState("");
   const pick = viewer ? m.picks[viewer] : undefined;
+  const status = gameStatus(m, live?.team, viewer);
+  const url = live?.genesis
+    ? discordThread(live.guild, m.threadId, m.starterMessageId)
+    : null;
   const active = !live && !pick && m.status === "open";
   const sides = ["away", "home"] as const;
   return (
@@ -233,14 +249,18 @@ function Line({
         </span>
         <span
           className={
-            "gh-label " + (m.status === "open" && !pick ? "gh-green" : "")
+            "gh-label " + (status === "open" && !ended ? "gh-green" : "")
           }
         >
           {m.status === "settled"
             ? "Final"
-            : pick && m.status === "open"
-              ? "Pick saved"
-              : m.status}
+            : ended
+              ? "Final · grading"
+              : status === "own"
+                ? "Your game"
+                : pick && m.status === "open"
+                  ? "Pick saved"
+                  : m.status}
         </span>
       </div>
       {sides.map((t) => {
@@ -286,7 +306,10 @@ function Line({
       {pick && (
         <p className="gh-slip">
           Your pick · {pick.side === "away" ? m.awayTeam : m.homeTeam}{" "}
-          {spread(pick.side === "away" ? m.awayLine : -m.awayLine)}{" "}
+          {spread(
+            pick.lockedPrice?.points ??
+              (pick.side === "away" ? m.awayLine : -m.awayLine),
+          )}{" "}
           {pick.wager ? " · $" + pick.wager : ""}{" "}
           {m.status === "settled" && m.atsWinner && m.atsWinner !== "push"
             ? m.atsWinner === pick.side
@@ -295,8 +318,55 @@ function Line({
             : ""}
         </p>
       )}
-      {live && m.status === "open" && !pick && (
-        <p>Make your pick in the Discord game thread.</p>
+      {live?.genesis &&
+        m.scheduledKickoffAt &&
+        !ended &&
+        m.status === "open" && (
+          <p>
+            Kickoff ·{" "}
+            {new Date(m.scheduledKickoffAt).toLocaleString(undefined, {
+              weekday: "short",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZoneName: "short",
+            })}
+          </p>
+        )}
+      {live?.genesis && status === "own" && !ended && (
+        <p>You can’t pick your own game.</p>
+      )}
+      {url && m.status !== "voided" ? (
+        <a
+          className={
+            status === "open" && !ended ? "pl-go pl-thread" : "pl-thread"
+          }
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {status === "open" && !ended
+            ? "Make pick in Discord"
+            : "View Discord thread"}{" "}
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+          >
+            <path d="M4 16 16 4M5 4h11v11" />
+          </svg>
+        </a>
+      ) : (
+        live &&
+        status === "open" &&
+        !ended && (
+          <p>
+            Pick in the {m.awayTeam} vs {m.homeTeam} thread in Discord.
+          </p>
+        )
       )}
       {active && !side && <p>Choose a spread to try a sample pick.</p>}
       {active && side && (
@@ -337,24 +407,58 @@ export function Picks({
   setRoom,
   live,
   target,
+  memberWeek,
 }: {
   room: SeasonData;
   setRoom: (v: SeasonData) => void;
   live?: Live;
   target: string;
+  memberWeek?: MemberWeek;
 }) {
   const viewer = live ? live.viewer : "sample";
   const all = room.genesisPicks?.matchups || [];
   const selected = all.find((m) => encodeURIComponent(m.id) === target);
   const [tab, setTab] = useState(
-    selected?.status === "settled" || selected?.status === "voided"
-      ? "Results"
-      : "Lines",
+    live?.genesis && viewer && target === "mine"
+      ? "My picks"
+      : selected?.status === "settled" || selected?.status === "voided"
+        ? "Results"
+        : "Lines",
   );
+  const [history, setHistory] = useState(
+    !!selected && !thisWeek(room, selected),
+  );
+  const scoped = live?.genesis && (tab === "Lines" || tab === "My picks");
+  const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
+  const slate =
+    memberWeek ?? (live?.genesis ? currentDynastyWeek(room, week) : null);
+  const finalGames = new Set(
+    slate?.games
+      .filter((g) => g.final)
+      .map((g) => [teamKey(g.away), teamKey(g.home)].sort().join("|")),
+  );
+  function ended(m: GenesisPickMatchup) {
+    return (
+      m.status === "open" &&
+      thisWeek(room, m) &&
+      finalGames.has(
+        [teamKey(m.awayTeam), teamKey(m.homeTeam)].sort().join("|"),
+      )
+    );
+  }
+  const priority = (m: GenesisPickMatchup) =>
+    live?.genesis &&
+    tab === "Lines" &&
+    thisWeek(room, m) &&
+    gameStatus(m, live.team, viewer) === "open" &&
+    !ended(m)
+      ? 1
+      : 0;
   const board = genesisBankrollRows(room);
   const mine = board.find((row) => row.discordUserId === viewer);
   const available = viewer ? genesisAvailableBankroll(room, viewer) : 0;
   const filtered = all
+    .filter((m) => !scoped || history || thisWeek(room, m))
     .filter((m) =>
       tab === "My picks"
         ? !!viewer && !!m.picks[viewer]
@@ -365,6 +469,7 @@ export function Picks({
     .sort(
       (a, b) =>
         Number(b === selected) - Number(a === selected) ||
+        priority(b) - priority(a) ||
         b.createdAt.localeCompare(a.createdAt),
     );
   return (
@@ -382,6 +487,15 @@ export function Picks({
             </div>
           ))}
         </div>
+      ) : live?.genesis ? (
+        <details className="pl-link" open={target === "link"}>
+          <summary>Link Discord to see your picks and balance</summary>
+          <p>
+            Run <code>/link</code> in the Genesis Discord server. Open the
+            private link, sign in with your season account and return here. You
+            can still check in on the site.
+          </p>
+        </details>
       ) : (
         <Link className="gh-btn" href="/link-discord">
           Link Discord to see your picks
@@ -405,6 +519,16 @@ export function Picks({
             </button>
           ))}
         </div>
+        {scoped && (
+          <label className="pl-weeks">
+            <input
+              type="checkbox"
+              checked={history}
+              onChange={(e) => setHistory(e.target.checked)}
+            />{" "}
+            Include past weeks
+          </label>
+        )}
         {live?.owner && (
           <Link
             className="gh-btn"
@@ -447,6 +571,7 @@ export function Picks({
               key={m.id}
               live={live}
               match={m}
+              ended={ended(m)}
               available={available}
               viewer={viewer}
               save={(side, wager) => {
@@ -467,10 +592,14 @@ export function Picks({
           {!filtered.length && (
             <p className="gh-empty">
               {tab === "My picks"
-                ? "No picks saved yet."
+                ? scoped && !history
+                  ? "No picks this week. Select Lines to see available games."
+                  : "No picks saved yet."
                 : tab === "Results"
                   ? "No results yet."
-                  : "No open or locked lines."}
+                  : scoped && !history
+                    ? "No lines posted for this week. Check Results for completed games."
+                    : "No open or locked lines."}
             </p>
           )}
         </div>

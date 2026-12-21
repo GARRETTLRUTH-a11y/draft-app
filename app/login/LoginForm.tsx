@@ -6,10 +6,11 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
-export default function LoginForm({ preview }: { preview: boolean }) {
+type Props = { preview: boolean; genesis?: boolean };
+export default function LoginForm({ preview, genesis }: Props) {
   return (
     <Suspense>
-      <LoginPageContent preview={preview} />
+      <LoginPageContent preview={preview} genesis={genesis} />
     </Suspense>
   );
 }
@@ -22,11 +23,19 @@ function describeAuthError(message: string) {
   return message;
 }
 
-function LoginPageContent({ preview }: { preview: boolean }) {
+function LoginPageContent({ preview, genesis }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const target = searchParams.get("redirect");
-  const redirectTarget = preview ? destination(target) : target || "/create";
+  const local =
+    target?.startsWith("/") &&
+    !/^\/[\/\\]/.test(target) &&
+    !/[\r\n\t]/.test(target)
+      ? target
+      : null;
+  const redirectTarget = preview
+    ? destination(target)
+    : local || (genesis ? "/" : "/create");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -166,11 +175,15 @@ function LoginPageContent({ preview }: { preview: boolean }) {
         <div className="rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl">
           <div className="mb-6">
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-300">
-              {preview ? "Genesis Dynasty · Preview" : "CFB Draft Tool"}
+              {preview
+                ? "Genesis Dynasty · Preview"
+                : genesis
+                  ? "Genesis Dynasty"
+                  : "CFB Draft Tool"}
             </p>
 
             <h1 className="mt-4 text-4xl font-black">
-              {preview ? (
+              {genesis || preview ? (
                 <>
                   {redirectTarget === "/coach" ? "Coach" : "League"}{" "}
                   <em>sign-in</em>
@@ -183,7 +196,9 @@ function LoginPageContent({ preview }: { preview: boolean }) {
             <p className="mt-3 text-slate-400">
               {preview
                 ? "Use the same account you used for the league. If Discord opens the old site, sign in here with your season email and password."
-                : "This is the first step toward saving drafts to your account."}
+                : genesis
+                  ? "Use the account you used to claim your team."
+                  : "This is the first step toward saving drafts to your account."}
             </p>
           </div>
 
@@ -200,7 +215,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
                   href={redirectTarget}
                   className="rounded-2xl bg-cyan-400 px-5 py-3 text-center font-bold text-slate-950 transition hover:bg-cyan-300"
                 >
-                  {preview
+                  {genesis || preview
                     ? "Continue to Genesis"
                     : searchParams.get("redirect")
                       ? "Continue to Draft"
@@ -217,8 +232,15 @@ function LoginPageContent({ preview }: { preview: boolean }) {
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!isLoading) void signIn();
+              }}
+            >
               <button
+                type="button"
                 onClick={signInWithDiscord}
                 disabled={isLoading}
                 className="w-full rounded-2xl border border-[#5865F2] bg-[#5865F2] px-5 py-3 font-bold text-white transition hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
@@ -254,7 +276,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
-                  onClick={signIn}
+                  type="submit"
                   disabled={isLoading}
                   className="rounded-2xl bg-cyan-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -263,6 +285,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
 
                 {!preview && (
                   <button
+                    type="button"
                     onClick={signUp}
                     disabled={isLoading}
                     className="rounded-2xl bg-white px-5 py-3 font-bold text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
@@ -271,7 +294,7 @@ function LoginPageContent({ preview }: { preview: boolean }) {
                   </button>
                 )}
               </div>
-            </div>
+            </form>
           )}
 
           {message && (

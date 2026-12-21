@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Anton } from "next/font/google";
+import { PlayerNav } from "./PlayerNav";
+import { PlayerHome } from "./PlayerHome";
 import { DashboardBar } from "./DashboardBar";
 import type { MemberWeek } from "@/lib/memberWeek";
 import { SampleRoom } from "@/app/dynasty-preview/SampleRoom";
@@ -18,17 +20,10 @@ const display = Anton({
   subsets: ["latin"],
   variable: "--hub-display",
 });
-const tabs = ["home", "draft", "weekly", "picks"] as const;
+const tabs = ["home", "weekly", "picks", "draft"] as const;
 type Tab = (typeof tabs)[number];
-const labels = ["Home", "Draft", "Weekly", "Betting"];
+const labels = ["Home", "RTA", "Betting", "Draft"];
 const art = {
-  draft: (
-    <>
-      <rect x="5" y="5" width="16" height="18" rx="2" />
-      <rect x="9" y="2" width="8" height="5" rx="1.7" fill="var(--tile)" />
-      <path d="m9 13 2 2 5-5M9 19h8" />
-    </>
-  ),
   weekly: (
     <>
       <rect x="3" y="5" width="20" height="18" rx="3" />
@@ -98,7 +93,8 @@ export function Hub({
   playerName?: string;
   memberWeek?: MemberWeek;
 }) {
-  const [room, setRoom] = useState(initialRoom);
+  const [sample, setRoom] = useState(initialRoom);
+  const room = live ? initialRoom : sample;
   const [tab, setTab] = useState<Tab>(start);
   const [reset, setReset] = useState(0);
   const [confirm, setConfirm] = useState(false);
@@ -136,20 +132,8 @@ export function Hub({
   ).length;
   const cards = [
     {
-      name: "draft",
-      title: "Draft room",
-      desc: live
-        ? "Draft order, team selections and saved rooms."
-        : "Review team selections or run a mock draft.",
-      status: started
-        ? picked.length + " of " + room.players.length + " selected"
-        : room.sourceDraftId
-          ? "Draft complete"
-          : "Team directory",
-    },
-    {
       name: "weekly",
-      title: "Weekly hub",
+      title: "Ready to advance",
       desc: "Readiness, extensions and Discord updates.",
       status:
         ready +
@@ -160,7 +144,7 @@ export function Hub({
     },
     {
       name: "picks",
-      title: commissioner ? "Sportsbook" : "Genesis Picks",
+      title: commissioner ? "Sportsbook" : "Betting",
       desc: commissioner
         ? "PvP spreads, moneylines and totals."
         : "Betting lines, your picks and the leaderboard.",
@@ -210,63 +194,70 @@ export function Hub({
           (p) => p.name.toLowerCase() === playerName.toLowerCase(),
         )
       : [];
-  const player = mine.length === 1 ? mine[0] : null;
-  const myGame = player?.team
-    ? list.find((g) => g.away === player.team || g.home === player.team)
-    : undefined;
-  const checkedIn =
-    !!player &&
-    !!room.readyPlayerIdsByWeek[room.currentWeek]?.includes(player.id);
+  const player = mine.length === 1 ? mine[0] : undefined;
+  const member = genesis && live;
   return (
-    <div className={genesis ? "gh genesis" : "gh " + display.variable}>
-      <header className="gh-top">
-        <div className="gh-wrap gh-bar">
-          {genesis ? (
-            <a
-              href="#home"
-              aria-label="Genesis Dynasty home"
-              className="genesis-logo"
-            />
-          ) : (
-            <Brand />
-          )}
-          <nav aria-label="League sections">
-            {tabs.map((t, i) => (
+    <div
+      className={
+        member
+          ? "gh genesis pl-hub"
+          : genesis
+            ? "gh genesis"
+            : "gh " + display.variable
+      }
+    >
+      {member ? (
+        <PlayerNav active={tab} checkIn={weeklyLink} />
+      ) : (
+        <header className="gh-top">
+          <div className="gh-wrap gh-bar">
+            {genesis ? (
               <a
-                key={t}
-                aria-current={tab === t ? "page" : undefined}
-                href={
-                  t === "picks" && commissioner
-                    ? "/sportsbook"
-                    : t === "weekly"
-                      ? weeklyLink
-                      : "#" + t
-                }
-              >
-                {commissioner && t === "picks" ? "Sportsbook" : labels[i]}
-              </a>
-            ))}
-            {commissioner && <Link href="/teams">Teams</Link>}
-            {commissioner && <Link href="/recruiting">Recruiting</Link>}
-          </nav>
-          {live ? (
-            <Link className="gh-subtle" href="/league">
-              My leagues
-            </Link>
-          ) : (
-            <div className="gh-mode">
-              <span>Sample data</span>
-              <button
-                aria-label="Reset demo"
-                title="Reset demo"
-                onClick={() => setConfirm(true)}
-              >
-                <Icon name="reset" />
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+                href="#home"
+                aria-label="Genesis Dynasty home"
+                className="genesis-logo"
+              />
+            ) : (
+              <Brand />
+            )}
+            <nav aria-label="League sections">
+              {tabs.map((t, i) => (
+                <a
+                  key={t}
+                  aria-current={tab === t ? "page" : undefined}
+                  href={
+                    t === "picks" && commissioner
+                      ? "/sportsbook"
+                      : t === "weekly"
+                        ? weeklyLink
+                        : "#" + t
+                  }
+                >
+                  {commissioner && t === "picks" ? "Sportsbook" : labels[i]}
+                </a>
+              ))}
+              {commissioner && <Link href="/teams">Teams</Link>}
+              {commissioner && <Link href="/recruiting">Recruiting</Link>}
+            </nav>
+            {live ? (
+              <Link className="gh-subtle" href="/league">
+                My leagues
+              </Link>
+            ) : (
+              <div className="gh-mode">
+                <span>Sample data</span>
+                <button
+                  aria-label="Reset demo"
+                  title="Reset demo"
+                  onClick={() => setConfirm(true)}
+                >
+                  <Icon name="reset" />
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+      )}
       <main className="gh-wrap">
         {genesis && <DashboardBar canManage={weekTools} />}
         {confirm && (
@@ -289,205 +280,180 @@ export function Hub({
             </div>
           </aside>
         )}
-        {tab === "home" && (
-          <>
-            <section className="gh-hero">
-              <Image
-                src="/genesis-field.webp"
-                alt=""
-                fill
-                unoptimized
-                priority
-              />
-              <div className="gh-hero-text">
-                <div className="gh-kicker">
-                  <i />
-                  College Football 27
-                </div>
-                {live && !genesis ? (
-                  <h1 className={name.length > 19 ? "long" : ""}>{name}</h1>
-                ) : (
-                  <h1 className="gh-wordmark">
-                    <span className="sr-only">Genesis Dynasty</span>
-                  </h1>
-                )}
-                <div className="gh-meta">
-                  <span>{room.seasonYear} Season</span>
-                  <b />
-                  {week}
-                  <b />
-                  <span>
-                    <Icon name="people" />
-                    {room.players.length} coaches
-                  </span>
-                </div>
-                {commissioner ? (
-                  <>
-                    <Link className="gh-btn" href="/commissioner">
-                      Control center <Icon name="arrow" />
-                    </Link>
-                    <Link className="gh-api" href="/newsroom">
-                      Newsroom <Icon name="arrow" />
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <a className="gh-btn" href={weeklyLink}>
-                      Weekly check-in <Icon name="arrow" />
-                    </a>
-                  </>
-                )}
-              </div>
-            </section>
-            {player?.team && (
-              <div className="gd-team">
-                <div>
-                  <small>My team</small>
-                  <Team name={player.team} />
-                </div>
-                <div>
-                  <small>{week}</small>
-                  <strong>
-                    {myGame
-                      ? myGame.away === player.team
-                        ? "at " + myGame.home
-                        : "vs " + myGame.away
-                      : "Schedule"}
-                  </strong>
-                  {myGame?.final && (
-                    <span>
-                      Final ·{" "}
-                      {myGame.away === player.team
-                        ? myGame.final
-                        : myGame.final.split("–").reverse().join("–")}
-                    </span>
+        {tab === "home" &&
+          (member ? (
+            <PlayerHome
+              room={room}
+              player={player}
+              memberWeek={memberWeek}
+              viewer={viewer}
+              checkIn={weeklyLink}
+            />
+          ) : (
+            <>
+              <section className="gh-hero">
+                <Image
+                  src="/genesis-field.webp"
+                  alt=""
+                  fill
+                  unoptimized
+                  priority
+                />
+                <div className="gh-hero-text">
+                  <div className="gh-kicker">
+                    <i />
+                    College Football 27
+                  </div>
+                  {live && !genesis ? (
+                    <h1 className={name.length > 19 ? "long" : ""}>{name}</h1>
+                  ) : (
+                    <h1 className="gh-wordmark">
+                      <span className="sr-only">Genesis Dynasty</span>
+                    </h1>
                   )}
-                  {!myGame && <span>Check the weekly hub</span>}
+                  <div className="gh-meta">
+                    <span>{room.seasonYear} Season</span>
+                    <b />
+                    {week}
+                    <b />
+                    <span>
+                      <Icon name="people" />
+                      {room.players.length} coaches
+                    </span>
+                  </div>
+                  {commissioner ? (
+                    <>
+                      <Link className="gh-btn" href="/commissioner">
+                        Control center <Icon name="arrow" />
+                      </Link>
+                      <Link className="gh-api" href="/newsroom">
+                        Newsroom <Icon name="arrow" />
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <a className="gh-btn" href={weeklyLink}>
+                        Weekly check-in <Icon name="arrow" />
+                      </a>
+                    </>
+                  )}
                 </div>
-                <a href={weeklyLink}>
-                  {checkedIn ? "Checked in on RTA" : "My check-in"}{" "}
+              </section>
+              <div className="gh-cards">
+                {cards.map((c) => (
+                  <a
+                    key={c.name}
+                    href={
+                      commissioner && c.name === "picks"
+                        ? "/sportsbook"
+                        : c.name === "weekly"
+                          ? weeklyLink
+                          : "#" + c.name
+                    }
+                    className={"gh-card gh-" + c.name}
+                  >
+                    <div className="gh-row">
+                      <span className="gh-symbol">
+                        <Icon name={c.name} />
+                      </span>
+                      <Icon name="arrow" />
+                    </div>
+                    <h2>{c.title}</h2>
+                    <p>{c.desc}</p>
+                    <div className="gh-status">
+                      <i />
+                      {c.status}
+                      {c.name === "weekly" && (
+                        <span className="gh-meter">
+                          <span
+                            style={{
+                              width:
+                                (100 * ready) /
+                                  Math.max(1, room.players.length) +
+                                "%",
+                            }}
+                          />
+                        </span>
+                      )}
+                      {c.name === "picks" && !commissioner && viewer && (
+                        <span className="gh-amount">
+                          ${genesisAvailableBankroll(room, viewer)} available
+                        </span>
+                      )}
+                    </div>
+                  </a>
+                ))}
+              </div>
+              <div className="gh-row gh-section-heading">
+                <h2>{week} matchups</h2>
+                <a href="#picks">
+                  {commissioner ? "Sample picks" : "View betting lines"}{" "}
                   <Icon name="arrow" />
                 </a>
               </div>
-            )}
-            {genesis && live && !viewer && (
-              <p className="gh-panel my-4 text-sm">
-                To use the RTA bot, run <strong>/link</strong> in the Genesis
-                Discord server while signed into this season account. You can
-                check in here anytime.
-              </p>
-            )}
-            <div className="gh-cards">
-              {cards.map((c) => (
-                <a
-                  key={c.name}
-                  href={
-                    commissioner && c.name === "picks"
-                      ? "/sportsbook"
-                      : c.name === "weekly"
-                        ? weeklyLink
-                        : "#" + c.name
-                  }
-                  className={"gh-card gh-" + c.name}
-                >
-                  <div className="gh-row">
-                    <span className="gh-symbol">
-                      <Icon name={c.name} />
-                    </span>
-                    <Icon name="arrow" />
-                  </div>
-                  <h2>{c.title}</h2>
-                  <p>{c.desc}</p>
-                  <div className="gh-status">
-                    <i />
-                    {c.status}
-                    {c.name === "weekly" && (
-                      <span className="gh-meter">
-                        <span
-                          style={{
-                            width:
-                              (100 * ready) / Math.max(1, room.players.length) +
-                              "%",
-                          }}
-                        />
-                      </span>
-                    )}
-                    {c.name === "picks" && !commissioner && viewer && (
-                      <span className="gh-amount">
-                        ${genesisAvailableBankroll(room, viewer)} available
-                      </span>
-                    )}
-                  </div>
-                </a>
-              ))}
-            </div>
-            <div className="gh-row gh-section-heading">
-              <h2>{week} matchups</h2>
-              <a href="#picks">
-                {commissioner ? "Sample picks" : "View betting lines"}{" "}
-                <Icon name="arrow" />
-              </a>
-            </div>
-            <section aria-label="Weekly matchups" className="gh-board">
-              {!list.length && (
-                <p className="gh-empty">No matchups posted for {week}.</p>
-              )}
-              {list.map(({ away, home, final, match }) => (
-                <a
-                  className="gh-game"
-                  key={match?.id || away + home}
-                  href={
-                    match
-                      ? "#picks/" + encodeURIComponent(match.id)
-                      : weeklyLink
-                  }
-                >
-                  <div className="gh-pair">
-                    <Team name={away} />
-                    <small>at</small>
-                    <Team name={home} />
-                  </div>
-                  <div className="gh-line">
-                    {match?.isGameOfWeek && (
-                      <span className="gh-featured">★ Game of the week</span>
-                    )}
-                    {match?.displayLine || "—"}
-                  </div>
-                  <div className="gh-result">
-                    {final ? (
-                      <>
-                        <b>{final}</b> Final
-                      </>
-                    ) : match?.status === "open" ? (
-                      <span>
-                        {viewer && match.picks[viewer]
-                          ? "Pick saved"
-                          : "Picks open"}
-                      </span>
-                    ) : match?.status === "locked" ? (
-                      "Locked"
-                    ) : (
-                      "Scheduled"
-                    )}
-                    <Icon name="arrow" />
-                  </div>
-                </a>
-              ))}
-            </section>
-          </>
-        )}
+              <section aria-label="Weekly matchups" className="gh-board">
+                {!list.length && (
+                  <p className="gh-empty">No matchups posted for {week}.</p>
+                )}
+                {list.map(({ away, home, final, match }) => (
+                  <a
+                    className="gh-game"
+                    key={match?.id || away + home}
+                    href={
+                      match
+                        ? "#picks/" + encodeURIComponent(match.id)
+                        : weeklyLink
+                    }
+                  >
+                    <div className="gh-pair">
+                      <Team name={away} />
+                      <small>at</small>
+                      <Team name={home} />
+                    </div>
+                    <div className="gh-line">
+                      {match?.isGameOfWeek && (
+                        <span className="gh-featured">★ Game of the week</span>
+                      )}
+                      {match?.displayLine || "—"}
+                    </div>
+                    <div className="gh-result">
+                      {final ? (
+                        <>
+                          <b>{final}</b> Final
+                        </>
+                      ) : match?.status === "open" ? (
+                        <span>
+                          {viewer && match.picks[viewer]
+                            ? "Pick saved"
+                            : "Picks open"}
+                        </span>
+                      ) : match?.status === "locked" ? (
+                        "Locked"
+                      ) : (
+                        "Scheduled"
+                      )}
+                      <Icon name="arrow" />
+                    </div>
+                  </a>
+                ))}
+              </section>
+            </>
+          ))}
         {tab !== "home" && (
           <div className="gh-page-heading">
             <div className="gh-kicker">
               <i />
-              {name} &nbsp; / &nbsp; {room.seasonYear}
+              {member ? "Genesis Dynasty" : name} &nbsp; / &nbsp;{" "}
+              {room.seasonYear}
             </div>
             <h1>
               {tab === "draft"
                 ? "Draft room"
                 : tab === "weekly"
                   ? "Weekly hub"
-                  : "Genesis Picks"}
+                  : member
+                    ? "Betting"
+                    : "Genesis Picks"}
             </h1>
             <p>
               {tab === "draft"
@@ -499,16 +465,18 @@ export function Hub({
           </div>
         )}
         <div key={reset}>
-          <section hidden={tab !== "draft"}>
-            <Draft
-              room={room}
-              live={live}
-              picked={picked}
-              setPicked={setPicked}
-              started={started}
-              setStarted={setStarted}
-            />
-          </section>
+          {(!member || tab === "draft") && (
+            <section hidden={tab !== "draft"}>
+              <Draft
+                room={room}
+                live={live}
+                picked={picked}
+                setPicked={setPicked}
+                started={started}
+                setStarted={setStarted}
+              />
+            </section>
+          )}
           {live ? (
             tab === "weekly" && (
               <a href={weeklyLink} className="gh-btn">
@@ -529,7 +497,10 @@ export function Hub({
             <Picks
               room={room}
               setRoom={setRoom}
-              live={live}
+              live={
+                member ? { ...member, team: player?.team, genesis: true } : live
+              }
+              memberWeek={memberWeek}
               target={target}
               key={target}
             />

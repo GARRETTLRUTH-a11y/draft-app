@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { PlayerNav } from "@/components/hub/PlayerNav";
+import { RtaPanel } from "@/components/hub/RtaPanel";
 import { DashboardBar } from "@/components/hub/DashboardBar";
 import { DynastyPanel, useGenesisRoom } from "@/components/DynastyPanel";
 import type { Selection, WeekGame } from "@/lib/dynasty";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import {
   CFB_TEAMS,
@@ -280,16 +282,16 @@ export default function SeasonRoomPage() {
   const [pvpAwayTeam, setPvpAwayTeam] = useState("");
   const [pvpHomeTeam, setPvpHomeTeam] = useState("");
   const [pvpSeparator, setPvpSeparator] = useState<"@" | "vs.">("@");
-  const [pvpStageLabel, setPvpStageLabel] = useState("");
+  const [stageDraft, setStageDraft] = useState<{ period: string; value: string }>();
   const [pvpStageOverride, setPvpStageOverride] = useState("");
-  const [pvpYear, setPvpYear] = useState("");
+  const [yearDraft, setYearDraft] = useState<{ period: string; value: string }>();
   const [additionalPvpGames, setAdditionalPvpGames] = useState<PvpBatchGame[]>([]);
   const [postPvpStreamInstructions, setPostPvpStreamInstructions] = useState(false);
   const [pendingPvpLines, setPendingPvpLines] = useState<PendingPvpLine[]>([]);
   const [isPreparingPvpLines, setIsPreparingPvpLines] = useState(false);
   const [isCreatingPvpThread, setIsCreatingPvpThread] = useState(false);
   const [pvpCreateStatus, setPvpCreateStatus] = useState("");
-  const [genesisLine, setGenesisLine] = useState<GenesisLinePreview | null>(null);
+  const [linePreview, setLinePreview] = useState<{ key: string; line: GenesisLinePreview } | null>(null);
   const [isGeneratingGenesisLine, setIsGeneratingGenesisLine] = useState(false);
   const [isSyncingGenesisHistory, setIsSyncingGenesisHistory] = useState(false);
   const [genesisHistorySyncMode, setGenesisHistorySyncMode] = useState<"full" | "incremental" | null>(null);
@@ -316,7 +318,7 @@ export default function SeasonRoomPage() {
   const [discordTeamRolesStatus, setDiscordTeamRolesStatus] = useState("");
   const [savingDiscordTeamRoleTeam, setSavingDiscordTeamRoleTeam] = useState<string | null>(null);
 
-  async function loadParticipants(roomSeasonId = seasonId) {
+  const loadParticipants = useCallback(async (roomSeasonId = seasonId) => {
     if (!roomSeasonId) return;
 
     const { data, error } = await supabase
@@ -330,9 +332,9 @@ export default function SeasonRoomPage() {
     }
 
     setParticipants((data || []) as Participant[]);
-  }
+  }, [seasonId]);
 
-  async function loadDiscordLink(userId: string) {
+  const loadDiscordLink = useCallback(async (userId: string) => {
     const { data } = await supabase
       .from("discord_links")
       .select("discord_username")
@@ -340,9 +342,9 @@ export default function SeasonRoomPage() {
       .maybeSingle();
 
     setDiscordUsername(data?.discord_username ?? null);
-  }
+  }, []);
 
-  async function loadRoomSeason(roomSeasonId = seasonId) {
+  const loadRoomSeason = useCallback(async (roomSeasonId = seasonId) => {
     if (!roomSeasonId) return;
 
     setIsLoading(true);
@@ -379,7 +381,7 @@ export default function SeasonRoomPage() {
     }
 
     setIsLoading(false);
-  }
+  }, [seasonId, loadParticipants, loadDiscordLink]);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -391,7 +393,7 @@ export default function SeasonRoomPage() {
     // Deliberate one-shot load on mount/navigation, not a live subscription.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadRoomSeason(seasonId);
-  }, [seasonId]);
+  }, [seasonId, loadRoomSeason]);
 
   useEffect(() => {
     if (!isLoading && !userEmail && seasonId) {
@@ -435,7 +437,7 @@ export default function SeasonRoomPage() {
   }, [showCommissionerControls, season]);
 
   const seasonData = season?.season_data;
-  const players = seasonData?.players ?? [];
+  const players = useMemo(() => seasonData?.players ?? [], [seasonData?.players]);
   const currentWeek = seasonData?.currentWeek ?? PRESEASON_WEEK;
   const currentGenesisStageLabel =
     seasonData?.periodLabel?.trim() || formatWeekLabel(currentWeek);
@@ -474,7 +476,6 @@ export default function SeasonRoomPage() {
       currentGenesisStageLabel,
       currentWeek,
       seasonData,
-      seasonData?.genesisPicks?.matchups,
     ]
   );
 
@@ -494,15 +495,17 @@ export default function SeasonRoomPage() {
     (team) => Boolean(seasonData?.discordTeamRoleIds?.[team])
   ).length;
 
-  useEffect(() => {
-    if (!seasonData) return;
-    setPvpStageLabel(seasonData.periodLabel?.trim() || formatWeekLabel(currentWeek));
-    setPvpYear(String(seasonData.seasonYear));
-  }, [currentWeek, seasonData?.periodLabel, seasonData?.seasonYear]);
-
-  useEffect(() => {
-    setGenesisLine(null);
-  }, [pvpAwayTeam, pvpHomeTeam, pvpSeparator]);
+  // Keep manual edits tied to the week and the preview tied to its matchup.
+  const period = JSON.stringify([season?.id, seasonData?.seasonYear, currentWeek, currentGenesisStageLabel]);
+  const pvpStageLabel = stageDraft?.period === period ? stageDraft.value : currentGenesisStageLabel;
+  const pvpYear = yearDraft?.period === period ? yearDraft.value : String(seasonData?.seasonYear ?? "");
+  const setPvpStageLabel = (value: string) => setStageDraft({ period, value });
+  const setPvpYear = (value: string) => setYearDraft({ period, value });
+  const lineKey = JSON.stringify([period, pvpYear, pvpStageLabel, pvpStageOverride, pvpAwayTeam, pvpSeparator, pvpHomeTeam]);
+  const genesisLine = linePreview?.key === lineKey ? linePreview.line : null;
+  function setGenesisLine(line: GenesisLinePreview | null) {
+    setLinePreview(line ? { key: lineKey, line } : null);
+  }
 
   function pvpThreadTitleFor(
     awayTeam: string,
@@ -530,24 +533,8 @@ export default function SeasonRoomPage() {
     );
   }
 
-  const pvpThreadTitle = useMemo(
-    () =>
-      pvpThreadTitleFor(
-        pvpAwayTeam,
-        pvpSeparator,
-        pvpHomeTeam,
-        pvpStageOverride
-      ),
-    [
-      pvpAwayTeam,
-      pvpHomeTeam,
-      pvpSeparator,
-      pvpStageOverride,
-      pvpStageLabel,
-      pvpYear,
-      currentWeek,
-      seasonData?.seasonYear,
-    ]
+  const pvpThreadTitle = pvpThreadTitleFor(
+    pvpAwayTeam, pvpSeparator, pvpHomeTeam, pvpStageOverride
   );
 
   const pvpGamesToCreate = useMemo(
@@ -3234,6 +3221,9 @@ export default function SeasonRoomPage() {
     setIsSaving(false);
   }
 
+  if (isLoading && genesis) {
+    return <main className="genesis pl-entry"><div><span className="genesis-logo mx-auto mb-8" /><h1>Loading check-ins…</h1></div></main>;
+  }
   if (isLoading) {
     return (
       <main className="min-h-screen bg-slate-950 px-6 py-8 text-white">
@@ -3282,10 +3272,36 @@ export default function SeasonRoomPage() {
     );
   }
 
+  const playerView = genesis && (weekTools || !isOwner) && !showCommissionerControls;
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8">
-        {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room />}
+    <main className={playerView ? "gh genesis pl-season" : "min-h-screen bg-slate-950 text-white"}>
+      {playerView && <PlayerNav active="weekly" checkIn={`/season/room/${season.id}?view=player`} room />}
+      <section className={playerView ? "gh-wrap pl-body" : "mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8"}>
+        {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room={!playerView} />}
+        {playerView && message && <div className="pl-feedback" role="status">{message}</div>}
+        {playerView ? (
+          <RtaPanel
+            key={season.updated_at}
+            room={seasonData}
+            id={season.id}
+            version={season.updated_at}
+            player={myPlayer}
+            ready={!!myPlayer && readyPlayerIds.has(myPlayer.id)}
+            busy={isSaving}
+            discord={discordUsername}
+            countdown={remainingSeconds == null ? "" : isAdvanceWindowPassed ? "Advance window has started" : formatClock(remainingSeconds) + " until advance"}
+            extension={myPendingOrGrantedRequest}
+            date={extensionDate}
+            setDate={setExtensionDate}
+            reason={extensionReason}
+            setReason={setExtensionReason}
+            mark={markReady}
+            request={requestExtension}
+            leave={leaveSlot}
+            unlink={unlinkDiscord}
+            refresh={() => loadRoomSeason()}
+          />
+        ) : (
         <header className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl sm:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-300">
@@ -3415,6 +3431,7 @@ export default function SeasonRoomPage() {
             </div>
           )}
         </header>
+        )}
 
         {showCommissionerControls && (
           <DynastyPanel
@@ -5177,7 +5194,7 @@ export default function SeasonRoomPage() {
           </section>
         )}
 
-        <section className="grid gap-4 md:grid-cols-4">
+        {!playerView && <section className="grid gap-4 md:grid-cols-4">
           <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
             <div className="text-3xl font-black">{players.length}</div>
             <div className="mt-1 text-sm text-slate-400">Players</div>
@@ -5194,9 +5211,9 @@ export default function SeasonRoomPage() {
             <div className="text-3xl font-black">{formatWeekLabel(currentWeek)}</div>
             <div className="mt-1 text-sm text-slate-400">Current Week</div>
           </div>
-        </section>
+        </section>}
 
-        {showPlayerStatus && myPlayer && (
+        {!playerView && showPlayerStatus && myPlayer && (
           <section className="flex flex-col gap-6">
             <div className="rounded-3xl border-2 border-cyan-400/30 bg-cyan-500/[0.06] p-6">
               <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-cyan-300">
@@ -5353,17 +5370,17 @@ export default function SeasonRoomPage() {
         <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 className="text-2xl font-black">Teams — {formatWeekLabel(currentWeek)}</h2>
+              <h2 className="text-2xl font-black">{playerView ? "RTA check-ins" : "Teams — " + formatWeekLabel(currentWeek)}</h2>
               <p className="mt-2 text-sm text-slate-400">
                 {showCommissionerControls
                   ? "Click any team to quickly edit its OVR / OFF / DEF ratings."
                   : !myParticipant
                     ? "Click the team you drafted to select it."
-                    : "Every team, publicly visible, with ready and extension status."}
+                    : playerView ? "These are manual check-ins. In-game readiness counts in the total above." : "Every team, publicly visible, with ready and extension status."}
               </p>
             </div>
             <button
-              onClick={() => loadParticipants()}
+              onClick={() => playerView ? loadRoomSeason() : loadParticipants()}
               className="rounded-2xl bg-white/10 px-4 py-2 text-sm font-bold text-white transition hover:bg-white/15"
             >
               Refresh
@@ -5525,7 +5542,7 @@ export default function SeasonRoomPage() {
                           : player.onVacation
                             ? "On vacation"
                             : isClaimed
-                              ? "Not ready yet"
+                              ? playerView ? "No RTA check-in" : "Not ready yet"
                               : "Unclaimed"}
                     </span>
 
@@ -5899,6 +5916,8 @@ export default function SeasonRoomPage() {
           </section>
         )}
 
+        <details open={!playerView} className="pl-pool">
+          <summary hidden={!playerView}>Team pool by conference</summary>
         <section className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
@@ -6037,6 +6056,7 @@ export default function SeasonRoomPage() {
             </div>
           )}
         </section>
+        </details>
       </section>
 
       {ratingEditorPlayer && showCommissionerControls && (

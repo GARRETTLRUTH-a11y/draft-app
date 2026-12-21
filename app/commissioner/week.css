@@ -303,3 +303,27 @@
     margin-bottom: 2px;
   }
 }
+.gd-modes {
+  display: flex;
+  gap: 26px;
+  border-bottom: 1px solid #38393a;
+  margin-bottom: 20px;
+}
+.gd-modes button {
+  min-height: 46px;
+  padding: 0 6px;
+  border-bottom: 3px solid transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: #c0c1c6;
+}
+.gd-modes [aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+@media (min-width: 751px) {
+  .gd-tools > div:has(> a:only-child),
+  .gd-tools > div:has(> a:nth-child(2):last-child) {
+    grid-template-columns: 1fr 1fr;
+  }
+}

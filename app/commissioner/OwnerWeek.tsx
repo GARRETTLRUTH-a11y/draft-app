@@ -6,6 +6,7 @@ import { DashboardBar } from "@/components/hub/DashboardBar";
 import { WeekPrep } from "./WeekPrep";
 
 export function OwnerWeek() {
+  const [draft, setDraft] = useState(false);
   const [room, setRoom] = useState("");
   const [access, setAccess] = useState<
     "checking" | "owner" | "login" | "denied" | "error"
@@ -57,12 +58,37 @@ export function OwnerWeek() {
       <>
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
-        <WeekPrep preview={false} />
-        <div className="gd-tools">
-          <h2>League management</h2>
+        <div className="gd-modes" role="group" aria-label="Commissioner tools">
+          <button
+            type="button"
+            aria-pressed={!draft}
+            onClick={() => setDraft(false)}
+          >
+            Weekly tools
+          </button>
+          <button
+            type="button"
+            aria-pressed={draft}
+            onClick={() => setDraft(true)}
+          >
+            Draft
+          </button>
+        </div>
+        <div hidden={draft}>
+          <WeekPrep preview={false} />
+          <div className="gd-tools">
+            <h2>League management</h2>
+            <div>
+              <Link href={room}>Manage season &amp; RTA</Link>
+              <Link href={room + "#matchup-form"}>Manual line controls</Link>
+            </div>
+          </div>
+        </div>
+        <div hidden={!draft} className="gd-tools">
+          <h2>Draft room</h2>
           <div>
-            <Link href={room}>Manage season &amp; RTA</Link>
-            <Link href={room + "#matchup-form"}>Manual line controls</Link>
+            <Link href="/#draft">Team assignments</Link>
+            <Link href="/rooms">Saved drafts</Link>
             <Link href="/create">New draft</Link>
           </div>
         </div>

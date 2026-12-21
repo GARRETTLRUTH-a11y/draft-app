@@ -4,7 +4,7 @@ import { buildWeeklyPreview } from "./weeklyPreview";
 
 // Only the aligned, public part of a verified slate can augment a member view.
 // Keep RTA as the fallback during a week change or a provider outage.
-export function memberWeek(
+export function weeklyBundle(
   room: SeasonData,
   snapshot: Awaited<ReturnType<typeof readSnapshot>>,
   league: number,
@@ -19,6 +19,8 @@ export function memberWeek(
   )
     return null;
   return {
+    gameReady: review.rows.filter((row) => row.eligible).map((row) => row.id),
+    byes: details.coaches.filter((c) => c.game === "Bye").map((c) => c.team),
     year,
     stage,
     syncedAt,
@@ -30,4 +32,25 @@ export function memberWeek(
     })),
   };
 }
-export type MemberWeek = NonNullable<ReturnType<typeof memberWeek>>;
+// Only the authenticated coach can see their own in-game status. Cache the
+// verified bundle server-side, then personalize after each membership check.
+export type WeeklyBundle = NonNullable<ReturnType<typeof weeklyBundle>>;
+export function coachWeek(
+  bundle: WeeklyBundle,
+  room: SeasonData,
+  playerName?: string,
+) {
+  const { gameReady, ...week } = bundle;
+  const players = room.players.filter(
+    (p) => p.name.toLowerCase() === playerName?.toLowerCase(),
+  );
+  return {
+    ...week,
+    readyInGame: players.length === 1 && gameReady.includes(players[0].id),
+  };
+}
+export function memberWeek(...args: Parameters<typeof weeklyBundle>) {
+  const bundle = weeklyBundle(...args);
+  return bundle ? coachWeek(bundle, args[0]) : null;
+}
+export type MemberWeek = ReturnType<typeof coachWeek>;

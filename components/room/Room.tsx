@@ -23,9 +23,9 @@ export const when = (s: string) =>
 const endpoint = "/api/genesis/room";
 const tabs = {
   weekly: "Weekly",
-  draft: "Draft",
   lines: "Betting",
   discord: "Discord",
+  draft: "Draft",
 };
 type Tab = keyof typeof tabs;
 export async function submit(d: Data, input: Input) {
@@ -132,7 +132,7 @@ export function Room() {
           {login ? (
             <>
               <p>
-                Use Discord or your season account. Coaches can check in, draft
+                Use Discord or your season account. Coaches can check in
                 and make picks. The room owner can manage league settings.
               </p>
               <Link
@@ -357,7 +357,7 @@ function Banner({ d, tab = "weekly" }: { d?: Data; tab?: Tab }) {
           />
         </>
       ) : (
-        <p>Draft · Season · Betting · Discord</p>
+        <p>Weekly check-in · Betting · Discord</p>
       )}
     </header>
   );
@@ -387,7 +387,7 @@ function Weekly({ d, run }: Props) {
       {d.stage > d.storedStage && (
         <div className="op-alert op-row">
           <span>
-            In-game schedule · {d.label}. Review the opening draft here.
+            In-game schedule · {d.label}. Review the weekly announcement.
           </span>
           <button
             onClick={() =>
@@ -399,7 +399,7 @@ function Weekly({ d, run }: Props) {
               )
             }
           >
-            Prepare unsent draft →
+            Preview announcement →
           </button>
         </div>
       )}

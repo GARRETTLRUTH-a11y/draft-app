@@ -27,7 +27,13 @@ export function WeeklyHighlights({
     <section aria-label="Around Genesis" className="pl-highlights">
       <Link href="/newsroom">
         <span>Power rankings</span>
-        <strong>{first ? "#1 " + first.name : "Weekly newsroom"}</strong>
+        <strong>
+          {first
+            ? "#1 " + first.name
+            : news?.mismatches
+              ? "Provisional rankings"
+              : "Weekly newsroom"}
+        </strong>
         <small>
           {mover
             ? mover.name + " ↑" + mover.change + " to #" + mover.rank

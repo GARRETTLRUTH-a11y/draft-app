@@ -17,7 +17,7 @@ const stamp = (v: string | number) =>
     minute: "2-digit",
     timeZoneName: "short",
   });
-const record = (r: Row) => r.wins + "–" + r.losses;
+const record = (r: Pick<Row, "wins" | "losses">) => r.wins + "–" + r.losses;
 const school = (s: string) => "/teams?school=" + encodeURIComponent(s);
 const pct = (n: number | null) => (n === null ? "—" : n.toFixed(1) + "%");
 
@@ -182,10 +182,25 @@ function Edition({
         </p>
       )}
       {!!d.mismatches && (
-        <p className="gw-warning">
-          Provisional rankings · {d.mismatches} team records differ from the
-          standings.
-        </p>
+        <details className="gw-warning">
+          <summary>
+            Provisional rankings · Compare{" "}
+            {d.mismatches === 1 ? "1 record" : d.mismatches + " records"}
+          </summary>
+          <p>
+            Rankings use verified final scores. The Dynasty standings show a
+            different record for{" "}
+            {d.mismatches === 1 ? "this team" : "these teams"}.
+          </p>
+          {d.rankings
+            .filter((t) => t.mismatch)
+            .map((t) => (
+              <p key={t.name}>
+                <Link href={school(t.name)}>{t.name}</Link> · Finals {record(t)}{" "}
+                · Standings {t.standing ? record(t.standing) : "pending"}
+              </p>
+            ))}
+        </details>
       )}
       <div className="nr-tabs" role="group" aria-label="Newsroom sections">
         {tabs

@@ -680,6 +680,12 @@ function Archive({ d }: { d: Feed }) {
               ? "Awaiting the next scheduled save."
               : "Temporary preview only. Download a copy to keep these rankings while private storage is offline."}
       </p>
+      {w.rows.some((r) => r.provisional) && (
+        <p className="gw-warning">
+          Provisional rankings · Some final scores and standings disagree.{" "}
+          <Link href="/newsroom">Compare records →</Link>
+        </p>
+      )}
       <div className="hb-row hb-download">
         <Link href="/newsroom">This week’s Newsroom →</Link>
         <button onClick={download}>Download all weeks ↓</button>

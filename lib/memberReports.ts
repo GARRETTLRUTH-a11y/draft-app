@@ -83,7 +83,7 @@ async function reportData(
   source: Source,
 ) {
   const key =
-    "genesis-member-v1/" +
+    "genesis-member-v2/" +
     league +
     "/" +
     source.league.data_version +

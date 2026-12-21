@@ -42,6 +42,10 @@ export function weeklyEdition(news: News, center?: Center | null) {
           " to #" +
           mover.rank,
       );
+  } else if (news.mismatches || news.issues.involvedGenesis) {
+    lines.push(
+      "**Power rankings** · Provisional while records are being verified.",
+    );
   }
   const h = news.highlight;
   if (h && !h.score)

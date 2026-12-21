@@ -876,7 +876,12 @@ test("Conflicting finals and stale feeds do not produce misleading ranking posts
   assert.equal(build().games.length, 3);
   f.schedule.data.push({ ...g, away: { ...g.away, score: 36 } });
   assert.equal(build().skipped, 1);
-  assert.ok(build().mismatches > 0);
+  const edition = build();
+  assert.ok(edition.mismatches > 0);
+  const row = edition.rankings.find((t) => t.mismatch)!;
+  assert.notDeepEqual(row.standing, { wins: row.wins, losses: row.losses });
+  assert.match(weeklyEdition(edition), /Provisional/);
+  assert.doesNotMatch(weeklyEdition(edition), /#1 /);
   assert.ok(!build().stories.some((s) => s.title === "Genesis power rankings"));
   f.league.data.last_sync_status = "failed";
   assert.equal(build().stories.length, 0);

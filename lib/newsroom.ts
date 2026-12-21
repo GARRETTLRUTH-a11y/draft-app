@@ -293,14 +293,20 @@ export function rankingWeeks(
     asOf: now,
     rebuilt: w !== week,
     rows: rank(schools, finals, w).map(
-      ({ name, wins, losses, score, rank, sos }) => ({
-        name,
-        wins,
-        losses,
-        score,
-        rank,
-        sos,
-      }),
+      ({ name, wins, losses, score, rank, sos }) => {
+        const official = schools.find((t) => t.name === name)!;
+        const mismatch =
+          w === week && (official.wins !== wins || official.losses !== losses);
+        return {
+          name,
+          wins,
+          losses,
+          score,
+          rank,
+          sos,
+          ...(mismatch ? { provisional: true } : {}),
+        };
+      },
     ),
   }));
 }
@@ -341,6 +347,7 @@ export function buildNews(
     return {
       ...team,
       change: priorKnown ? then.rank - team.rank : null,
+      standing: { wins: official.wins, losses: official.losses },
       mismatch: official.wins !== team.wins || official.losses !== team.losses,
     };
   });

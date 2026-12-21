@@ -1,0 +1,353 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { initial } from "../components/hub/sample";
+import {
+  applyWager,
+  revision,
+  wagerClosed,
+  type WagerInput,
+} from "../lib/weeklyWager";
+import { genesisAvailableBankroll } from "../lib/pickLedger";
+import { createClient } from "@supabase/supabase-js";
+import { commitWager, syncWager } from "../lib/wagerStore";
+import { genesisRoom } from "../lib/genesisRelease";
+import { PVP_PARENT_CHANNEL_ID } from "../lib/discordPvpThreads";
+import { POST as website } from "../app/api/genesis/picks/route";
+import { POST as discord } from "../app/api/discord/interactions/route";
+import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
+import type { SeasonData } from "../lib/season";
+
+const user = "123456789012345678",
+  thread = "123456789012345679",
+  summary = "123456789012345680";
+const coach = {
+  discordUserId: user,
+  discordUsername: "Coach A",
+  team: "Baylor",
+  playerName: initial.players[0].name,
+};
+function fixture() {
+  const room = structuredClone(initial);
+  const m = room.genesisPicks!.matchups[1];
+  m.threadId = thread;
+  room.discordTeamRoleIds = { LSU: "1", Tennessee: "2", Baylor: "3" };
+  return { room, m };
+}
+const input: WagerInput = {
+  matchupId: fixture().m.id,
+  side: "away",
+  wager: 400,
+  revision: null,
+  awayLine: -3.5,
+};
+test("Changing a wager releases just its own stake and preserves the original time and other games", () => {
+  const { room } = fixture();
+  const first = applyWager(room, coach, input);
+  assert.ok(first.data);
+  const other = applyWager(first.data, coach, {
+    ...input,
+    matchupId: room.genesisPicks!.matchups[2].id,
+    awayLine: 2.5,
+    wager: 100,
+  });
+  assert.ok(other.data);
+  const edit: WagerInput = {
+    ...input,
+    side: "home",
+    revision: revision(first.pick),
+  };
+  assert.ok(applyWager(other.data, coach, { ...edit, wager: 401 }).error);
+  const changed = applyWager(other.data, coach, { ...edit, wager: 150 });
+  assert.ok(changed.data);
+  assert.equal(genesisAvailableBankroll(changed.data, user), 250);
+  assert.equal(changed.pick.pickedAt, first.pick.pickedAt);
+  assert.equal(changed.match.picks[user].side, "home");
+  assert.equal(Object.keys(changed.match.picks).length, 1);
+  assert.ok(applyWager(changed.data, coach, edit).error);
+  assert.ok(applyWager(first.data, coach, input).error);
+  assert.ok(
+    applyWager(first.data, coach, { ...input, revision: revision(first.pick) })
+      .error,
+  );
+});
+test("Reject own games, stale price, invalid balances, old weeks and closed or final games", () => {
+  const { room, m } = fixture();
+  for (const wager of [0, -1, 0.5, 501, NaN, Infinity])
+    assert.ok(applyWager(room, coach, { ...input, wager }).error);
+  for (const team of ["LSU", "Tennessee"])
+    assert.ok(
+      applyWager(room, { ...coach, team, playerName: undefined }, input).error,
+    );
+  assert.ok(applyWager(room, coach, { ...input, awayLine: -4 }).error);
+  assert.ok(applyWager({ ...room, currentWeek: 10 }, coach, input).error);
+  assert.ok(
+    wagerClosed(room, m, Date.now(), [
+      { away: "Tennessee", home: "LSU", final: "0–7" },
+    ]),
+  );
+  for (const status of ["locked", "voided", "settled"] as const)
+    assert.ok(wagerClosed(room, { ...m, status }));
+  m.scheduledKickoffAt = new Date(5000).toISOString();
+  assert.ok(!wagerClosed(room, m, 4999));
+  assert.ok(wagerClosed(room, m, 5000));
+  m.autoLockAtKickoff = false;
+  assert.ok(!wagerClosed(room, m, 5000));
+  m.lockedAt = m.scheduledKickoffAt;
+  assert.ok(wagerClosed(room, m, 5000));
+});
+test("Signed Discord modal and website share one ticket, bankroll and public summary", async (t) => {
+  const env = { ...process.env };
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  Object.assign(process.env, {
+    VERCEL_ENV: "production",
+    VERCEL_GIT_COMMIT_REF: "main",
+    GENESIS_RELEASE_MODE: "members",
+    GENESIS_ROOM_ID: genesisRoom,
+    GENESIS_LEAGUE_ID: "99",
+    DYNASTY_API_KEY: "fixture",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture",
+    NEXT_PUBLIC_SUPABASE_URL: "https://fixture.invalid",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
+    DISCORD_CHANNEL_ID: "fixture",
+    DISCORD_BOT_TOKEN: "fixture",
+    DISCORD_APPLICATION_ID: "fixture",
+    CRON_SECRET: "fixture",
+    DISCORD_PUBLIC_KEY: publicKey
+      .export({ format: "der", type: "spki" })
+      .subarray(-32)
+      .toString("hex"),
+  });
+  t.after(() => {
+    for (const k of Object.keys(process.env))
+      if (!(k in env)) delete process.env[k];
+    Object.assign(process.env, env);
+  });
+  const tasks: Array<() => Promise<void>> = [];
+  t.mock.method(workAsyncStorage, "getStore", () => ({
+    afterContext: { after: (fn: () => Promise<void>) => tasks.push(fn) },
+  }));
+  const { room, m } = fixture();
+  let row: { season_data: SeasonData; updated_at: string } = {
+    season_data: room,
+    updated_at: new Date().toISOString(),
+  };
+  let failOnce = false;
+  let posts = 0,
+    patches = 0,
+    content = "",
+    collision = true,
+    linked = true,
+    participant = true;
+  const unknown: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (request: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(request, init);
+      const url = new URL(req.url);
+      if (url.host === "fixture.invalid") {
+        if (url.pathname === "/auth/v1/user")
+          return Response.json({ id: "person", is_anonymous: false });
+        if (url.pathname === "/rest/v1/season_participants")
+          return Response.json(
+            participant ? [{ player_name: coach.playerName }] : [],
+          );
+        if (url.pathname === "/rest/v1/discord_links")
+          return Response.json(
+            linked
+              ? [
+                  {
+                    discord_user_id: user,
+                    discord_username: coach.discordUsername,
+                    user_id: "person",
+                  },
+                ]
+              : [],
+          );
+        if (url.pathname === "/rest/v1/seasons") {
+          assert.equal(url.searchParams.get("id"), "eq." + genesisRoom);
+          if (req.method === "PATCH") {
+            if (collision) {
+              collision = false;
+              row.updated_at = new Date(Date.now() + 10).toISOString();
+              row.season_data.readyPlayerIdsByWeek[9].push(1);
+              return Response.json([]);
+            }
+            const incoming = await req.json();
+            // Model the database's atomic UPDATE ... WHERE updated_at = ...
+            if (url.searchParams.get("updated_at") !== "eq." + row.updated_at)
+              return Response.json([]);
+            row = incoming;
+            return Response.json([{ updated_at: row.updated_at }]);
+          }
+          return Response.json([row]);
+        }
+      }
+      if (url.host === "discord.com") {
+        const path = "/api/v10/channels/" + thread;
+        if (url.pathname === path)
+          return Response.json({
+            id: thread,
+            parent_id: PVP_PARENT_CHANNEL_ID,
+            guild_id: "999",
+          });
+        if (
+          url.pathname === path + "/messages" ||
+          url.pathname === path + "/messages/" + summary
+        ) {
+          if (failOnce) {
+            failOnce = false;
+            return new Response(null, { status: 503 });
+          }
+          const payload = await req.json();
+          assert.deepEqual(payload.allowed_mentions.parse, []);
+          if (req.method === "POST") {
+            posts++;
+            assert.equal(payload.enforce_nonce, true);
+          } else {
+            assert.equal(req.method, "PATCH");
+            patches++;
+          }
+          content = payload.content;
+          return Response.json({ id: summary });
+        }
+      }
+      unknown.push(req.url);
+      return new Response(null, { status: 500 });
+    },
+  );
+  const web = async (payload: object, token = true) =>
+    website(
+      new Request("https://app.invalid/api/genesis/picks", {
+        method: "POST",
+        headers: token ? { Authorization: "Bearer fixture" } : {},
+        body: JSON.stringify({ viewer: user, ...payload }),
+      }),
+    );
+  const send = async (type: number, data: object) => {
+    const body = JSON.stringify({
+      type,
+      data,
+      guild_id: "999",
+      channel_id: thread,
+      member: { user: { id: user, username: "Coach A" }, roles: ["3"] },
+    });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const res = await discord(
+      new Request("https://app.invalid/api/discord/interactions", {
+        method: "POST",
+        body,
+        headers: {
+          "x-signature-timestamp": ts,
+          "x-signature-ed25519": sign(
+            null,
+            Buffer.from(ts + body),
+            privateKey,
+          ).toString("hex"),
+        },
+      }),
+    );
+    return res.json();
+  };
+  assert.equal((await web(input, false)).status, 401);
+  participant = false;
+  assert.equal((await web(input)).status, 403);
+  participant = true;
+  linked = false;
+  assert.equal((await web(input)).status, 403);
+  linked = true;
+  assert.equal(
+    (await web({ ...input, viewer: "111111111111111111" })).status,
+    403,
+  );
+  const result = await (
+    await web({ ...input, discordUserId: "bogus", threadId: "bogus" })
+  ).json();
+  assert.ok(result.synced, JSON.stringify({ result, unknown }));
+  assert.equal(result.available, 100);
+  assert.equal(result.pick.discordUserId, user);
+  assert.match(content, /\$400/);
+  assert.equal(posts, 1);
+  assert.ok(row.season_data.readyPlayerIdsByWeek[9].includes(1));
+  const modal = await send(3, {
+    custom_id: "genesis_pick:" + genesisRoom + ":" + m.id + ":home",
+  });
+  assert.equal(modal.type, 9, JSON.stringify(modal));
+  const field = modal.data.components[0].components[0];
+  assert.equal(field.value, "400");
+  const submission = {
+    custom_id: modal.data.custom_id,
+    components: [
+      { components: [{ custom_id: field.custom_id, value: "175" }] },
+    ],
+  };
+  const reply = await send(5, submission);
+  assert.match(reply.data.content, /updated/i);
+  await tasks.shift()!();
+  assert.match(content, /Tennessee/);
+  assert.match(content, /\$175/);
+  assert.doesNotMatch(content, /\$400/);
+  assert.equal(posts, 1);
+  assert.ok(patches > 0);
+  const current = row.season_data.genesisPicks!.matchups[1].picks[user];
+  assert.equal(current.side, "home");
+  assert.equal(genesisAvailableBankroll(row.season_data, user), 325);
+  assert.match((await send(5, submission)).data.content, /changed/i);
+  assert.equal(
+    (await web({ ...input, revision: result.pick.pickedAt })).status,
+    409,
+  );
+  const changed = await (
+    await web({ ...input, wager: 90, revision: revision(current) })
+  ).json();
+  assert.equal(changed.available, 410);
+  assert.match(content, /\$90/);
+  assert.equal(posts, 1);
+  assert.deepEqual(unknown, []);
+  failOnce = true;
+  const pending = await (
+    await web({
+      ...input,
+      side: "home",
+      wager: 77,
+      revision: revision(changed.pick),
+    })
+  ).json();
+  assert.equal(pending.synced, false);
+  assert.equal(row.season_data.genesisPicks!.matchups[1].pickSyncPending, true);
+  assert.equal(genesisAvailableBankroll(row.season_data, user), 423);
+  await tasks.shift()!();
+  assert.match(content, /\$77/);
+  assert.equal(posts, 1);
+  assert.equal(
+    row.season_data.genesisPicks!.matchups[1].pickSyncPending,
+    false,
+  );
+  const requests = await Promise.all(
+    [80, 85].map((wager) =>
+      web({ ...input, wager, revision: revision(pending.pick) }),
+    ),
+  );
+  assert.deepEqual(requests.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(
+    Object.keys(row.season_data.genesisPicks!.matchups[1].picks).length,
+    1,
+  );
+  const db = createClient("https://fixture.invalid", "fixture");
+  const otherCoaches = ["111111111111111111", "222222222222222222"];
+  const simultaneous = await Promise.all(
+    otherCoaches.map((discordUserId) =>
+      commitWager(db, row, { discordUserId, discordUsername: "Guest" }, input),
+    ),
+  );
+  assert.ok(simultaneous.every((r) => !r.error));
+  assert.ok(await syncWager(db, m.id));
+  assert.equal(
+    Object.keys(row.season_data.genesisPicks!.matchups[1].picks).length,
+    3,
+  );
+  for (const id of otherCoaches) assert.ok(content.includes(id));
+  assert.equal(posts, 1);
+  assert.deepEqual(unknown, []);
+});

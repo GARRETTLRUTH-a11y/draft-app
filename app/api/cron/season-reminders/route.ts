@@ -1,3 +1,5 @@
+import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
+import { syncWager } from "@/lib/wagerStore";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { buildDiscordMessage } from "@/lib/discordMessages";
@@ -150,7 +152,7 @@ export async function GET(request: Request) {
   // read/update every season's reminder schedule. Never exposed to clients.
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
-  const { data: seasons, error } = await admin.from("seasons").select("id, season_data");
+  const { data: seasons, error } = await admin.from("seasons").select("id, season_data, updated_at");
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -373,13 +375,20 @@ export async function GET(request: Request) {
       await admin
         .from("seasons")
         .update({
+          updated_at: new Date().toISOString(),
           season_data: {
             ...seasonData,
             reminders: nextReminders,
             ...(nextGenesisPicks ? { genesisPicks: nextGenesisPicks } : {}),
           },
         })
-        .eq("id", row.id);
+        .eq("id", row.id)
+        .eq("updated_at", row.updated_at);
+    }
+    if(row.id === genesisRoom && memberRelease()){
+      for(const matchup of seasonData.genesisPicks?.matchups ?? []){
+        if(matchup.pickSyncPending) await syncWager(admin,matchup.id);
+      }
     }
   }
 

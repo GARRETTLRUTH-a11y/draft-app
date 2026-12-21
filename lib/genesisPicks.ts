@@ -229,7 +229,7 @@ function genesisPickSummaryContent(matchup: GenesisPickMatchup) {
 
   const statusLine =
     matchup.status === "open"
-      ? `🟢 **Picks open** · ${picks.length} submitted`
+      ? `🟢 **Picks open** · ${picks.length} submitted · Choose a side again to edit`
       : matchup.status === "locked"
         ? `🔒 **Picks closed** · ${picks.length} locked in`
         : matchup.status === "voided"
@@ -282,7 +282,11 @@ function genesisPickSummaryContent(matchup: GenesisPickMatchup) {
     "",
     "_All submitted sides and wager amounts are public to the league. This message updates in place to reduce notifications._"
   );
-  return lines.join("\n").slice(0, 2000);
+  const full = lines.join("\n");
+  if (full.length <= 2000) return full;
+  return [lines[0], lines[1], statusLine, ...picks.map(p =>
+    `<@${p.discordUserId}> · ${p.side === "away" ? matchup.awayTeam : matchup.homeTeam} · $${p.wager ?? 0}`
+  )].join("\n").slice(0,2000);
 }
 
 export async function syncGenesisPickSummary(
@@ -329,6 +333,8 @@ export async function syncGenesisPickSummary(
     {
       method: "POST",
       body: JSON.stringify({
+        nonce: "pick-" + matchup.threadId,
+        enforce_nonce: true,
         content,
         allowed_mentions: { parse: [] as string[] },
       }),

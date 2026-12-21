@@ -35,6 +35,16 @@ export function MemberHub({
     let active = true;
     let loading = false;
     let last = 0;
+    let queued = false;
+    let observed: { id: string; version: string } | undefined;
+    function forceRefresh() {
+      if (loading) {
+        queued = true;
+        return;
+      }
+      last = 0;
+      refresh();
+    }
     function refresh() {
       if (
         !active ||
@@ -50,6 +60,10 @@ export function MemberHub({
         })
         .finally(() => {
           loading = false;
+          if (queued) {
+            queued = false;
+            forceRefresh();
+          }
         });
     }
     async function load() {
@@ -112,6 +126,7 @@ export function MemberHub({
       }
       setError("");
       const version = season.data.updated_at;
+      observed = { id, version };
       const playerName = participant?.data?.player_name;
       const current = {
         id,
@@ -156,7 +171,22 @@ export function MemberHub({
       );
     }
     refresh();
+    // Poll only the row timestamp. Read the full league on change or once
+    // a minute for schedule and kickoff changes outside the season row.
+    const timer = genesis
+      ? window.setInterval(async () => {
+          if (document.hidden || loading || !active) return;
+          if (!observed || Date.now() - last >= 59000) return refresh();
+          const { data } = await supabase
+            .from("seasons")
+            .select("updated_at")
+            .eq("id", observed.id)
+            .maybeSingle();
+          if (active && data && data.updated_at !== observed.version) refresh();
+        }, 20000)
+      : undefined;
     if (genesis) {
+      window.addEventListener("genesis:refresh", forceRefresh);
       window.addEventListener("focus", refresh);
       window.addEventListener("pageshow", refresh);
       document.addEventListener("visibilitychange", refresh);
@@ -173,6 +203,8 @@ export function MemberHub({
     return () => {
       active = false;
       subscription.unsubscribe();
+      window.clearInterval(timer);
+      window.removeEventListener("genesis:refresh", forceRefresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", refresh);
@@ -192,6 +224,27 @@ export function MemberHub({
           owner: !genesis && state.owner,
           viewer: state.viewer,
           guild: state.guild,
+          saved: genesis
+            ? (id, pick, synced) =>
+                setState((s) => {
+                  const ledger = s?.room.genesisPicks;
+                  if (!s || !ledger || s.viewer !== pick.discordUserId)
+                    return s;
+                  const matchups = ledger.matchups.map((m) =>
+                    m.id === id
+                      ? {
+                          ...m,
+                          pickSyncPending: !synced,
+                          picks: { ...m.picks, [pick.discordUserId]: pick },
+                        }
+                      : m,
+                  );
+                  return {
+                    ...s,
+                    room: { ...s.room, genesisPicks: { ...ledger, matchups } },
+                  };
+                })
+            : undefined,
         }}
       />
     );

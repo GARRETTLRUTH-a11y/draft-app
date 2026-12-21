@@ -18,12 +18,22 @@ export function plays(team: string | undefined, away: string, home: string) {
   return !!team && [teamKey(away), teamKey(home)].includes(teamKey(team));
 }
 
+export function kickoffClosed(m: GenesisPickMatchup, now = Date.now()) {
+  return (
+    !!m.lockedAt ||
+    (!!m.scheduledKickoffAt &&
+      m.autoLockAtKickoff !== false &&
+      !(Date.parse(m.scheduledKickoffAt) > now))
+  );
+}
+
 export function gameStatus(
   m: GenesisPickMatchup,
   team?: string,
   viewer?: string,
 ) {
   if (m.status !== "open") return m.status;
+  if (kickoffClosed(m)) return "locked";
   if (viewer && m.picks[viewer]) return "saved";
   if (plays(team, m.awayTeam, m.homeTeam)) return "own";
   return "open";

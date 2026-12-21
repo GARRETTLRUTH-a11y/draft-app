@@ -69,6 +69,7 @@ export type GenesisPickSide = "away" | "home";
 export type GenesisVoidReason = "auto_sim" | "force_win";
 
 export type GenesisPick = {
+  editedAt?: string;
   lockedPrice?: import("./sportsbook").Offer;
   discordUserId: string;
   discordUsername: string;
@@ -114,6 +115,7 @@ export type GenesisPickMatchup = {
   gradedBy?: "dynasty";
   starterMessageId?: string;
   pickSummaryMessageId?: string;
+  pickSyncPending?: boolean;
   scheduledKickoffAt?: string;
   scheduledKickoffTimeZone?: string;
   // Discord roles corresponding to the two matchup teams. These are used
@@ -231,6 +233,7 @@ export type SeasonData = {
   // Parsed Discord results used by the Genesis Lines model.
   genesisHistory?: GenesisHistory;
   // Social ATS picks and the persistent Discord leaderboard.
+  wagerVersion?: string;
   genesisPicks?: GenesisPicksState;
   // Commissioner-defined mapping from the dynasty team name used by the
   // season to the authoritative Discord role ID for that team.

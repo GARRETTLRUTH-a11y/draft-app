@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { WagerEditor } from "./WagerEditor";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { discordThread, gameStatus, thisWeek } from "@/lib/playerWeek";
 import { currentDynastyWeek, teamKey } from "@/lib/dynasty";
@@ -10,6 +11,7 @@ import {
   type SeasonData,
   type GenesisPickMatchup,
   type GenesisPickSide,
+  type GenesisPick,
 } from "@/lib/season";
 import {
   genesisBankrollRows,
@@ -19,6 +21,7 @@ import {
 } from "@/lib/pickLedger";
 
 export type Live = {
+  saved?: (id: string, pick: GenesisPick, synced: boolean) => void;
   seasonId: string;
   owner: boolean;
   viewer?: string;
@@ -239,6 +242,14 @@ function Line({
   const url = live?.genesis
     ? discordThread(live.guild, m.threadId, m.starterMessageId)
     : null;
+  const canPlay =
+    live?.genesis &&
+    live.team &&
+    live.saved &&
+    viewer &&
+    !ended &&
+    (status === "saved" || status === "open") &&
+    !pick?.lockedPrice;
   const active = !live && !pick && m.status === "open";
   const sides = ["away", "home"] as const;
   return (
@@ -258,9 +269,11 @@ function Line({
               ? "Final · grading"
               : status === "own"
                 ? "Your game"
-                : pick && m.status === "open"
-                  ? "Pick saved"
-                  : m.status}
+                : status === "locked"
+                  ? "Locked"
+                  : pick && m.status === "open"
+                    ? "Pick saved"
+                    : m.status}
         </span>
       </div>
       {sides.map((t) => {
@@ -335,16 +348,26 @@ function Line({
       {live?.genesis && status === "own" && !ended && (
         <p>You can’t pick your own game.</p>
       )}
+      {canPlay && viewer && (
+        <WagerEditor
+          match={m}
+          viewer={viewer}
+          live={live}
+          available={available}
+        />
+      )}
       {url && m.status !== "voided" ? (
         <a
           className={
-            status === "open" && !ended ? "pl-go pl-thread" : "pl-thread"
+            status === "open" && !ended && !canPlay
+              ? "pl-go pl-thread"
+              : "pl-thread"
           }
           href={url}
           target="_blank"
           rel="noopener noreferrer"
         >
-          {status === "open" && !ended
+          {status === "open" && !ended && !canPlay
             ? "Make pick in Discord"
             : "View Discord thread"}{" "}
           <svg
@@ -361,6 +384,7 @@ function Line({
         </a>
       ) : (
         live &&
+        !canPlay &&
         status === "open" &&
         !ended && (
           <p>
@@ -416,6 +440,12 @@ export function Picks({
   memberWeek?: MemberWeek;
 }) {
   const viewer = live ? live.viewer : "sample";
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 5500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const all = room.genesisPicks?.matchups || [];
   const selected = all.find((m) => encodeURIComponent(m.id) === target);
   const [tab, setTab] = useState(
@@ -474,6 +504,14 @@ export function Picks({
     );
   return (
     <>
+      {notice && (
+        <div className="wager-notice" role="status">
+          {notice}
+          <button onClick={() => setNotice("")} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
       {viewer ? (
         <div className="gh-wallet" aria-live="polite">
           {[
@@ -569,7 +607,20 @@ export function Picks({
           {filtered.map((m) => (
             <Line
               key={m.id}
-              live={live}
+              live={
+                live && {
+                  ...live,
+                  saved:
+                    thisWeek(room, m) && live.saved
+                      ? (id, pick, synced) => {
+                          live.saved?.(id, pick, synced);
+                          setNotice(
+                            `${pick.editedAt ? "Updated" : "Saved"} · ${pick.side === "away" ? m.awayTeam : m.homeTeam} · $${pick.wager}${synced ? " · Discord synced" : " · Discord update pending"}`,
+                          );
+                        }
+                      : undefined,
+                }
+              }
               match={m}
               ended={ended(m)}
               available={available}
@@ -605,8 +656,10 @@ export function Picks({
         </div>
       )}
       <p className="gh-note">
-        Picks lock when submitted. Pending amounts come out of your available
-        play money until the result is final.
+        {live?.genesis
+          ? "Edit picks here or in Discord before kickoff or an earlier game lock. Changing a pick replaces the original wager."
+          : "Picks lock when submitted."}{" "}
+        Pending wagers reserve play money until the result is final.
       </p>
     </>
   );

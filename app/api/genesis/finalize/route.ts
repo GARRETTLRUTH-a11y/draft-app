@@ -1,3 +1,4 @@
+import { saveSeason } from "@/lib/saveSeason";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
@@ -166,13 +167,7 @@ export async function POST(request: Request) {
     trophyWarning = trophies.warning;
   }
 
-  const { error: updateError } = await admin
-    .from("seasons")
-    .update({
-      season_data: nextSeasonData,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", seasonId);
+  const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });

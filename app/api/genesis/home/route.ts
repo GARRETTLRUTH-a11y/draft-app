@@ -1,3 +1,4 @@
+import { finalsKey } from "@/lib/wagerStore";
 import type { SeasonData } from "@/lib/season";
 import { getCache } from "@vercel/functions";
 import { weeklyBundle, coachWeek, type WeeklyBundle } from "@/lib/memberWeek";
@@ -108,7 +109,16 @@ export async function GET(request: Request) {
         true,
       );
       bundle = weeklyBundle(data.season_data as SeasonData, snap, league);
-      if (bundle) await cache.set(key, bundle, { ttl: 60 }).catch(() => {});
+      if (bundle) {
+        await cache.set(key, bundle, { ttl: 60 }).catch(() => {});
+        const finals = bundle.games.filter((game) => game.final);
+        if (finals.length)
+          await cache
+            .set(finalsKey(data.season_data as SeasonData), finals, {
+              ttl: 86400,
+            })
+            .catch(() => {});
+      }
     }
   } catch {
     /* A coach can always use the original check-in while Dynasty refreshes. */

@@ -1,4 +1,8 @@
-import { NextResponse } from "next/server";
+import { saveSeason } from "@/lib/saveSeason";
+import { after, NextResponse } from "next/server";
+import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
+import { revision, wagerClosed, wagerLimit } from "@/lib/weeklyWager";
+import { commitWager, retryWager, syncWager } from "@/lib/wagerStore";
 import crypto from "node:crypto";
 import { currentDynastyWeek, gameLine } from "@/lib/dynasty";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -123,19 +127,23 @@ function genesisPickWagerModal(input: {
   team: string;
   lineText: string;
   availableBankroll: number;
+  quote?: { line: number; version: string | null; previous?: number };
 }) {
   return NextResponse.json({
     type: 9,
     data: {
       custom_id: `genesis_pick_wager:${input.seasonId}:${input.matchupId}:${input.side}`,
-      title: "Place Genesis Wager",
+      title: input.quote?.version ? "Update Genesis Wager" : "Place Genesis Wager",
       components: [
         {
           type: 1,
           components: [
             {
               type: 4,
-              custom_id: "wager_amount",
+              custom_id: input.quote
+                ? `wager_amount|${input.quote.line}|${input.quote.version ?? ""}`
+                : "wager_amount",
+              ...(input.quote?.previous ? {value: String(input.quote.previous)} : {}),
               label: `Wager on ${input.team} ${input.lineText}`.slice(0, 45),
               style: 1,
               required: true,
@@ -845,10 +853,7 @@ async function markPlayerReady(
 
   const nextSeasonData = withPlayerMarkedReady(seasonData, player.id, week);
 
-  const { error: updateError } = await admin
-    .from("seasons")
-    .update({ season_data: nextSeasonData, updated_at: new Date().toISOString() })
-    .eq("id", seasonId);
+  const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
   if (updateError) {
     return ephemeral("Something went wrong saving your ready status. Try again.");
@@ -1116,13 +1121,7 @@ export async function POST(request: Request) {
       },
     };
 
-    const { error: updateError } = await admin
-      .from("seasons")
-      .update({
-        season_data: nextSeasonData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", seasonId);
+    const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
     if (updateError) {
       return ephemeral("Couldn't save the kickoff time. Try again.");
@@ -1288,13 +1287,7 @@ export async function POST(request: Request) {
     const leaderboard = await syncGenesisLeaderboard(nextSeasonData);
     const syncedSeasonData = leaderboard.seasonData;
 
-    const { error: updateError } = await admin
-      .from("seasons")
-      .update({
-        season_data: syncedSeasonData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", seasonId);
+    const { error: updateError } = await saveSeason(admin, seasonId, syncedSeasonData);
 
     if (updateError) {
       return ephemeral("Couldn't lock Genesis picks. Try again.");
@@ -1502,7 +1495,11 @@ export async function POST(request: Request) {
       }
 
       const previous = matchup.picks[discordUserId];
-      if (previous) {
+      const shared = seasonId === genesisRoom && memberRelease();
+      if (shared && (interaction.channel_id !== matchup.threadId || wagerClosed(seasonData,matchup) || previous?.lockedPrice)) {
+        return ephemeral("Picks are closed or unavailable for this game.");
+      }
+      if (previous && !shared) {
         const previousTeam =
           previous.side === "away" ? matchup.awayTeam : matchup.homeTeam;
         const previousLine =
@@ -1530,10 +1527,8 @@ export async function POST(request: Request) {
         side,
         team,
         lineText,
-        availableBankroll: genesisAvailableBankroll(
-          seasonData,
-          discordUserId
-        ),
+        quote: shared ? {line:matchup.awayLine,version:revision(previous),previous:previous?.wager} : undefined,
+        availableBankroll: wagerLimit(seasonData, discordUserId, previous),
       });
     }
 
@@ -1650,9 +1645,11 @@ export async function POST(request: Request) {
       }
 
       let wagerText = "";
+      let quote: string[] = [];
       for (const row of interaction.data.components ?? []) {
         for (const field of row.components ?? []) {
-          if (field.custom_id === "wager_amount" && typeof field.value === "string") {
+          if (field.custom_id?.split("|")[0] === "wager_amount" && typeof field.value === "string") {
+            quote = field.custom_id.split("|");
             wagerText = field.value.trim().replace(/^\$/, "");
           }
         }
@@ -1702,7 +1699,8 @@ export async function POST(request: Request) {
         );
       }
 
-      if (matchup.picks[discordUserId]) {
+      const shared = seasonId === genesisRoom && memberRelease();
+      if (!shared && matchup.picks[discordUserId]) {
         return ephemeral("🔒 Your pick and wager for this matchup are already locked.");
       }
 
@@ -1713,6 +1711,27 @@ export async function POST(request: Request) {
         discordUserId,
         memberRoleIds: interaction.member?.roles || [],
       });
+
+      if (shared) {
+        if (interaction.channel_id !== matchup.threadId || quote.length !== 3) {
+          return ephemeral("Open the matchup thread and choose a side again.");
+        }
+        const saved = await commitWager(admin, { season_data: seasonData, updated_at: seasonRow.updated_at }, {
+          discordUserId, discordUsername: discordDisplayName, team: wagerTeam,
+        }, {
+          matchupId, side: rawSide, wager, awayLine: Number(quote[1]), revision: quote[2] || null,
+        });
+        if (saved.error) return ephemeral(saved.error);
+        after(async () => {
+          if (!(await syncWager(admin, matchupId))) await retryWager(admin, matchupId);
+        });
+        const team = rawSide === "away" ? matchup.awayTeam : matchup.homeTeam;
+        const line = rawSide === "away" ? matchup.awayLine : -matchup.awayLine;
+        const remaining = genesisAvailableBankroll(saved.data, discordUserId);
+        return ephemeral(
+          `✅ Pick ${quote[2] ? "updated" : "saved"} · **${team} ${line === 0 ? "PK" : (line > 0 ? "+" : "") + line}** for **$${wager}**. Available **$${remaining}**. Your wager is public. Select a side again to edit before picks close.`
+        );
+      }
 
       // The season state is one JSON document. Use optimistic concurrency so
       // two people wagering at nearly the same moment cannot overwrite each
@@ -1966,13 +1985,7 @@ export async function POST(request: Request) {
         trophyWarning = trophies.warning;
       }
 
-      const { error: updateError } = await admin
-        .from("seasons")
-        .update({
-          season_data: nextSeasonData,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", seasonId);
+      const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
       if (updateError) {
         return ephemeral("Couldn't save the Genesis final score. Try again.");
@@ -2103,13 +2116,7 @@ export async function POST(request: Request) {
       const leaderboard = await syncGenesisLeaderboard(nextSeasonData);
       const syncedSeasonData = leaderboard.seasonData;
 
-      const { error: updateError } = await admin
-        .from("seasons")
-        .update({
-          season_data: syncedSeasonData,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", seasonId);
+      const { error: updateError } = await saveSeason(admin, seasonId, syncedSeasonData);
 
       if (updateError) {
         return ephemeral("Couldn't lock Genesis picks. Try again.");
@@ -2227,10 +2234,7 @@ export async function POST(request: Request) {
         extensionRequests: [...seasonData.extensionRequests, request],
       };
 
-      const { error: updateError } = await admin
-        .from("seasons")
-        .update({ season_data: nextSeasonData, updated_at: new Date().toISOString() })
-        .eq("id", seasonId);
+      const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
       if (updateError) {
         return ephemeral("Something went wrong saving your extension request. Try again.");

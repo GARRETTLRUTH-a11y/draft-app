@@ -1,3 +1,5 @@
+import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
+import { saveSeason } from "@/lib/saveSeason";
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -159,7 +161,7 @@ export async function POST(request: Request) {
         ? `📈 **Line movement:** Model **${generatedLine.displayLine}** → Final **${line.displayLine}**`
         : null;
     const starterMessage = line
-      ? `${payload.isGameOfWeek ? "⭐ **GENESIS GAME OF THE WEEK**\n\n" : ""}${genesisStarterMessage(threadName, line)}${lineMovement ? `\n\n${lineMovement}` : ""}\n\n🎯 **Make your pick and wager:** choose a side, then enter a whole-dollar wager from your available **$500 starting bankroll**. 🔒 Your side and wager lock immediately.\n👀 **Public wagers:** after submission, your selected side and exact wager amount appear in the shared picks-and-wagers summary for everyone.\n💵 **Bankroll recovery:** your actual league team earns you **+$25 for a PvP win** or **+$5 for a CPU win**.\n🚫 If your team is playing in this matchup, you cannot wager on this game.`
+      ? `${payload.isGameOfWeek ? "⭐ **GENESIS GAME OF THE WEEK**\n\n" : ""}${genesisStarterMessage(threadName, line)}${lineMovement ? `\n\n${lineMovement}` : ""}\n\n🎯 **Make your pick and wager:** choose a side, then enter a whole-dollar wager from your available **$500 starting bankroll**. ${seasonId === genesisRoom && memberRelease() ? "You can edit your pick here or in [Genesis Betting](<https://cfb-draft.vercel.app/#picks>) until picks close." : "🔒 Your side and wager lock immediately."}\n👀 **Public wagers:** after submission, your selected side and exact wager amount appear in the shared picks-and-wagers summary for everyone.\n💵 **Bankroll recovery:** your actual league team earns you **+$25 for a PvP win** or **+$5 for a CPU win**.\n🚫 If your team is playing in this matchup, you cannot wager on this game.`
       : undefined;
     const sidebarThreadName = genesisPvpSidebarThreadName(
       threadName,
@@ -298,13 +300,7 @@ export async function POST(request: Request) {
     const leaderboard = await syncGenesisLeaderboard(nextSeasonData);
     nextSeasonData = leaderboard.seasonData;
 
-    const { error: updateError } = await admin
-      .from("seasons")
-      .update({
-        season_data: nextSeasonData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", seasonId);
+    const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });

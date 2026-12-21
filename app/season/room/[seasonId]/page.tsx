@@ -9,6 +9,7 @@ import type { Selection, WeekGame } from "@/lib/dynasty";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
+import { saveSeason } from "@/lib/saveSeason";
 import { supabase } from "@/lib/supabaseClient";
 import {
   CFB_TEAMS,
@@ -828,20 +829,7 @@ export default function SeasonRoomPage() {
     setIsSaving(true);
     setMessage("");
 
-    // .select("id") is deliberate: if RLS silently blocks the write (the
-    // row just doesn't match the policy), Supabase returns no error at
-    // all -- 0 rows updated looks identical to success unless we check
-    // what actually came back. Without this, a blocked write would look
-    // like it saved in this tab while the database never changed.
-    const { data, error } = await supabase
-      .from("seasons")
-      .update({
-        title: nextSeasonData.seasonTitle,
-        season_data: nextSeasonData,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", season.id)
-      .select("id, updated_at");
+    const { data, error } = await saveSeason(supabase, season.id, nextSeasonData, nextSeasonData.seasonTitle);
 
     if (error) {
       setMessage(error.message);

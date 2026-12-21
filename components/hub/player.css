@@ -816,3 +816,102 @@
 .pl-hub .pl-game:focus-visible {
   outline-offset: -3px;
 }
+
+.gh-market .wager-open,
+.gh-market .wager-form {
+  width: 100%;
+  margin-top: 18px;
+}
+.gh-market .wager-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  background: #0d0e10;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.wager-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wager-sides button {
+  padding: 12px 6px;
+  min-height: 48px;
+  border-radius: 9px;
+  border: 1px solid #42444a;
+  background: #1b1c20;
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.wager-sides button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: #322918;
+}
+.wager-form .gh-input {
+  font-size: 18px;
+  min-height: 46px;
+}
+.gh-market .wager-form p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dull);
+  line-height: 1.5;
+}
+.gh-market .wager-form [role="alert"] {
+  color: #ffc1a6;
+}
+.wager-form [role="alert"] button {
+  text-decoration: underline;
+}
+.wager-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.wager-actions button {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.wager-form button:disabled,
+.wager-open:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.wager-open + .pl-thread,
+.wager-form + .pl-thread {
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.wager-notice {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: #142922;
+  border: 1px solid #58b991;
+  color: #a3f5cf;
+  font-size: 14px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(calc(100% - 30px), 490px);
+  padding: 8px 8px 8px 16px;
+  z-index: 60;
+  box-shadow: 0 7px 24px #0009;
+}
+.wager-notice button {
+  font-size: 24px;
+  min-width: 40px;
+  min-height: 40px;
+}

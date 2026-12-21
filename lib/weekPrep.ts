@@ -284,7 +284,8 @@ export function prepareWeek({
         Object.values(room.discordTeamRoleIds ?? {}).filter((v) => v === r)
           .length === 1,
     );
-    const text = genesisStarterMessage(title, line);
+    const text = genesisStarterMessage(title, line) +
+      "\n\n🎯 Choose a side here or in [Genesis Betting](<https://cfb-draft.vercel.app/#picks>). You can change your public pick and play-money wager until picks close.";
     const include = edit?.include ?? true;
     if (include) {
       if (!mapped)

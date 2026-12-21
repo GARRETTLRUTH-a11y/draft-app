@@ -1,3 +1,4 @@
+import { leagueOrigin } from "@/lib/leagueShare";
 import { createHash } from "node:crypto";
 import { buildWeeklyPreview } from "./weeklyPreview";
 import { buildBook } from "./bookSnapshot";
@@ -287,7 +288,7 @@ export function prepareWeek({
     );
     const text =
       genesisStarterMessage(title, line) +
-      "\n\n🎯 Choose a side here or in [Genesis Betting](<https://cfb-draft.vercel.app/#picks>). You can change your public pick and play-money wager until picks close.";
+      "\n\n🎯 Choose a side here or in [Genesis Betting](<" + leagueOrigin + "/#picks>). You can change your public pick and play-money wager until picks close.";
     const include = edit?.include ?? true;
     if (include) {
       if (!mapped)

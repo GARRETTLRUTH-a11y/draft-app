@@ -1,3 +1,4 @@
+import { leagueOrigin } from "@/lib/leagueShare";
 import { genesisRoom } from "./genesisRelease";
 import { formatWeekLabel, periodHeading } from "./season";
 export type LiveWeekInfo = {
@@ -133,7 +134,7 @@ export async function withPreviewRoom(
                 base.currentWeek,
                 base.seasonYear,
               ),
-              url: "https://cfb-draft.vercel.app/season/room/" + genesisRoom,
+              url: leagueOrigin + "/season/room/" + genesisRoom,
             }
           : null,
       operations,

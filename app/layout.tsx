@@ -1,3 +1,4 @@
+import { leagueOrigin } from "@/lib/leagueShare";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://cfb-draft.vercel.app"),
+  metadataBase: new URL(leagueOrigin),
   title: "CFB Draft Tool",
   description: "Live college football team drafts with friends.",
 };

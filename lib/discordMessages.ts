@@ -2,6 +2,7 @@
 // host-triggered /api/discord/notify route and the background
 // /api/cron/season-reminders route, so both produce identical formatting.
 
+import { leagueOrigin } from "@/lib/leagueShare";
 import { formatWeekLabel, REMINDER_TIMEZONE } from "@/lib/season";
 import type {
   DiscordExtensionSummary,
@@ -110,7 +111,7 @@ function actionButtonsRow(seasonId: string): DiscordActionRow {
         style: 5, // LINK -- opens the room page directly, no round trip
         // through the bot.
         label: "🌐 Open Season Page",
-        url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://cfb-draft.vercel.app"}/season/room/${seasonId}`,
+        url: `${leagueOrigin}/season/room/${seasonId}`,
       },
       {
         type: 2,

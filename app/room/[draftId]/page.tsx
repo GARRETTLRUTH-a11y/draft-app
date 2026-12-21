@@ -1,5 +1,6 @@
 "use client";
 
+import { leagueOrigin } from "@/lib/leagueShare";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -445,7 +446,7 @@ export default function RoomPage() {
   function getRoomLink() {
     if (!draft) return "";
 
-    return `https://cfb-draft.vercel.app/room/${draft.id}`;
+    return `${leagueOrigin}/room/${draft.id}`;
   }
 
   async function copyRoomLink() {

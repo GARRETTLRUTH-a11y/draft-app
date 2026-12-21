@@ -1,3 +1,4 @@
+import { leagueOrigin } from "@/lib/leagueShare";
 import { leagueServer } from "@/lib/leagueGuild";
 import { saveSeason } from "@/lib/saveSeason";
 import { after, NextResponse } from "next/server";
@@ -201,7 +202,7 @@ async function createLinkToken(
     return ephemeral("Something went wrong generating your link. Try again in a moment.");
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cfb-draft.vercel.app";
+  const siteUrl = leagueOrigin;
   return ephemeral(
     `Click this link while signed into the site to connect your Discord account (expires in 10 minutes):\n${siteUrl}/link-discord?token=${token}`
   );

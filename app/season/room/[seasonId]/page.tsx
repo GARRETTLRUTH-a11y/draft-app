@@ -1,5 +1,6 @@
 "use client";
 
+import { leagueOrigin } from "@/lib/leagueShare";
 import Link from "next/link";
 import { PlayerNav } from "@/components/hub/PlayerNav";
 import { readyLabel, TeamReadiness, useRtaFeed } from "@/components/hub/RtaBoard";
@@ -844,7 +845,7 @@ export default function SeasonRoomPage() {
 
   function getRoomLink() {
     if (!season) return "";
-    return `${typeof window !== "undefined" ? window.location.origin : ""}/season/room/${season.id}${genesis ? "?share=genesis" : ""}`;
+    return `${genesis ? leagueOrigin : window.location.origin}/season/room/${season.id}${genesis ? "?share=genesis" : ""}`;
   }
 
   async function copyRoomLink() {

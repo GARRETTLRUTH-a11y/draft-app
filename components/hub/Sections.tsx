@@ -248,8 +248,8 @@ function Line({
     live.saved &&
     viewer &&
     !ended &&
-    (status === "saved" || status === "open") &&
-    !pick?.lockedPrice;
+    status === "open" &&
+    !pick;
   const active = !live && !pick && m.status === "open";
   const sides = ["away", "home"] as const;
   return (
@@ -272,7 +272,7 @@ function Line({
                 : status === "locked"
                   ? "Locked"
                   : pick && m.status === "open"
-                    ? "Pick saved"
+                    ? "Pick locked"
                     : m.status}
         </span>
       </div>
@@ -347,6 +347,9 @@ function Line({
         )}
       {live?.genesis && status === "own" && !ended && (
         <p>You can’t pick your own game.</p>
+      )}
+      {pick && live?.genesis && m.pickSyncPending && (
+        <p role="status">Pick locked · Discord update pending</p>
       )}
       {canPlay && viewer && (
         <WagerEditor
@@ -615,7 +618,7 @@ export function Picks({
                       ? (id, pick, synced) => {
                           live.saved?.(id, pick, synced);
                           setNotice(
-                            `${pick.editedAt ? "Updated" : "Saved"} · ${pick.side === "away" ? m.awayTeam : m.homeTeam} · $${pick.wager}${synced ? " · Discord synced" : " · Discord update pending"}`,
+                            `Locked · ${pick.side === "away" ? m.awayTeam : m.homeTeam} · $${pick.wager}${synced ? " · Discord synced" : " · Discord update pending"}`,
                           );
                         }
                       : undefined,
@@ -657,7 +660,7 @@ export function Picks({
       )}
       <p className="gh-note">
         {live?.genesis
-          ? "Edit picks here or in Discord before kickoff or an earlier game lock. Changing a pick replaces the original wager."
+          ? "Once you submit here or in Discord, your team and wager are final on both."
           : "Picks lock when submitted."}{" "}
         Pending wagers reserve play money until the result is final.
       </p>

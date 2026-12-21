@@ -236,7 +236,7 @@ export function PlayerHome({
             const state = match && gameStatus(match, team, viewer);
             const label =
               state === "saved"
-                ? "Pick saved"
+                ? "Pick locked"
                 : state === "own"
                   ? "Your game"
                   : state === "open"

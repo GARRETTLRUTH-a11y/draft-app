@@ -20,17 +20,10 @@ export function revision(pick?: GenesisPick) {
   return pick?.editedAt ?? pick?.pickedAt ?? null;
 }
 
-export function wagerLimit(
-  room: SeasonData,
-  user: string,
-  previous?: GenesisPick,
-) {
+export function wagerLimit(room: SeasonData, user: string) {
   const row = genesisBankrollRows(room).find((r) => r.discordUserId === user);
   return row
-    ? Math.max(
-        0,
-        Math.floor(row.bankroll - row.pendingWagers + (previous?.wager ?? 0)),
-      )
+    ? Math.max(0, Math.floor(row.bankroll - row.pendingWagers))
     : GENESIS_STARTING_BANKROLL;
 }
 
@@ -87,29 +80,23 @@ export function applyWager(
   }
   if (plays(team, match.awayTeam, match.homeTeam))
     return { error: "You can’t pick your own game." } as const;
-  const old = match.picks[user];
-  if (old?.lockedPrice)
-    return { error: "This fixed-price ticket cannot be edited." } as const;
-  if (input.revision !== revision(old))
+  if (match.picks[user])
     return {
-      error: "Your pick changed. Review your saved pick before editing.",
+      error: "Your pick and wager are already locked for this game.",
     } as const;
-  if (old?.side === input.side && old.wager === input.wager)
-    return { error: "That pick is already saved." } as const;
-  const limit = wagerLimit(room, user, old);
+  if (input.revision !== null)
+    return { error: "This form is outdated. Refresh the matchup." } as const;
+  const limit = wagerLimit(room, user);
   if (input.wager > limit)
     return { error: `You can wager up to $${limit} on this game.` } as const;
-  const stamp = new Date(
-    Math.max(now, old ? Date.parse(revision(old)!) + 1 : 0),
-  ).toISOString();
+  const stamp = new Date(now).toISOString();
   const pick: GenesisPick = {
     discordUserId: user,
     discordUsername,
-    team: old?.team ?? team,
+    team,
     side: input.side,
     wager: input.wager,
-    pickedAt: old?.pickedAt ?? stamp,
-    ...(old ? { editedAt: stamp } : {}),
+    pickedAt: stamp,
   };
   const next = {
     ...match,

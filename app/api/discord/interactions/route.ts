@@ -3,7 +3,7 @@ import { leagueServer } from "@/lib/leagueGuild";
 import { saveSeason } from "@/lib/saveSeason";
 import { after, NextResponse } from "next/server";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
-import { revision, wagerClosed, wagerLimit } from "@/lib/weeklyWager";
+import { wagerClosed, wagerLimit } from "@/lib/weeklyWager";
 import { promptButtons } from "@/lib/pvpDispatch";
 import { respondToPrompt } from "@/lib/pvpWatch";
 import { readWagerRoom, replace as replaceGameRoom, commitWager, retryWager, syncWager } from "@/lib/wagerStore";
@@ -131,13 +131,13 @@ function genesisPickWagerModal(input: {
   team: string;
   lineText: string;
   availableBankroll: number;
-  quote?: { line: number; version: string | null; previous?: number };
+  quote?: { line: number };
 }) {
   return NextResponse.json({
     type: 9,
     data: {
       custom_id: `genesis_pick_wager:${input.seasonId}:${input.matchupId}:${input.side}`,
-      title: input.quote?.version ? "Update Genesis Wager" : "Place Genesis Wager",
+      title: "Submit to lock your pick and wager",
       components: [
         {
           type: 1,
@@ -145,9 +145,8 @@ function genesisPickWagerModal(input: {
             {
               type: 4,
               custom_id: input.quote
-                ? `wager_amount|${input.quote.line}|${input.quote.version ?? ""}`
+                ? `wager_amount|${input.quote.line}|`
                 : "wager_amount",
-              ...(input.quote?.previous ? {value: String(input.quote.previous)} : {}),
               label: `Wager on ${input.team} ${input.lineText}`.slice(0, 45),
               style: 1,
               required: true,
@@ -1571,21 +1570,21 @@ export async function POST(request: Request) {
 
       const previous = matchup.picks[discordUserId];
       const shared = seasonId === genesisRoom && memberRelease();
-      if (shared && (interaction.channel_id !== matchup.threadId || wagerClosed(seasonData,matchup) || previous?.lockedPrice)) {
+      if (shared && (interaction.channel_id !== matchup.threadId || wagerClosed(seasonData,matchup))) {
         return ephemeral("Picks are closed or unavailable for this game.");
       }
-      if (previous && !shared) {
+      if (previous) {
         const previousTeam =
           previous.side === "away" ? matchup.awayTeam : matchup.homeTeam;
         const previousLine =
-          previous.side === "away" ? matchup.awayLine : -matchup.awayLine;
+          previous.lockedPrice?.points ?? (previous.side === "away" ? matchup.awayLine : -matchup.awayLine);
         const previousLineText =
           previousLine === 0
             ? "PK"
             : `${previousLine > 0 ? "+" : ""}${previousLine.toFixed(1)}`;
 
         return ephemeral(
-          `🔒 Your Genesis pick is already locked: **${previousTeam} ${previousLineText}**.`
+          `🔒 Your Genesis pick is already locked: **${previousTeam} ${previousLineText}**${previous.wager ? " for **$" + previous.wager + "**" : ""}. Your side and amount are final.`
         );
       }
 
@@ -1602,8 +1601,8 @@ export async function POST(request: Request) {
         side,
         team,
         lineText,
-        quote: shared ? {line:matchup.awayLine,version:revision(previous),previous:previous?.wager} : undefined,
-        availableBankroll: wagerLimit(seasonData, discordUserId, previous),
+        quote: shared ? { line: matchup.awayLine } : undefined,
+        availableBankroll: wagerLimit(seasonData, discordUserId),
       });
     }
 
@@ -1804,7 +1803,7 @@ export async function POST(request: Request) {
         const line = rawSide === "away" ? matchup.awayLine : -matchup.awayLine;
         const remaining = genesisAvailableBankroll(saved.data, discordUserId);
         return ephemeral(
-          `✅ Pick ${quote[2] ? "updated" : "saved"} · **${team} ${line === 0 ? "PK" : (line > 0 ? "+" : "") + line}** for **$${wager}**. Available **$${remaining}**. Your wager is public. Select a side again to edit before picks close.`
+          `✅ Pick locked · **${team} ${line === 0 ? "PK" : (line > 0 ? "+" : "") + line}** for **$${wager}**. Available **$${remaining}**. Your pick and wager are public and final.`
         );
       }
 

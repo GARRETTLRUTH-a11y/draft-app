@@ -424,7 +424,7 @@ export function Hub({
                       ) : match?.status === "open" ? (
                         <span>
                           {viewer && match.picks[viewer]
-                            ? "Pick saved"
+                            ? "Pick locked"
                             : "Picks open"}
                         </span>
                       ) : match?.status === "locked" ? (

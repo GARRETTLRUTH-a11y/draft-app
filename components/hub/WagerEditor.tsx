@@ -5,7 +5,6 @@ import type {
   GenesisPick,
   GenesisPickSide,
 } from "@/lib/season";
-import { revision } from "@/lib/weeklyWager";
 import type { Live } from "./Sections";
 
 function label(m: GenesisPickMatchup, side: GenesisPickSide) {
@@ -28,46 +27,34 @@ export function WagerEditor({
   live: Live;
   available: number;
 }) {
-  const old = m.picks[viewer];
-  const limit = Math.floor(available + (old?.wager ?? 0));
+  const limit = Math.floor(available);
   const [draft, setDraft] = useState<{
     side: GenesisPickSide | null;
     amount: string;
-    version: string | null;
     line: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const changed =
-    draft && (draft.version !== revision(old) || draft.line !== m.awayLine);
+  if (m.picks[viewer]) return null;
+  const changed = draft && draft.line !== m.awayLine;
   function open() {
     setDraft({
-      side: old?.side ?? null,
-      amount: String(old?.wager ?? Math.min(25, limit)),
-      version: revision(old),
+      side: null,
+      amount: String(Math.min(25, limit)),
       line: m.awayLine,
     });
     setError("");
   }
   if (!draft)
     return (
-      <>
-        {old && m.pickSyncPending && (
-          <p role="status">Saved · Discord update pending</p>
-        )}
-        <button
-          type="button"
-          className="pl-go wager-open"
-          onClick={open}
-          disabled={limit < 1}
-        >
-          {limit < 1
-            ? "No available balance"
-            : old
-              ? "Edit pick"
-              : "Make a pick"}
-        </button>
-      </>
+      <button
+        type="button"
+        className="pl-go wager-open"
+        onClick={open}
+        disabled={limit < 1}
+      >
+        {limit < 1 ? "No available balance" : "Make a pick"}
+      </button>
     );
   const amount = Number(draft.amount);
   const invalid =
@@ -76,8 +63,7 @@ export function WagerEditor({
     !draft.side ||
     !Number.isSafeInteger(amount) ||
     amount < 1 ||
-    amount > limit ||
-    (old?.side === draft.side && old?.wager === amount);
+    amount > limit;
   async function confirm() {
     if (invalid || !draft || !draft.side) return;
     setBusy(true);
@@ -102,7 +88,7 @@ export function WagerEditor({
           side: draft.side,
           wager: amount,
           awayLine: draft.line,
-          revision: draft.version,
+          revision: null,
         }),
       });
       const result = await response.json();
@@ -164,7 +150,7 @@ export function WagerEditor({
       </label>
       {changed ? (
         <p role="alert">
-          The line or pick changed.{" "}
+          The line changed.{" "}
           <button type="button" onClick={open}>
             Review latest
           </button>
@@ -176,7 +162,8 @@ export function WagerEditor({
             {amount > 0 && Number.isSafeInteger(amount) && amount <= limit
               ? `$${amount} in play money`
               : `Enter $1 to $${limit}`}
-            . Your pick and wager will appear in the Discord game thread.
+            . Your pick and wager will appear in Discord. Neither can be changed
+            after confirmation.
           </p>
           {error && <p role="alert">{error}</p>}
         </>
@@ -186,7 +173,7 @@ export function WagerEditor({
           Cancel
         </button>
         <button type="submit" disabled={!!invalid} className="pl-go">
-          {busy ? "Saving…" : old ? "Confirm change" : "Confirm pick"}
+          {busy ? "Saving…" : "Lock in pick"}
         </button>
       </div>
     </form>

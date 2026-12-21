@@ -41,7 +41,7 @@ const input: WagerInput = {
   revision: null,
   awayLine: -3.5,
 };
-test("Changing a wager releases just its own stake and preserves the original time and other games", () => {
+test("The first confirmed side and stake are final even with a valid revision", () => {
   const { room } = fixture();
   const first = applyWager(room, coach, input);
   assert.ok(first.data);
@@ -57,19 +57,23 @@ test("Changing a wager releases just its own stake and preserves the original ti
     side: "home",
     revision: revision(first.pick),
   };
-  assert.ok(applyWager(other.data, coach, { ...edit, wager: 401 }).error);
-  const changed = applyWager(other.data, coach, { ...edit, wager: 150 });
-  assert.ok(changed.data);
-  assert.equal(genesisAvailableBankroll(changed.data, user), 250);
-  assert.equal(changed.pick.pickedAt, first.pick.pickedAt);
-  assert.equal(changed.match.picks[user].side, "home");
-  assert.equal(Object.keys(changed.match.picks).length, 1);
-  assert.ok(applyWager(changed.data, coach, edit).error);
-  assert.ok(applyWager(first.data, coach, input).error);
-  assert.ok(
-    applyWager(first.data, coach, { ...input, revision: revision(first.pick) })
-      .error,
+  for (const attempt of [
+    input,
+    edit,
+    { ...edit, side: input.side, wager: 150 },
+    { ...edit, wager: 150 },
+  ]) {
+    assert.match(
+      applyWager(other.data, coach, attempt).error ?? "",
+      /already locked/,
+    );
+  }
+  assert.equal(genesisAvailableBankroll(other.data, user), 0);
+  assert.deepEqual(
+    other.data.genesisPicks!.matchups[1].picks[user],
+    first.pick,
   );
+  assert.ok(applyWager(room, coach, edit).error);
 });
 test("Reject own games, stale price, invalid balances, old weeks and closed or final games", () => {
   const { room, m } = fixture();
@@ -287,6 +291,25 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
     (await web({ ...input, viewer: "111111111111111111" })).status,
     403,
   );
+  const blankRow = structuredClone(row);
+  const reset = () => {
+    row = structuredClone(blankRow);
+    posts = 0;
+    patches = 0;
+    content = "";
+  };
+  const modal = await send(3, {
+    custom_id: "genesis_pick:" + genesisRoom + ":" + m.id + ":home",
+  });
+  assert.equal(modal.type, 9, JSON.stringify(modal));
+  const field = modal.data.components[0].components[0];
+  assert.match(modal.data.title, /lock/i);
+  const submission = {
+    custom_id: modal.data.custom_id,
+    components: [
+      { components: [{ custom_id: field.custom_id, value: "175" }] },
+    ],
+  };
   const result = await (
     await web({ ...input, discordUserId: "bogus", threadId: "bogus" })
   ).json();
@@ -296,50 +319,44 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.match(content, /\$400/);
   assert.equal(posts, 1);
   assert.ok(row.season_data.readyPlayerIdsByWeek[9].includes(1));
-  const modal = await send(3, {
+  const afterFirstSync = patches;
+  // The Discord modal was opened before the website confirmed the wager.
+  const button = {
     custom_id: "genesis_pick:" + genesisRoom + ":" + m.id + ":home",
-  });
-  assert.equal(modal.type, 9, JSON.stringify(modal));
-  const field = modal.data.components[0].components[0];
-  assert.equal(field.value, "400");
-  const submission = {
-    custom_id: modal.data.custom_id,
-    components: [
-      { components: [{ custom_id: field.custom_id, value: "175" }] },
-    ],
   };
+  assert.match((await send(3, button)).data.content, /already locked/);
+  assert.match((await send(5, submission)).data.content, /already locked/);
+  for (const revision of [null, result.pick.pickedAt]) {
+    assert.equal((await web({ ...input, revision, wager: 90 })).status, 409);
+  }
+  assert.deepEqual(
+    row.season_data.genesisPicks!.matchups[1].picks[user],
+    result.pick,
+  );
+  assert.equal(posts, 1);
+  assert.equal(patches, afterFirstSync);
+  assert.equal(genesisAvailableBankroll(row.season_data, user), 100);
+  reset();
   const reply = await send(5, submission);
-  assert.match(reply.data.content, /updated/i);
+  assert.match(reply.data.content, /pick locked/i);
   await tasks.shift()!();
   assert.match(content, /Tennessee/);
   assert.match(content, /\$175/);
-  assert.doesNotMatch(content, /\$400/);
-  assert.equal(posts, 1);
-  assert.ok(patches > 0);
   const current = row.season_data.genesisPicks!.matchups[1].picks[user];
-  assert.equal(current.side, "home");
-  assert.equal(genesisAvailableBankroll(row.season_data, user), 325);
-  assert.match((await send(5, submission)).data.content, /changed/i);
   assert.equal(
-    (await web({ ...input, revision: result.pick.pickedAt })).status,
+    (await web({ ...input, revision: revision(current) })).status,
     409,
   );
-  const changed = await (
-    await web({ ...input, wager: 90, revision: revision(current) })
-  ).json();
-  assert.equal(changed.available, 410);
-  assert.match(content, /\$90/);
+  assert.equal((await web(input)).status, 409);
+  assert.match((await send(5, submission)).data.content, /already locked/);
+  assert.equal(genesisAvailableBankroll(row.season_data, user), 325);
   assert.equal(posts, 1);
-  assert.deepEqual(unknown, []);
+  reset();
   failOnce = true;
   const pending = await (
-    await web({
-      ...input,
-      side: "home",
-      wager: 77,
-      revision: revision(changed.pick),
-    })
+    await web({ ...input, side: "home", wager: 77 })
   ).json();
+  assert.equal((await web(input)).status, 409);
   assert.equal(pending.synced, false);
   assert.equal(row.season_data.genesisPicks!.matchups[1].pickSyncPending, true);
   assert.equal(genesisAvailableBankroll(row.season_data, user), 423);
@@ -350,10 +367,9 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
     row.season_data.genesisPicks!.matchups[1].pickSyncPending,
     false,
   );
+  reset();
   const requests = await Promise.all(
-    [80, 85].map((wager) =>
-      web({ ...input, wager, revision: revision(pending.pick) }),
-    ),
+    [80, 85].map((wager) => web({ ...input, wager })),
   );
   assert.deepEqual(requests.map((r) => r.status).sort(), [200, 409]);
   assert.equal(

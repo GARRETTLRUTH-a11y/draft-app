@@ -2,9 +2,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { DashboardBar } from "@/components/hub/DashboardBar";
 import { WeekPrep } from "./WeekPrep";
 
 export function OwnerWeek() {
+  const [room, setRoom] = useState("");
   const [access, setAccess] = useState<
     "checking" | "owner" | "login" | "denied" | "error"
   >("checking");
@@ -21,6 +23,10 @@ export function OwnerWeek() {
         cache: "no-store",
       });
       const data = response.ok ? await response.json() : null;
+      if (active && data?.commissioner && data.id)
+        setRoom(
+          "/season/room/" + encodeURIComponent(data.id) + "?view=commissioner",
+        );
       if (active)
         setAccess(
           data?.commissioner
@@ -46,7 +52,22 @@ export function OwnerWeek() {
       subscription.unsubscribe();
     };
   }, []);
-  if (access === "owner") return <WeekPrep preview={false} />;
+  if (access === "owner" && room)
+    return (
+      <>
+        <h1 className="sr-only">Commissioner dashboard</h1>
+        <DashboardBar admin canManage />
+        <WeekPrep preview={false} />
+        <div className="gd-tools">
+          <h2>League management</h2>
+          <div>
+            <Link href={room}>Manage season &amp; RTA</Link>
+            <Link href={room + "#matchup-form"}>Manual line controls</Link>
+            <Link href="/create">New draft</Link>
+          </div>
+        </div>
+      </>
+    );
   return (
     <div className="wp-panel" role="status">
       {access === "checking" ? (

@@ -11,6 +11,9 @@ import {
 import { formatWeekLabel, type SeasonData } from "@/lib/season";
 
 const GenesisRoom = createContext({ enabled: false, weekTools: false });
+export function useGenesisRoom() {
+  return useContext(GenesisRoom);
+}
 export function GenesisProvider({
   children,
   enabled,

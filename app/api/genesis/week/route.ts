@@ -8,12 +8,18 @@ import { checkBot } from "@/lib/launchRoster";
 import { promptStatus } from "@/lib/rtaPrompt";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { ReviewError, weekNumber } from "@/lib/dynasty";
-import { prepareWeek, type WeeklyRoom, type Options } from "@/lib/weekPrep";
+import {
+  prepareWeek,
+  type WeeklyRoom,
+  type Purpose,
+  type Options,
+} from "@/lib/weekPrep";
 import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
   action: "prepare" | "approve";
+  purpose?: Purpose;
   revision?: string;
   options?: Options;
 };
@@ -41,16 +47,20 @@ async function prepare(
   if (week === null)
     throw new ReviewError("Confirm the regular-season week in Dynasty.");
   const stage = week + 1;
-  const prompt = await promptStatus(
-    scope.id,
-    {
-      seasonYear: room.seasonYear,
-      currentWeek: stage,
-      periodLabel: stage === room.currentWeek ? room.periodLabel : null,
-    },
-    bot,
-  );
+  const prompt =
+    input.purpose === "lines"
+      ? null
+      : await promptStatus(
+          scope.id,
+          {
+            seasonYear: room.seasonYear,
+            currentWeek: stage,
+            periodLabel: stage === room.currentWeek ? room.periodLabel : null,
+          },
+          bot,
+        );
   const plan = prepareWeek({
+    purpose: input.purpose,
     room,
     league,
     snap,
@@ -59,7 +69,10 @@ async function prepare(
     patch: state?.data,
     options: input.options,
   });
-  if (pauses[0] || (plan.jobs.length && (pauses[1] || pauses[2])))
+  if (
+    (input.purpose !== "lines" && pauses[0]) ||
+    (plan.jobs.length && (pauses[1] || pauses[2]))
+  )
     plan.data.blockers.push(
       "Resume paused weekly, picks or sportsbook controls before approving.",
     );
@@ -101,6 +114,7 @@ async function prepare(
   } else return reply({}, 403);
   return reply({
     approved: true,
+    purpose: plan.data.purpose,
     preview: !!state,
     label: plan.data.label,
     advanced: plan.data.move,
@@ -182,7 +196,13 @@ export async function PUT(request: Request) {
   } catch {
     return reply({ error: "Invalid request." }, 400);
   }
-  if (!input || !["prepare", "approve"].includes(input.action))
+  if (
+    !input ||
+    !["prepare", "approve"].includes(input.action) ||
+    (input.purpose !== undefined &&
+      input.purpose !== "week" &&
+      input.purpose !== "lines")
+  )
     return reply({ error: "Invalid action." }, 400);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));

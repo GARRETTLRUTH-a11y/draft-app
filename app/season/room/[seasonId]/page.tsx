@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { DynastyPanel } from "@/components/DynastyPanel";
+import { DashboardBar } from "@/components/hub/DashboardBar";
+import { DynastyPanel, useGenesisRoom } from "@/components/DynastyPanel";
 import type { Selection, WeekGame } from "@/lib/dynasty";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -204,6 +205,7 @@ function normalizeDiscordRoleLabel(value: string) {
 }
 
 export default function SeasonRoomPage() {
+  const { enabled: genesis, weekTools } = useGenesisRoom();
   const params = useParams();
   const router = useRouter();
   const rawSeasonId = params.seasonId;
@@ -257,7 +259,14 @@ export default function SeasonRoomPage() {
   // Only meaningful for the host: which side of the room they're currently
   // looking at. Lets a host who's also a player flip over and see exactly
   // what everyone else sees, then flip straight back.
-  const [adminView, setAdminView] = useState<"commissioner" | "player">("commissioner");
+  const [adminView, setAdminView] = useState<"commissioner" | "player">(() => {
+    if (!genesis) return "commissioner";
+    if (typeof window === "undefined") return "player";
+    const { searchParams, hash } = new URL(window.location.href);
+    const view = searchParams.get("view");
+    return view === "commissioner" || (!view && hash === "#matchup-form")
+      ? "commissioner" : "player";
+  });
   const [manageListOrder, setManageListOrder] = useState<"genesis" | "alphabetical">("genesis");
   const [teamPoolView, setTeamPoolView] = useState<"claimed" | "manage">("claimed");
   const [jobMovePlayerId, setJobMovePlayerId] = useState("");
@@ -386,16 +395,19 @@ export default function SeasonRoomPage() {
 
   useEffect(() => {
     if (!isLoading && !userEmail && seasonId) {
-      router.replace(`/login?redirect=/season/room/${seasonId}`);
+      const returnTo = "/season/room/" + seasonId + (genesis ? "?view=" + adminView : "");
+      router.replace("/login?redirect=" + encodeURIComponent(returnTo));
     }
-  }, [isLoading, userEmail, seasonId, router]);
+  }, [isLoading, userEmail, seasonId, router, genesis, adminView]);
 
   const isOwner = Boolean(
     season && currentUserId && season.user_id === currentUserId
   );
 
+  const showCommissionerControls = isOwner && adminView === "commissioner";
+
   useEffect(() => {
-    if (!isOwner || !season || hasRegisteredStreamCommandRef.current) return;
+    if (!showCommissionerControls || !season || hasRegisteredStreamCommandRef.current) return;
     hasRegisteredStreamCommandRef.current = true;
 
     void (async () => {
@@ -420,7 +432,7 @@ export default function SeasonRoomPage() {
         hasRegisteredStreamCommandRef.current = false;
       }
     })();
-  }, [isOwner, season]);
+  }, [showCommissionerControls, season]);
 
   const seasonData = season?.season_data;
   const players = seasonData?.players ?? [];
@@ -653,14 +665,14 @@ export default function SeasonRoomPage() {
   // down -- fires once per page load, not on every subsequent update
   // (e.g. after they resolve one but others remain).
   useEffect(() => {
-    if (isLoading || !isOwner || hasShownPendingExtensionAlertRef.current) return;
+    if (isLoading || !showCommissionerControls || hasShownPendingExtensionAlertRef.current) return;
     if (pendingRequests.length > 0) {
       // One-shot reveal on page load, not a sync loop (guarded by the ref above).
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowPendingExtensionAlert(true);
       hasShownPendingExtensionAlertRef.current = true;
     }
-  }, [isLoading, isOwner, pendingRequests.length]);
+  }, [isLoading, showCommissionerControls, pendingRequests.length]);
 
   // Every extension request (pending, granted, or denied) for the current
   // week -- unlike pendingRequests, this includes resolved ones so the host
@@ -747,7 +759,6 @@ export default function SeasonRoomPage() {
   }, [players, myParticipant]);
 
   // Non-owners are always in "player" mode. The host toggles between the two.
-  const showCommissionerControls = isOwner && adminView === "commissioner";
   useEffect(() => {
     if (!showCommissionerControls || isLoading) return;
     function revealMatchups() {
@@ -3274,13 +3285,14 @@ export default function SeasonRoomPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-white">
       <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8">
-        <header className="rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl">
+        {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room />}
+        <header className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl sm:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-300">
               Season Check-In
             </p>
 
-            {isOwner && (
+            {!genesis && showCommissionerControls && (
               <span className="rounded-full border border-purple-400/30 bg-purple-400/10 px-4 py-1.5 text-xs font-bold text-purple-200">
                 🛠️ Commissioner
               </span>
@@ -3309,7 +3321,7 @@ export default function SeasonRoomPage() {
             )}
           </div>
 
-          {isOwner && (
+          {isOwner && (!genesis || !weekTools) && (
             <div className="mb-6 inline-flex rounded-2xl border border-white/10 bg-slate-900 p-1">
               <button
                 onClick={() => setAdminView("commissioner")}
@@ -3343,9 +3355,7 @@ export default function SeasonRoomPage() {
               <p className="mt-4 max-w-3xl text-lg text-slate-300">
                 {showCommissionerControls
                   ? "Track who's ready to advance and manage extension requests."
-                  : isOwner
-                    ? "This is exactly what everyone else sees — flip back to Commissioner View above when you're done."
-                    : "Mark yourself ready to advance, or request an extension if you need more time."}
+                  : "Mark yourself ready to advance, or request an extension if you need more time."}
               </p>
 
               <p className="mt-3 text-sm text-slate-500">
@@ -3354,8 +3364,8 @@ export default function SeasonRoomPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-              <Link href={`/season/room/${season.id}/hub`} className="rounded-2xl bg-amber-300 px-5 py-3 text-center font-bold text-slate-950">
-                League dashboard
+              <Link href={genesis && showCommissionerControls ? "/commissioner" : `/season/room/${season.id}/hub`} className="rounded-2xl bg-amber-300 px-5 py-3 text-center font-bold text-slate-950">
+                {genesis ? (showCommissionerControls ? "Commissioner dashboard" : "Player dashboard") : "League dashboard"}
               </Link>
               <button
                 onClick={() => loadRoomSeason()}
@@ -5896,7 +5906,7 @@ export default function SeasonRoomPage() {
               <p className="mt-2 text-sm text-slate-400">
                 {teamPoolView === "claimed"
                   ? "Who's got which team, by conference."
-                  : isOwner
+                  : showCommissionerControls
                     ? "Add a team to the season, or remove one nobody's claimed yet."
                     : "Every CFB team, grouped by conference, whether or not it's in this season."}
               </p>
@@ -5946,7 +5956,7 @@ export default function SeasonRoomPage() {
                     <th className="py-2 pr-4">Conference</th>
                     <th className="py-2 pr-4">Team</th>
                     <th className="py-2 pr-4">Status</th>
-                    {isOwner && <th className="py-2 pr-4">Action</th>}
+                    {showCommissionerControls && <th className="py-2 pr-4">Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -5983,7 +5993,7 @@ export default function SeasonRoomPage() {
                                 ? `Claimed by ${player!.name}`
                                 : "Unclaimed"}
                           </td>
-                          {isOwner && (
+                          {showCommissionerControls && (
                             <td className="py-2 pr-4">
                               <div className="flex flex-wrap gap-2">
                                 {!inSeason && (
@@ -6121,7 +6131,7 @@ export default function SeasonRoomPage() {
         </div>
       )}
 
-      {showPendingExtensionAlert && pendingRequests.length > 0 && (
+      {showCommissionerControls && showPendingExtensionAlert && pendingRequests.length > 0 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-3xl border-2 border-red-400/40 bg-slate-900 p-6 shadow-2xl">
             <h3 className="text-lg font-black text-red-300">
@@ -6196,7 +6206,7 @@ export default function SeasonRoomPage() {
         </div>
       )}
 
-      {showAdvanceTimeModal && (
+      {showCommissionerControls && showAdvanceTimeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
             <h3 className="text-lg font-black">Estimated Advance Time</h3>

@@ -38,13 +38,15 @@ export type Options = {
     spread?: number;
   }[];
 };
+export type Purpose = "week" | "lines";
 type Input = {
+  purpose?: Purpose;
   room: WeeklyRoom;
   patch?: Patch;
   snap: Awaited<ReturnType<typeof readSnapshot>>;
   league: number;
   bot: Awaited<ReturnType<typeof checkBot>>;
-  prompt: Awaited<ReturnType<typeof promptStatus>>;
+  prompt: Awaited<ReturnType<typeof promptStatus>> | null;
   options?: Options;
   now?: number;
 };
@@ -104,6 +106,7 @@ function choices(input: Options) {
 // Read-only. Build the review and the private dispatch from the same verified slate.
 // A new request always regenerates both, including on approval.
 export function prepareWeek({
+  purpose = "week",
   room,
   patch,
   snap,
@@ -116,6 +119,19 @@ export function prepareWeek({
   const edits = choices(options);
   const { review, details: d } = buildWeeklyPreview(room, snap, league, now);
   const { stage, year, label, syncedAt } = review.week;
+  const linesOnly = purpose === "lines";
+  if (linesOnly && (options.prompt || options.deadline))
+    throw new ReviewError(
+      "PvP lines cannot include a check-in or change the advance window.",
+    );
+  if (linesOnly && stage !== room.currentWeek)
+    throw new ReviewError(
+      "RTA shows " +
+        d.roomLabel +
+        " and Dynasty shows " +
+        label +
+        ". Use Prepare Week to align them before posting lines.",
+    );
   const blockers: string[] = [];
   if (d.ahead > 1)
     blockers.push("The game is more than one week ahead. Reconcile RTA first.");
@@ -164,7 +180,7 @@ export function prepareWeek({
   const heading = periodHeading(target.periodLabel, stage, year);
   const key = year + "/" + stage + "/";
   const checkKey = key + "checkin";
-  const checked = prompt.checked && prompt.label === heading;
+  const checked = !linesOnly && prompt?.checked && prompt.label === heading;
   const postedAt = checked ? prompt.postedAt : null;
   const seen = !!postedAt || room.weekDeliveries?.[checkKey] === "posted";
   const drafted =
@@ -186,7 +202,7 @@ export function prepareWeek({
           ),
       ));
   const canPrompt =
-    checked && !seen && !drafted && !room.weekDeliveries?.[checkKey];
+    !!checked && !seen && !drafted && !room.weekDeliveries?.[checkKey];
   const sendPrompt = canPrompt && (options.prompt ?? !!d.ahead);
   const message = buildDiscordMessage({
     type: "nudge",
@@ -195,7 +211,11 @@ export function prepareWeek({
     plannedAdvanceTime: formatAdvanceWindow(target.advanceWindow),
     pingEveryone: false,
   })!;
-  if (!bot?.endpoint || !checked)
+  if (linesOnly && !bot?.endpoint)
+    blockers.push(
+      "Couldn’t verify the Genesis bot and matchup channel. Try again.",
+    );
+  if (!linesOnly && (!bot?.endpoint || !checked))
     blockers.push(
       "Couldn’t verify the Genesis bot and check-in channel. Prepare again.",
     );
@@ -284,6 +304,7 @@ export function prepareWeek({
   const move = d.ahead === 1 && (!patch || patch.stage < stage);
   const changes = move || sendPrompt || jobs.length > 0;
   const view = {
+    purpose,
     year,
     label,
     from: formatWeekLabel(room.currentWeek),
@@ -333,6 +354,11 @@ export type Plan = ReturnType<typeof prepareWeek>;
 export type WeekReview = Plan["data"];
 export function verifyApproval(plan: Plan, revision: unknown) {
   if (
+    (plan.data.purpose === "lines" &&
+      (plan.data.move ||
+        plan.data.check.include ||
+        !plan.jobs.length ||
+        plan.stage !== plan.target.currentWeek)) ||
     !plan.data.changes ||
     plan.data.blockers.length ||
     plan.data.revision !== revision

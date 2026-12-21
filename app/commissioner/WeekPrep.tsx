@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import type { WeekReview, Options } from "@/lib/weekPrep";
+import type { WeekReview, Options, Purpose } from "@/lib/weekPrep";
 
 type Receipt = {
   label: string;
@@ -43,6 +43,8 @@ export function WeekPrep({
   preview: boolean;
   onSaved?: () => Promise<unknown>;
 }) {
+  const [purpose, setPurpose] = useState<Purpose>("week");
+  const linesOnly = purpose === "lines";
   const [review, show] = useState<WeekReview>();
   const [options, change] = useState<Options>({});
   const [verified, verify] = useState(false);
@@ -53,9 +55,15 @@ export function WeekPrep({
   const dirty =
     review && JSON.stringify(options) !== JSON.stringify(defaults(review));
   const mode = preview ? "Preview" : "Live";
-  async function run(action: "prepare" | "approve", edits: Options = {}) {
+  async function run(
+    action: "prepare" | "approve",
+    edits: Options = {},
+    nextPurpose: Purpose = purpose,
+  ) {
     if (busy || (action === "approve" && (!verified || dirty || !review)))
       return;
+    if (action === "prepare" && purpose !== nextPurpose) show(undefined);
+    setPurpose(nextPurpose);
     wait(true);
     warn("");
     signIn(false);
@@ -78,6 +86,7 @@ export function WeekPrep({
         },
         body: JSON.stringify({
           action,
+          purpose: nextPurpose,
           options: edits,
           revision: action === "approve" ? review?.revision : undefined,
         }),
@@ -86,7 +95,10 @@ export function WeekPrep({
       if (response.status === 401) signIn(true);
       if (!response.ok)
         throw Error(result.error || "Check the room and try again.");
-      if (result.preview !== preview)
+      if (
+        result.preview !== preview ||
+        (result.purpose ?? "week") !== nextPurpose
+      )
         throw Error("Environment changed. Reload before continuing.");
       if (action === "approve" && result.approved) {
         show(undefined);
@@ -130,22 +142,40 @@ export function WeekPrep({
       aria-label="Week preparation"
       aria-busy={busy}
     >
-      <div className="wp-head">
-        <div>
+      <div className="wp-launch">
+        <div className="wp-task">
+          <div className="wp-tag">{mode} · Current week</div>
+          <h2>PvP matchups</h2>
+          <p>
+            Review lines before creating Discord threads. The week and check-ins
+            stay unchanged.
+          </p>
+          <button
+            id="lines"
+            className="wp-main"
+            disabled={busy}
+            onClick={() => run("prepare", {}, "lines")}
+          >
+            {busy && linesOnly
+              ? "Checking matchups…"
+              : "Generate & Post PvP Lines"}
+          </button>
+        </div>
+        <div className="wp-task">
           <div className="wp-tag">{mode} · Weekly setup</div>
           <h2>Week opener</h2>
           <p>
-            Check RTA, find PvPs and price the lines. Review every Discord post
-            before approval.
+            After advancing on the console, review the new RTA week, check-in
+            post and PvP lines together.
           </p>
+          <button
+            className="wp-main wp-secondary"
+            disabled={busy}
+            onClick={() => run("prepare", {}, "week")}
+          >
+            {busy && !linesOnly ? "Checking week…" : "Prepare Week"}
+          </button>
         </div>
-        <button
-          className="wp-main"
-          disabled={busy}
-          onClick={() => run("prepare")}
-        >
-          {busy ? "Checking…" : review ? "Prepare again" : "Prepare week"}
-        </button>
       </div>
       {error && (
         <p className="wp-alert" role="alert">
@@ -173,6 +203,9 @@ export function WeekPrep({
           {receipt.threads.map((t) => (
             <div key={t}>{t}</div>
           ))}
+          {!preview && receipt.threads.length > 0 && (
+            <Link href="/#picks">View posted lines →</Link>
+          )}
           {preview && (
             <p>
               Live RTA and Discord are unchanged.{" "}
@@ -185,29 +218,45 @@ export function WeekPrep({
         <fieldset disabled={busy} className="wp-body">
           <div className="wp-row">
             <h3>
-              RTA {review.from} <span>→</span> Game {review.label}
+              {linesOnly ? (
+                review.label + " · PvP review"
+              ) : (
+                <>
+                  RTA {review.from} <span>→</span> Game {review.label}
+                </>
+              )}
             </h3>
             <small>
               {review.year} · Synced {stamp(review.syncedAt)}
             </small>
           </div>
-          <p>
-            {review.move
-              ? "Open " +
-                review.label +
-                " in " +
-                mode.toLowerCase() +
-                " RTA and start a fresh check-in."
-              : "Keep the current check-ins."}{" "}
-            This never advances the console.
-          </p>
-          <p>
-            {review.verified}/{review.total} coaches matched · {review.ready}{" "}
-            ready via game or RTA · {review.games.length} PvP ·{" "}
-            {review.cpu.length} CPU · {review.byes.length} byes
-          </p>
-          {review.holds.length > 0 && (
-            <p>Coach holds · {review.holds.join(", ")}</p>
+          {linesOnly ? (
+            <p>
+              {review.games.length} PvP matchups · {review.count} selected.
+              Games already posted or final are skipped.
+            </p>
+          ) : (
+            <>
+              {" "}
+              <p>
+                {review.move
+                  ? "Open " +
+                    review.label +
+                    " in " +
+                    mode.toLowerCase() +
+                    " RTA and start a fresh check-in."
+                  : "Keep the current check-ins."}{" "}
+                This never advances the console.
+              </p>
+              <p>
+                {review.verified}/{review.total} coaches matched ·{" "}
+                {review.ready} ready via game or RTA · {review.games.length} PvP
+                · {review.cpu.length} CPU · {review.byes.length} byes
+              </p>
+              {review.holds.length > 0 && (
+                <p>Coach holds · {review.holds.join(", ")}</p>
+              )}
+            </>
           )}
           {review.blockers.length > 0 && (
             <div className="wp-alert" role="alert">
@@ -228,38 +277,40 @@ export function WeekPrep({
               />
             </label>
           )}
-          <div className="wp-check">
-            <div className="wp-tag">Discord · Weekly check-in</div>
-            {review.check.seen ? (
-              <p>
-                Already posted
-                {review.check.postedAt
-                  ? " · " + stamp(review.check.postedAt)
-                  : ""}
-                . Skipping this post.
-              </p>
-            ) : review.check.drafted ? (
-              <p>Check-in already drafted in preview. Skipping this post.</p>
-            ) : review.check.canPrompt ? (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!!options.prompt}
-                    onChange={(e) => edit({ prompt: e.target.checked })}
-                  />{" "}
-                  Include check-in with Ready and Extension buttons
-                </label>
+          {!linesOnly && (
+            <div className="wp-check">
+              <div className="wp-tag">Discord · Weekly check-in</div>
+              {review.check.seen ? (
                 <p>
-                  No match in the last 25 messages. Verify the channel first. No
-                  @everyone ping.
+                  Already posted
+                  {review.check.postedAt
+                    ? " · " + stamp(review.check.postedAt)
+                    : ""}
+                  . Skipping this post.
                 </p>
-                {options.prompt && <pre>{review.check.text}</pre>}
-              </>
-            ) : (
-              <p>Check-in unavailable. Verify the Discord channel.</p>
-            )}
-          </div>
+              ) : review.check.drafted ? (
+                <p>Check-in already drafted in preview. Skipping this post.</p>
+              ) : review.check.canPrompt ? (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!options.prompt}
+                      onChange={(e) => edit({ prompt: e.target.checked })}
+                    />{" "}
+                    Include check-in with Ready and Extension buttons
+                  </label>
+                  <p>
+                    No match in the last 25 messages. Verify the channel first.
+                    No @everyone ping.
+                  </p>
+                  {options.prompt && <pre>{review.check.text}</pre>}
+                </>
+              ) : (
+                <p>Check-in unavailable. Verify the Discord channel.</p>
+              )}
+            </div>
+          )}
           <div className="wp-row">
             <h3>Head-to-head</h3>
             <small>Play credits · Away team first</small>
@@ -356,20 +407,22 @@ export function WeekPrep({
               );
             })}
           </div>
-          <details className="wp-cpu">
-            <summary>
-              CPU games and byes ({review.cpu.length + review.byes.length})
-            </summary>
-            {review.cpu.map((g, i) => (
-              <p key={i}>
-                {g.away} at {g.home}
-                {g.final ? " · Final " + g.final : ""}
-              </p>
-            ))}
-            {review.byes.map((t) => (
-              <p key={t}>{t} · Bye</p>
-            ))}
-          </details>
+          {!linesOnly && (
+            <details className="wp-cpu">
+              <summary>
+                CPU games and byes ({review.cpu.length + review.byes.length})
+              </summary>
+              {review.cpu.map((g, i) => (
+                <p key={i}>
+                  {g.away} at {g.home}
+                  {g.final ? " · Final " + g.final : ""}
+                </p>
+              ))}
+              {review.byes.map((t) => (
+                <p key={t}>{t} · Bye</p>
+              ))}
+            </details>
+          )}
           <div className="wp-foot">
             {dirty ? (
               <>
@@ -385,19 +438,29 @@ export function WeekPrep({
               <p>Resolve the checks above, then prepare again.</p>
             ) : !review.changes ? (
               <strong>
-                Nothing to approve. No new posts or lines selected.
+                {linesOnly
+                  ? "No new threads selected. No lines will be posted."
+                  : "Nothing to approve. No new posts or lines selected."}
               </strong>
             ) : (
               <>
                 <strong>
-                  {review.label} · {review.move ? "Open week" : "Keep week"} ·{" "}
-                  {review.check.include ? "1 check-in" : "No check-in"} ·{" "}
+                  {review.label} ·{" "}
+                  {!linesOnly && (
+                    <>
+                      {review.move ? "Open week" : "Keep week"} ·{" "}
+                      {review.check.include ? "1 check-in" : "No check-in"}{" "}
+                      ·{" "}
+                    </>
+                  )}
                   {review.count} new {review.count === 1 ? "line" : "lines"}
                 </strong>
                 <p>
                   {preview
                     ? "Approval saves only to the private preview. Nothing goes to live RTA or Discord."
-                    : "Approval updates live RTA and sends the selected Discord posts. Each game tags Genesis and both schools."}
+                    : linesOnly
+                      ? "Each selected matchup creates one Discord thread with pick buttons and tags Genesis and both schools. No weekly check-in will be sent."
+                      : "Approval updates live RTA and sends the selected Discord posts. Each game tags Genesis and both schools."}
                 </p>
                 <label>
                   <input
@@ -405,14 +468,20 @@ export function WeekPrep({
                     checked={verified}
                     onChange={(e) => verify(e.target.checked)}
                   />{" "}
-                  I verified the week, matchups and selected posts.
+                  {linesOnly
+                    ? "I verified the selected lines and Discord threads."
+                    : "I verified the week, matchups and selected posts."}
                 </label>
                 <button
                   className="wp-main"
                   disabled={!verified}
                   onClick={() => run("approve", options)}
                 >
-                  {preview ? "Approve preview" : "Approve and publish"}
+                  {preview
+                    ? "Approve preview"
+                    : linesOnly
+                      ? "Confirm & Post to Discord"
+                      : "Approve and publish"}
                 </button>
               </>
             )}

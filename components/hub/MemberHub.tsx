@@ -21,6 +21,7 @@ export function MemberHub({
     owner: boolean;
     viewer?: string;
     commissioner: boolean;
+    playerName?: string;
     week?: MemberWeek;
   } | null>(null);
   const [error, setError] = useState("");
@@ -61,7 +62,7 @@ export function MemberHub({
           return;
         }
       }
-      const [season, link] = await Promise.all([
+      const [season, link, participant] = await Promise.all([
         supabase
           .from("seasons")
           .select("season_data,user_id,updated_at")
@@ -72,6 +73,14 @@ export function MemberHub({
           .select("discord_user_id")
           .eq("user_id", user.id)
           .maybeSingle(),
+        genesis
+          ? supabase
+              .from("season_participants")
+              .select("player_name")
+              .eq("season_id", id)
+              .eq("user_id", user.id)
+              .maybeSingle()
+          : null,
       ]);
       if (!active) return;
       if (!season.data?.season_data) {
@@ -83,6 +92,7 @@ export function MemberHub({
         room: season.data.season_data,
         owner: season.data.user_id === user.id,
         viewer: link.data?.discord_user_id,
+        playerName: participant?.data?.player_name,
         commissioner: commissioner && season.data.user_id === user.id,
       });
       if (!token) return;
@@ -126,7 +136,12 @@ export function MemberHub({
         genesis={genesis}
         weekTools={state.commissioner}
         memberWeek={state.week}
-        live={{ seasonId: state.id, owner: state.owner, viewer: state.viewer }}
+        playerName={state.playerName}
+        live={{
+          seasonId: state.id,
+          owner: !genesis && state.owner,
+          viewer: state.viewer,
+        }}
       />
     );
   return (

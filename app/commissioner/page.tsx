@@ -12,7 +12,7 @@ import "./week.css";
 
 import "@/components/hub/genesis.css";
 export const metadata = {
-  title: "Commissioner Control Center | Genesis Dynasty",
+  title: "Commissioner Dashboard | Genesis Dynasty",
   robots: { index: false, follow: false },
 };
 
@@ -20,13 +20,19 @@ export default function Page() {
   if (weeklyRelease())
     return (
       <div className="gh genesis">
-        <main className="gh-wrap gw cc">
-          <Link className="cc-link" href="/">
-            ← Genesis Dynasty
-          </Link>
-          <div className="cc-hero">
-            <h1>Commissioner</h1>
+        <header className="gh-top">
+          <div className="gh-wrap gd-top">
+            <Link
+              href="/"
+              className="genesis-logo"
+              aria-label="Genesis Dynasty home"
+            />
+            <Link className="gh-subtle" href="/">
+              Player home →
+            </Link>
           </div>
+        </header>
+        <main className="gh-wrap gw cc">
           <OwnerWeek />
         </main>
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Anton } from "next/font/google";
+import { DashboardBar } from "./DashboardBar";
 import type { MemberWeek } from "@/lib/memberWeek";
 import { SampleRoom } from "@/app/dynasty-preview/SampleRoom";
 import { formatWeekLabel, type SeasonData } from "@/lib/season";
@@ -85,6 +86,7 @@ export function Hub({
   commissioner = false,
   genesis = false,
   weekTools = false,
+  playerName,
   memberWeek,
 }: {
   initialRoom: SeasonData;
@@ -93,6 +95,7 @@ export function Hub({
   commissioner?: boolean;
   genesis?: boolean;
   weekTools?: boolean;
+  playerName?: string;
   memberWeek?: MemberWeek;
 }) {
   const [room, setRoom] = useState(initialRoom);
@@ -198,7 +201,22 @@ export function Hub({
   const roomUrl = live
     ? "/season/room/" + encodeURIComponent(live.seasonId)
     : "";
-  const weeklyLink = live ? roomUrl : "#weekly";
+  const weeklyLink = live
+    ? roomUrl + (genesis ? "?view=player" : "")
+    : "#weekly";
+  const mine =
+    genesis && playerName
+      ? room.players.filter(
+          (p) => p.name.toLowerCase() === playerName.toLowerCase(),
+        )
+      : [];
+  const player = mine.length === 1 ? mine[0] : null;
+  const myGame = player?.team
+    ? list.find((g) => g.away === player.team || g.home === player.team)
+    : undefined;
+  const checkedIn =
+    !!player &&
+    !!room.readyPlayerIdsByWeek[room.currentWeek]?.includes(player.id);
   return (
     <div className={genesis ? "gh genesis" : "gh " + display.variable}>
       <header className="gh-top">
@@ -250,6 +268,7 @@ export function Hub({
         </div>
       </header>
       <main className="gh-wrap">
+        {genesis && <DashboardBar canManage={weekTools} />}
         {confirm && (
           <aside role="alert" className="gh-reset">
             Reset sample check-ins, mock draft and picks?
@@ -316,15 +335,41 @@ export function Hub({
                     <a className="gh-btn" href={weeklyLink}>
                       Weekly check-in <Icon name="arrow" />
                     </a>
-                    {weekTools && live?.owner && (
-                      <Link className="gh-api" href="/commissioner">
-                        Prepare week <Icon name="arrow" />
-                      </Link>
-                    )}
                   </>
                 )}
               </div>
             </section>
+            {player?.team && (
+              <div className="gd-team">
+                <div>
+                  <small>My team</small>
+                  <Team name={player.team} />
+                </div>
+                <div>
+                  <small>{week}</small>
+                  <strong>
+                    {myGame
+                      ? myGame.away === player.team
+                        ? "at " + myGame.home
+                        : "vs " + myGame.away
+                      : "Schedule"}
+                  </strong>
+                  {myGame?.final && (
+                    <span>
+                      Final ·{" "}
+                      {myGame.away === player.team
+                        ? myGame.final
+                        : myGame.final.split("–").reverse().join("–")}
+                    </span>
+                  )}
+                  {!myGame && <span>Check the weekly hub</span>}
+                </div>
+                <a href={weeklyLink}>
+                  {checkedIn ? "Checked in on RTA" : "My check-in"}{" "}
+                  <Icon name="arrow" />
+                </a>
+              </div>
+            )}
             {genesis && live && !viewer && (
               <p className="gh-panel my-4 text-sm">
                 To use the RTA bot, run <strong>/link</strong> in the Genesis

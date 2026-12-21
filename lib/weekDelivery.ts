@@ -53,10 +53,10 @@ export function previewWeek(
   const { stage } = plan;
   const time = new Date(now).toISOString();
   const next = {
-    ...startWeek(patch, stage),
+    ...(plan.data.purpose === "lines" ? patch : startWeek(patch, stage)),
     games: [...patch.games],
     version: patch.version + 1,
-    botStage: stage,
+    ...(plan.data.purpose === "week" ? { botStage: stage } : {}),
   };
   if (plan.data.move) next.window = plan.window;
   if (check.include) {

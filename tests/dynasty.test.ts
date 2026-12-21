@@ -2453,3 +2453,43 @@ test("Member week only shares aggregate, aligned readiness and verified matchups
   room.currentWeek = 0;
   assert.equal(memberWeek(room, snap, league, now), null);
 });
+
+test("Only current PvPs can be posted in lines mode without reading or changing the weekly prompt", () => {
+  const input = opener();
+  const review = prepareWeek({ ...input, purpose: "lines", prompt: null });
+  assert.deepEqual(review.data.blockers, []);
+  assert.equal(review.data.check.canPrompt, false);
+  assert.equal(review.data.move, false);
+  assert.equal(review.target, input.room);
+  assert.equal(review.jobs.length, 1);
+  const prior = structuredClone(input.patch);
+  const next = previewWeek(review, input.patch, review.data.revision);
+  assert.equal(next.games.length, 1);
+  assert.deepEqual(
+    next.messages.map((m) => m.channel),
+    ["matchups"],
+  );
+  assert.deepEqual(input.patch, prior);
+  const { games, messages, version, ...rest } = next;
+  assert.deepEqual({ ...rest, games: [], messages: [], version: 0 }, prior);
+  assert.equal(version, 1);
+  assert.equal(games.length, messages.length);
+  assert.equal(
+    prepareWeek({ ...input, purpose: "lines", patch: next, prompt: null }).data
+      .changes,
+    false,
+  );
+  assert.throws(() => verifyApproval(prepareWeek(input), review.data.revision));
+  assert.throws(() =>
+    prepareWeek({ ...input, purpose: "lines", options: { prompt: true } }),
+  );
+  assert.throws(() =>
+    prepareWeek({
+      ...input,
+      purpose: "lines",
+      options: { deadline: "Tuesday" },
+    }),
+  );
+  input.room.currentWeek = 0;
+  assert.throws(() => prepareWeek({ ...input, purpose: "lines" }), /align/);
+});

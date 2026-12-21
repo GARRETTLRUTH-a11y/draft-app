@@ -1,0 +1,79 @@
+.gm-report {
+  min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.gm-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gm-report select {
+  max-width: 100%;
+  background: #17191c;
+  color: white;
+  padding: 10px;
+  border: 1px solid #504634;
+  border-radius: 8px;
+}
+.gm-metrics {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0;
+}
+.gm-metrics > div {
+  background: #101114;
+  border: 1px solid #353639;
+  border-top: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: clamp(10px, 2vw, 18px);
+}
+.gm-metrics strong {
+  font: 400 clamp(26px, 4vw, 44px)/1.25 var(--hub-display);
+  display: block;
+  margin: 5px 0;
+}
+.gm-report summary {
+  color: var(--gold);
+  cursor: pointer;
+  font-weight: bold;
+}
+.gm-scroll {
+  overflow: auto;
+  max-height: 440px;
+}
+.gm-scroll table {
+  width: 100%;
+  white-space: nowrap;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.gm-scroll :is(td, th) {
+  padding: 12px 10px;
+  border-bottom: 1px solid #353639;
+}
+.gm-scroll th {
+  position: sticky;
+  top: 0;
+  background: #1c1d20;
+  color: #c6c7cb;
+}
+.gm-scroll td:first-child {
+  color: white;
+  font-weight: 700;
+}
+.gm-scroll .gm-up {
+  color: #94e7b6;
+}
+.gm-scroll .gm-down {
+  color: #ffaaa1;
+}
+@media (max-width: 700px) {
+  .gm-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

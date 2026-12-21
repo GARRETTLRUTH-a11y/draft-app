@@ -1,3 +1,5 @@
+import { preAdvance } from "@/lib/preAdvance";
+import { buildNews } from "@/lib/newsroom";
 import { createClient } from "@supabase/supabase-js";
 import { reply, withPreviewRoom } from "@/lib/previewRoom";
 import { readOperations, writeOperations } from "@/lib/roomStore";
@@ -23,7 +25,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "prepare" | "approve";
+  action: "prepare" | "approve" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -37,6 +39,61 @@ async function prepare(
   if (scope.id !== genesisRoom) return reply({}, 404);
   const { league, room, apiKey } = scope;
   const source = await connectDynasty(league, apiKey);
+  if (input.action === "syncCurrent") {
+    if (!save) return reply({}, 403);
+    const snap = await snapshotFrom(source, true);
+    const initial = preAdvance(room, snap, league);
+    if (!initial.data.saved) return reply(initial.data);
+    const [center, stats, news] = await Promise.all([
+      recruitingFrom({ ...source, calendar: () => source.calendar(true) })
+        .then((raw) => buildCenter(raw, room, league))
+        .catch(() => null),
+      Promise.resolve()
+        .then(() => readStats(source, buildTeams(room, snap, league)))
+        .catch(() => null),
+      Promise.resolve()
+        .then(() => buildNews(room, snap, league))
+        .catch(() => null),
+    ]);
+    const awards = await readWeeklyAwards(
+      source,
+      snap,
+      room,
+      league,
+      center,
+      room.currentWeek - 1,
+      cached,
+    ).catch(() => null);
+    const { data, next } = preAdvance(room, snap, league, {
+      center,
+      stats,
+      news,
+      awards,
+    });
+    if (next !== room) {
+      const latest = await source.api.getLeague();
+      if (
+        latest.league_id !== league ||
+        latest.data_version !== snap.league.data_version ||
+        latest.data.current_period?.id !== snap.league.data.current_period?.id
+      )
+        throw new ReviewError(
+          "Dynasty changed during the check. Run it again before advancing.",
+        );
+      try {
+        await save(next);
+      } catch {
+        return reply(
+          {
+            error:
+              "The room changed while checking. Sync again to include the newest check-ins and scores.",
+          },
+          409,
+        );
+      }
+    }
+    return reply(data);
+  }
   const [snap, bot, state, pauses, recruiting] = await Promise.all([
     snapshotFrom(source, true),
     checkBot(),
@@ -232,7 +289,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["prepare", "approve"].includes(input.action) ||
+    !["prepare", "approve", "syncCurrent"].includes(input.action) ||
     (input.purpose !== undefined &&
       input.purpose !== "week" &&
       input.purpose !== "lines")

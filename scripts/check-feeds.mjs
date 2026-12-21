@@ -1,3 +1,5 @@
+import { preAdvance } from "../lib/preAdvance.ts";
+import { modelReport, reportSummary } from "../lib/modelReport.ts";
 import { buildGenesisLine } from "../lib/genesisLines.ts";
 import { coachForm, lineEvidence } from "../lib/lineForm.ts";
 import { weekNumber, teamKey } from "../lib/dynasty.ts";
@@ -34,6 +36,32 @@ export async function checkFeeds(room, env) {
       );
     }
   };
+  await check("weekly model", () => {
+    const r = modelReport(room);
+    const prev = r.weeks[r.current - 1];
+    return {
+      season: r.year,
+      current: r.current,
+      graded: r.season.rows.length,
+      priced: r.season.sample,
+      previous: prev ? reportSummary(prev) : [],
+      pending: r.weeks[r.current]?.pending,
+    };
+  });
+  await check("pre-advance", () => {
+    const { data } = preAdvance(room, snap, league);
+    return {
+      week: data.label,
+      ready: data.ready,
+      total: data.total,
+      finals: data.finals,
+      games: data.scheduled,
+      graded: data.graded,
+      pending: data.pending,
+      verified: data.saved,
+      alerts: data.alerts.length,
+    };
+  });
   await check("CPU", () => {
     const report = buildWeeklyPreview(room, snap, league);
     return {

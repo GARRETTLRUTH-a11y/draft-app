@@ -1,3 +1,4 @@
+import { modelReport } from "./modelReport";
 import { cpuMatch } from "./autopilot";
 import type { HistoryEntry, HeismanRank } from "cfb27-dynasty";
 import type { TeamDashboard } from "./teamDashboard";
@@ -431,6 +432,7 @@ export function bettingReport(
     year,
     week,
     stage,
+    performance: modelReport(room),
     team: member?.team ?? null,
     stats,
     history,

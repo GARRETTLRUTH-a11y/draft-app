@@ -3541,3 +3541,48 @@ test("Season CPU toggle is idempotent, keeps prior weeks, expires and respects m
   assert.equal(cpuAt(restored, "Houston", 6), false);
   assert.equal(setCpu(restored, "Houston", false), restored);
 });
+
+import { preAdvance } from "../lib/preAdvance";
+test("Pre-advance sync preserves existing RTA, grades and week while highlighting pending lines, holds and missing finals", () => {
+  const {room,snap,league,now}=gameWatch();
+  const before=structuredClone(room);
+  const {next,data}=preAdvance(room,snap,league,{},now);
+  assert.deepEqual(room,before);
+  assert.equal(next.currentWeek,1);
+  assert.equal(data.saved,true);
+  assert.equal(data.complete,false);
+  assert.equal(data.pending,1);
+  assert.equal(data.partial,true);
+  assert.equal(next.genesisPicks,room.genesisPicks);
+  assert.equal(next.extensionRequests,room.extensionRequests);
+  assert.ok(next.readyPlayerIdsByWeek[1].includes(2));
+  assert.equal(next.readySourcesByWeek?.[1][1],"In game");
+  assert.equal(next.lastWeekReview?.stage,1);
+  assert.match(data.alerts.join(" "),/Missing finals/);
+  assert.match(data.alerts.join(" "),/grading/);
+  assert.match(data.alerts.join(" "),/Extension/);
+  const again=preAdvance(next,snap,league,{},now);
+  assert.equal(again.data.added,0);
+  assert.deepEqual(again.next.readyPlayerIdsByWeek,next.readyPlayerIdsByWeek);
+  assert.equal(preAdvance(room,snap,league,{},now+3700000).next,room);
+  assert.throws(()=>preAdvance({...room,currentWeek:0},snap,league,{},now),/already on/);
+});
+test("Final mismatch and reversed home/away are checked without touching a settled ticket",()=>{
+  const {room,snap,league,now,game}=gameWatch();
+  snap.schedule.data[0].played=true;
+  const settled={...game,status:"settled" as const,awayTeam:"LSU",homeTeam:"Baylor",finalAwayScore:23,finalHomeScore:24};
+  const current={...room,genesisPicks:{matchups:[settled]}};
+  const check=()=>preAdvance(current,snap,league,{},now).data;
+  assert.doesNotMatch(check().alerts.join(" "),/disagrees/);
+  settled.finalAwayScore=22;
+  assert.match(check().alerts.join(" "),/disagrees/);
+  assert.equal(settled.finalAwayScore,22);
+});
+test("SportsCenter only adds graded line summaries from the recap week",async()=>{
+ const {read,build}=awardsFixture();
+ const news=build(),awards=await read();
+ const card=sportsCenterCard({...news,modelSummaries:[[],["Favorites 1–2–0 ATS"],["Future line"]]},awards);
+ assert.match(JSON.stringify(card),/Favorites 1–2–0 ATS/);
+ assert.match(JSON.stringify(card),/view=model&week=1/);
+ assert.doesNotMatch(JSON.stringify(card),/Future line/);
+});

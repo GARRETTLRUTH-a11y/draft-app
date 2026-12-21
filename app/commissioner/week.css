@@ -327,3 +327,58 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.genesis .pc-week {
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--wp-border);
+  padding-bottom: 18px;
+  scroll-margin: 24px;
+}
+.pc-week .wp-head {
+  margin-bottom: 12px;
+}
+.pc-week .wp-head p {
+  max-width: 62ch;
+}
+.pc-week a,
+.pc-week .pc-warn {
+  color: var(--gold);
+  font-weight: 700;
+}
+.pc-week .pc-ok {
+  color: #9aebbd;
+}
+.pc-week .pc-lines,
+.pc-week .pc-review {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--wp-border);
+  background: #101113;
+  border-radius: 10px;
+}
+.pc-week .pc-lines {
+  border-left: 3px solid var(--gold);
+  margin-bottom: 12px;
+}
+.pc-week .pc-row,
+.pc-week .pc-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  padding: 9px 0;
+  border-top: 1px solid var(--wp-border);
+  font-size: 14px;
+}
+.pc-week .pc-stats {
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pc-week .pc-row span {
+  color: #d0d2d7;
+}
+.pc-week summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 700;
+}

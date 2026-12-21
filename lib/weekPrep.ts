@@ -1,3 +1,5 @@
+import { ungraded } from "./preAdvance";
+import { modelReport, reportSummary } from "./modelReport";
 import { preview as gamePreview, recordedSeries } from "./gameDay";
 import type { LeagueStats } from "./leagueStats";
 import { buildTeams } from "./teamDashboard";
@@ -371,8 +373,23 @@ export function prepareWeek({
   }
   const move = d.ahead === 1 && (!patch || patch.stage < stage);
   const changes = move || sendPrompt || jobs.length > 0;
+  const prior =
+    move && !patch ? modelReport(room).weeks[room.currentWeek - 1] : undefined;
+  const saved = room.lastWeekReview;
+  const previous = prior
+    ? {
+        week: prior.week,
+        lines: reportSummary(prior),
+        pending: ungraded(room),
+        checkpoint:
+          saved?.year === year && saved.stage === room.currentWeek
+            ? saved
+            : null,
+      }
+    : null;
   const view = {
     purpose,
+    previous,
     year,
     label,
     from: formatWeekLabel(room.currentWeek),

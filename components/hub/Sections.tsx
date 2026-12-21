@@ -539,6 +539,11 @@ export function Picks({
           Parlays, futures &amp; betting stats →
         </Link>
       )}
+      {live?.genesis && (
+        <Link className="gh-btn pl-markets" href="/markets?view=model">
+          Weekly model report →
+        </Link>
+      )}
       <div className="gh-row gh-actions">
         <div className="gh-buttons">
           {[

@@ -1,3 +1,4 @@
+import { modelReport, reportSummary } from "./modelReport";
 import { cpuAt } from "./autopilot";
 import type { Game, GameSide, Standing } from "cfb27-dynasty";
 import type { SeasonData } from "./season";
@@ -633,6 +634,7 @@ export function buildNews(
     fresh,
     syncedAt,
     checkedAt: now,
+    modelSummaries: modelReport(room).weeks.map(reportSummary),
     stories,
     highlight,
     rankings,

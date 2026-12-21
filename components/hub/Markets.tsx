@@ -1,4 +1,5 @@
 "use client";
+import { Performance } from "./Performance";
 import { Matchup, Scores } from "@/components/School";
 import Link from "next/link";
 import { useState } from "react";
@@ -12,6 +13,7 @@ const tabs = [
   "My tickets",
   "Public picks",
   "Against the spread",
+  "Model report",
 ] as const;
 const amounts = (n: number) => (n > 0 ? "+" : "") + n;
 export function Markets() {
@@ -23,7 +25,12 @@ export function Markets() {
     refresh,
     replace,
   } = useCommissionerFeed<Report>("/api/genesis/markets");
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Parlays");
+  const [tab, setTab] = useState<(typeof tabs)[number]>(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("view") === "model"
+      ? "Model report"
+      : "Parlays",
+  );
   const [saved, setSaved] = useState("");
   if (!d)
     return (
@@ -92,6 +99,8 @@ export function Markets() {
           </p>
           <Link href="/#picks/link">Link instructions →</Link>
         </section>
+      ) : tab === "Model report" ? (
+        <Performance data={d.performance} key={d.year} />
       ) : tab === "Public picks" ? (
         <Splits d={d} />
       ) : tab === "Against the spread" ? (

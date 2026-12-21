@@ -1,5 +1,6 @@
 "use client";
 
+import { PreAdvancePanel, PriorWeek } from "./PreAdvancePanel";
 import {
   FixtureNames,
   FixtureScore,
@@ -53,6 +54,8 @@ export function WeekPrep({
   preview: boolean;
   onSaved?: () => Promise<unknown>;
 }) {
+  const [syncing, setSyncing] = useState(false);
+  const [runCount, advanceCount] = useState(0);
   const [purpose, setPurpose] = useState<Purpose>("week");
   const linesOnly = purpose === "lines";
   const [review, show] = useState<WeekReview>();
@@ -70,9 +73,15 @@ export function WeekPrep({
     edits: Options = {},
     nextPurpose: Purpose = purpose,
   ) {
-    if (busy || (action === "approve" && (!verified || dirty || !review)))
+    if (
+      syncing ||
+      busy ||
+      (action === "approve" && (!verified || dirty || !review))
+    )
       return;
     if (action === "prepare" && purpose !== nextPurpose) show(undefined);
+    if (action === "prepare" && nextPurpose === "week" && !preview)
+      advanceCount((n) => n + 1);
     setPurpose(nextPurpose);
     wait(true);
     warn("");
@@ -111,6 +120,7 @@ export function WeekPrep({
       )
         throw Error("Environment changed. Reload before continuing.");
       if (action === "approve" && result.approved) {
+        advanceCount((n) => n + 1);
         show(undefined);
         done(result);
         void onSaved?.();
@@ -152,6 +162,20 @@ export function WeekPrep({
       aria-label="Week preparation"
       aria-busy={busy}
     >
+      {!preview && (
+        <PreAdvancePanel
+          key={runCount}
+          busy={busy || syncing}
+          onBusy={(v) => {
+            setSyncing(v);
+            if (v) {
+              show(undefined);
+              done(undefined);
+              verify(false);
+            }
+          }}
+        />
+      )}
       <div className="wp-launch">
         <div className="wp-task">
           <div className="wp-tag">{mode} · Current week</div>
@@ -163,7 +187,7 @@ export function WeekPrep({
           <button
             id="lines"
             className="wp-main"
-            disabled={busy}
+            disabled={busy || syncing}
             onClick={() => run("prepare", {}, "lines")}
           >
             {busy && linesOnly
@@ -175,12 +199,12 @@ export function WeekPrep({
           <div className="wp-tag">{mode} · Weekly setup</div>
           <h2>Week opener</h2>
           <p>
-            After advancing on the console, review the new RTA week, check-in
+            Wait for Dynasty to show the new week, then review the RTA check-in
             post, SportsCenter recap and PvP lines together.
           </p>
           <button
             className="wp-main wp-secondary"
-            disabled={busy}
+            disabled={busy || syncing}
             onClick={() => run("prepare", {}, "week")}
           >
             {busy && !linesOnly ? "Checking week…" : "Prepare Week"}
@@ -227,7 +251,7 @@ export function WeekPrep({
         </div>
       )}
       {review && (
-        <fieldset disabled={busy} className="wp-body">
+        <fieldset disabled={busy || syncing} className="wp-body">
           <div className="wp-row">
             <h3>
               {linesOnly ? (
@@ -242,6 +266,7 @@ export function WeekPrep({
               {review.year} · Synced {stamp(review.syncedAt)}
             </small>
           </div>
+          {review.previous && <PriorWeek previous={review.previous} />}
           {linesOnly ? (
             <p>
               {review.games.length} PvP matchups · {review.count} selected.

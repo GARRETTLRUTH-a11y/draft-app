@@ -134,6 +134,16 @@ export function sportsCenterEdition(
     awards.fresh
       ? awards
       : null;
+  const lines = news.modelSummaries?.[week];
+  if (lines?.length)
+    add("📈  Genesis lines · Week " + week, [
+      ...lines,
+      "[View model report](" +
+        leagueOrigin +
+        "/markets?view=model&week=" +
+        week +
+        ")",
+    ]);
   const stories = weeklyStories(pvp, a);
   if (stories.headline) add("🎙️  Trash talk of the week", [stories.headline]);
   for (const g of stories.games)

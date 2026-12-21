@@ -239,6 +239,13 @@ export type SeasonData = {
   teamConferenceOverrides?: Record<string, string>;
   // Parsed Discord results used by the Genesis Lines model.
   genesisHistory?: GenesisHistory;
+  lastWeekReview?: {
+    year:number; stage:number; label:string; syncedAt:string; version:number;
+    complete:boolean; partial:boolean; ready:number;total:number;finals:number;graded:number;pending:number;
+    coverage:{title:string;value:string|null}[];
+    games:{away:string;home:string;final:string|null;market:string;kind:string}[];
+    people:{team:string;rta:string;hold:string;ovr:number|null;game:string}[];
+  };
   // Social ATS picks and the persistent Discord leaderboard.
   wagerVersion?: string;
   bonusTickets?: import("./bonusBook").BonusTicket[];

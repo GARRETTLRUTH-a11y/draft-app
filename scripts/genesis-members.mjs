@@ -10,6 +10,7 @@ import {
 import { compareWeek } from "../lib/launchReview.ts";
 import { rosterLinks } from "../lib/coachAccess.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
+import { thisWeek } from "../lib/playerWeek.ts";
 import { blank } from "../lib/roomPreview.ts";
 
 export async function verifyMembers(env) {
@@ -67,6 +68,31 @@ export async function verifyMembers(env) {
       changed: week.changed,
       bot: !!bot?.endpoint,
       draft: board.source,
+    }),
+  );
+  const games = (room.genesisPicks?.matchups || []).filter((m) =>
+    thisWeek(room, m),
+  );
+  console.log(
+    "Genesis member PvP",
+    JSON.stringify({
+      messageContent: !!bot?.messageContent,
+      open: games.filter((m) => m.status === "open").length,
+      locked: games.filter((m) => m.status === "locked").length,
+      scheduled: games.filter(
+        (m) => m.status === "open" && m.scheduledKickoffAt,
+      ).length,
+      pendingFinals: games.filter(
+        (m) => m.status === "locked" && !m.resultPromptSentAt,
+      ).length,
+      ...(bot && !bot.messageContent
+        ? {
+            botSettings:
+              "https://discord.com/developers/applications/" +
+              env.DISCORD_APPLICATION_ID.trim() +
+              "/bot",
+          }
+        : {}),
     }),
   );
   if (board.source !== "Original draft")

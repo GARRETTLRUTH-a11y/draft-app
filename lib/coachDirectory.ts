@@ -67,6 +67,7 @@ export function directory(
         cpu: cpuAt(room, team, room.currentWeek),
         discord: handles.get(p.id) || entry?.[1] || null,
         tag: entry?.[2] ?? null,
+        dynastyName: entry ? null : ea.get(teamKey(team)) || null,
         platform: entry?.[3] ?? null,
         zone: entry?.[4] ?? null,
       };

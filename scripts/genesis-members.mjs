@@ -31,8 +31,9 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
-  const directory = await liveDirectory(admin,room);
-  console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length}));
+  const directory = await liveDirectory(admin,room).catch(()=>null);
+  if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
+  else console.warn("Genesis member contacts unavailable");
   await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),

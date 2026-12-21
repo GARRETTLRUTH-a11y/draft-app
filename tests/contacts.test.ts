@@ -45,3 +45,10 @@ test("A verified current Dynasty username matches the tag on a transferred coach
   assert.equal(d.rows[1].platform, "PS");
   assert.equal(d.rows[1].zone, "Pacific");
 });
+
+test("An unmatched EA name stays separate from a console tag", () => {
+  const d = directory(room, new Map(), sample, new Map([["lsu", "unlisted"]]));
+  assert.equal(d.rows[1].dynastyName, "unlisted");
+  assert.equal(d.rows[1].tag, null);
+  assert.equal(d.rows[1].zone, null);
+});

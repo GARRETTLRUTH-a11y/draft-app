@@ -60,7 +60,7 @@ export function Contacts() {
   const rows = result.rows.filter(
     (r) =>
       (!filter || r.platform === filter) &&
-      [r.name, r.team, r.discord, r.tag, r.zone, r.conference]
+      [r.name, r.team, r.discord, r.tag, r.dynastyName, r.zone, r.conference]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -120,9 +120,16 @@ export function Contacts() {
           </div>
           <div>
             <small className={r.platform === "Xbox" ? "gc-xbox" : "gc-ps"}>
-              {r.platform === "PS" ? "PlayStation" : r.platform || "Console"}
+              {r.platform === "PS"
+                ? "PlayStation"
+                : r.platform ||
+                  (r.dynastyName ? "Dynasty username" : "Console")}
             </small>
-            <Copy label="gamertag" value={r.tag} />
+            <Copy
+              label={r.tag ? "gamertag" : "Dynasty username"}
+              value={r.tag ?? r.dynastyName}
+            />
+            {!r.tag && r.dynastyName && <small>Console unconfirmed</small>}
           </div>
           <div className="gc-time">
             {r.zone ? (

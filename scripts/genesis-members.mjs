@@ -1,3 +1,4 @@
+import { checkFeeds } from "./check-feeds.mjs";
 // This check does not target the preview data store or write to the league.
 // A future member release must pass independently on the production build.
 import { createClient } from "@supabase/supabase-js";
@@ -29,6 +30,7 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
+  await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),
     rosterLinks(admin, genesisRoom, room),

@@ -60,7 +60,13 @@ function handle(request: Request, write: boolean) {
         409,
       );
     if (result.data.revision !== input.revision) return stale();
-    if (input.action === "pick" && paused)
+    if (
+      (input.action === "pick" ||
+        (input.action === "discord" &&
+          typeof input.control === "string" &&
+          input.control.split(":")[3] === "pick")) &&
+      paused
+    )
       return reply(
         { error: "Picks are paused. Review commissioner controls." },
         409,

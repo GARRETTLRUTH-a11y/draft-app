@@ -1,3 +1,5 @@
+import { recruitingCards } from "../lib/discordOutbox";
+import { blank } from "../lib/roomPreview";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { RecruitEvent, Recruit, RecruitingClass } from "cfb27-dynasty";
@@ -143,6 +145,12 @@ test("No historical flood on startup or cache loss, repeat events deduplicate, a
   f.changes.data.unshift({ ...example, kind: "sign" });
   const b = updatePoll(f.build(now + 500), a);
   assert.equal(b.alerts.length, 1);
+  const room = blank(2029, 4);
+  assert.equal(recruitingCards(room, null, a), room);
+  const queued = recruitingCards(room, a, b);
+  assert.equal(queued.messages[0].channel, "recruiting");
+  assert.match(queued.messages[0].text, /Jones/);
+  assert.equal(recruitingCards(queued, a, b), queued);
   assert.equal(updatePoll(f.build(now + 2000), b).alerts.length, 1);
   assert.equal(updatePoll(f.build(now + 2000), null).alerts.length, 0);
   assert.equal(

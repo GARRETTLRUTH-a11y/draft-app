@@ -7,6 +7,8 @@ export function proxy(request: NextRequest) {
   if (!isGenesisPreview()) return NextResponse.next();
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) {
+    if (path === "/api/genesis/discord" && request.method === "POST")
+      return NextResponse.next();
     // Only preview-specific handlers may write to the private register.
     if (
       [

@@ -1,3 +1,5 @@
+import { weekButtons } from "./discordCards";
+import { queue } from "./discordOutbox";
 import type { ReminderSchedule } from "./season";
 import type { Patch } from "./roomPreview";
 // This branch has no Discord transport. Due messages are archived for review.
@@ -6,6 +8,7 @@ export function dueReminders(
   list: ReminderSchedule[],
   text: { reminder: string; announcement: string },
   now: Date,
+  stage = p.stage,
 ) {
   const fields = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
@@ -32,7 +35,9 @@ export function dueReminders(
         : !r.daysOfWeek.includes(new Date(date).getUTCDay()))
     )
       return r;
-    next.messages.unshift({
+    queue(next, {
+      channel: "weekly",
+      controls: weekButtons(p.season, stage),
       name: "Scheduled reminder · " + r.time + " ET",
       time: now.toISOString(),
       text: (r.messageStyle === "limited"
@@ -43,6 +48,6 @@ export function dueReminders(
     next.version++;
     return { ...r, lastSentDate: date, enabled: !r.oneTime };
   });
-  next.messages = next.messages.slice(0, 40);
+
   return next.version === p.version ? null : next;
 }

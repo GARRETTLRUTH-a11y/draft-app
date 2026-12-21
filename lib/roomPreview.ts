@@ -25,7 +25,11 @@ export type Patch = {
   reminders?: ReminderSchedule[];
   bankrollStartedAt?: string;
   games: GenesisPickMatchup[];
-  messages: { name: string; text: string; time: string }[];
+  messages: import("./discordCards").Dispatch[];
+  events?: string[];
+  botStage?: number;
+  discordReceipts?: string[];
+  previewRoles?: Record<string, string>;
 };
 export function blank(season: number, stage: number): Patch {
   return {
@@ -67,7 +71,11 @@ export function sameMatch(
 // survive a week change, season rollover, or reassignment to another coach.
 export function overlay(base: SeasonData, p: Patch) {
   if (p.season !== base.seasonYear) return base;
-  let room: SeasonData = { ...base, reminders: p.reminders ?? base.reminders };
+  let room: SeasonData = {
+    ...base,
+    discordTeamRoleIds: { ...p.previewRoles, ...base.discordTeamRoleIds },
+    reminders: p.reminders ?? base.reminders,
+  };
   if (p.stage > room.currentWeek) {
     room = {
       ...room,

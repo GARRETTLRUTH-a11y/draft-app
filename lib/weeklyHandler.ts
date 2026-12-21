@@ -1,3 +1,4 @@
+import { weeklyCards } from "./discordOutbox";
 import { gradePreview } from "./previewGrading";
 import { dueReminders } from "./roomReminders";
 import { writeOperations } from "./roomStore";
@@ -105,6 +106,8 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
       if (scheduled) await persist();
       throw e;
     }
+    if (scheduled && patch && view)
+      patch = weeklyCards(patch, room, view, Date.parse(checkedAt), !bookPause);
     if (scheduled && view && patch && room.reminders?.length) {
       patch =
         dueReminders(
@@ -112,6 +115,7 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
           room.reminders,
           view.details.drafts,
           new Date(checkedAt),
+          view.review.week.stage,
         ) ?? patch;
     }
     if (scheduled) await persist();

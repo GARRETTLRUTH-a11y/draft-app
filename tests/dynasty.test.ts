@@ -1807,6 +1807,10 @@ test("An EA final settles all markets once after rollover and ambiguous results 
   const before = structuredClone(f.room);
   const graded = grade(advanced);
   assert.equal(graded.games[0].gradedBy, "dynasty");
+  assert.equal(graded.messages[0].name, "Result");
+  assert.match(graded.messages[0].text, /Moneyline · Baylor/);
+  assert.match(graded.messages[0].text, /Total · /);
+  assert.equal(graded.messages[0].thread, "Baylor at LSU");
   assert.equal(graded.games[0].atsWinner, "home");
   assert.equal(grade(graded), graded);
   assert.equal(run(graded).ownBook(first.discord).net, -25);
@@ -1815,6 +1819,7 @@ test("An EA final settles all markets once after rollover and ambiguous results 
   assert.deepEqual(f.room, before);
   match.home.score = 39;
   const corrected = grade(graded);
+  assert.equal(corrected.messages[0].name, "Score correction");
   assert.equal(grade(corrected), corrected);
   assert.equal(run(corrected).ownBook(first.discord).bonus, 0);
   // The home underdog pays +137. The spread loss and over win cancel.
@@ -1831,4 +1836,207 @@ test("An EA final settles all markets once after rollover and ambiguous results 
   f.schedule.data.pop();
   match.home.score = 31;
   assert.equal(grade(advanced), advanced);
+});
+
+import {
+  gameButtons,
+  kickoffInstant,
+  payloads,
+  weekButtons,
+} from "../lib/discordCards";
+import { handleInteraction } from "../lib/discordInteractions";
+import { weeklyCards } from "../lib/discordOutbox";
+import { POST as previewDiscord } from "../app/api/genesis/discord/route";
+import { generateKeyPairSync, sign } from "node:crypto";
+
+test("Discord uses this week's coach, rejects stale components and counts EA and bot once", () => {
+  const { run, f } = operations();
+  const d = run().data;
+  const p = blank(d.season, d.stage);
+  const ready = weekButtons(d.season, d.stage)[0][0].custom_id;
+  const a = f.room.players[0];
+  const click = { id: "first", type: 3, data: { custom_id: ready } };
+  const checked = handleInteraction(
+    run(),
+    p,
+    first.discord!,
+    a.id,
+    false,
+    click,
+  ).next!;
+  assert.equal(checked.marks[0].via, "Discord");
+  assert.equal(run(checked).data.ready, d.ready);
+  assert.equal(
+    handleInteraction(run(checked), checked, first.discord!, a.id, false, click)
+      .next,
+    undefined,
+  );
+  const advanced = run(checked).apply({ action: "advance", confirm: true });
+  assert.throws(() =>
+    run(advanced).apply({ action: "discord", control: ready, player: a.id }),
+  );
+  assert.equal(
+    advanced.messages[0].controls![0][0].custom_id,
+    weekButtons(d.season, d.stage + 1)[0][0].custom_id,
+  );
+  const missing = run().data.coaches[0];
+  const mapped = run().apply({
+    action: "role",
+    player: missing.id,
+    value: "123456789012345678",
+  });
+  assert.equal(run(mapped).data.roleCount, d.roleCount + 1);
+  assert.throws(() =>
+    run(mapped).apply({
+      action: "role",
+      player: f.room.players[1].id,
+      value: "123456789012345678",
+    }),
+  );
+});
+test("Kickoff is participant-only, handles time zones and rejects a replay after rescheduling", () => {
+  const { run, opened, a, f } = bookSession();
+  const g = opened.data.lines[0];
+  const id = gameButtons(2029, 1, g)[0][0].custom_id;
+  const input = {
+    action: "discord",
+    control: id,
+    player: a.id,
+    value: "2029-10-01T18:50",
+    zone: "CT",
+  };
+  assert.throws(() => opened.apply({ ...input, player: f.room.players[2].id }));
+  const state = opened.apply(input);
+  assert.equal(state.games[0].scheduledKickoffAt, "2029-10-01T23:50:00.000Z");
+  assert.throws(() => run(state).apply(input));
+  assert.equal(kickoffInstant("2026-11-01T01:30", "ET"), "");
+  assert.equal(kickoffInstant("2026-03-08T02:30", "PT"), "");
+  assert.equal(
+    kickoffInstant("2026-01-01T20:30", "MT"),
+    "2026-01-02T03:30:00.000Z",
+  );
+});
+test("A modal binds the price, kickoff and verified account and honors the picks pause", () => {
+  const { run, timed, a, now } = bookSession();
+  const data = run(timed).data;
+  const buttons = gameButtons(data.season, data.stage, data.lines[0]);
+  assert.equal(buttons.length, 4);
+  assert.ok(buttons.flat().every((b) => b.custom_id.length <= 100));
+  const id = buttons[3][1].custom_id;
+  const submit = {
+    type: 5,
+    id: "123",
+    data: {
+      custom_id: id,
+      components: [{ components: [{ custom_id: "stake", value: "25" }] }],
+    },
+  };
+  const place = (paused = false, t = now, event = submit) =>
+    handleInteraction(
+      run(timed, t),
+      timed,
+      first.discord!,
+      a.id,
+      paused,
+      event,
+    );
+  assert.throws(() => place(true));
+  assert.throws(() => place(false, now + 60000));
+  assert.throws(() =>
+    place(false, now, {
+      ...submit,
+      data: { ...submit.data, custom_id: id + "9" },
+    }),
+  );
+  assert.equal(
+    (place(false, now, { ...submit, type: 3 }).response as { type: number })
+      .type,
+    9,
+  );
+  const saved = place().next!;
+  assert.equal(run(saved).ownBook(first.discord).available, 475);
+  assert.equal(run(saved).ownBook(second.discord).available, 500);
+  assert.equal(saved.messages[0].thread, "Baylor at LSU");
+  assert.ok(!JSON.stringify(saved.messages).includes(first.discord!));
+  const cards = payloads({
+    ...saved.messages[0],
+    text: "@everyone " + "a".repeat(4800),
+    controls: buttons,
+  });
+  assert.equal(cards.length, 3);
+  assert.ok(
+    cards.every(
+      (c) =>
+        !c.content.includes("@") &&
+        c.content.length <= 2000 &&
+        !c.allowed_mentions.parse.length,
+    ),
+  );
+  assert.equal(cards[0].components.length, 0);
+  assert.equal(cards[2].components.length, 4);
+});
+test("The weekly preview queues each opening, kickoff reminder and lock once", () => {
+  const { f, now, timed } = bookSession();
+  const room = overlay(f.room, timed);
+  const view = buildWeeklyPreview(room, f, 4242, now);
+  const state = weeklyCards({ ...timed, botStage: 0 }, room, view, now);
+  assert.equal(
+    state.messages.filter((m) => m.name === "Week opening").length,
+    1,
+  );
+  assert.equal(
+    state.messages.filter((m) => m.name === "Kickoff reminder").length,
+    1,
+  );
+  assert.equal(weeklyCards(state, room, view, now), state);
+  const locked = weeklyCards(state, room, view, now + 60000);
+  assert.equal(locked.messages[0].name, "Picks closed");
+  assert.equal(weeklyCards(locked, room, view, now + 60000), locked);
+});
+test("The disabled test endpoint rejects production, bad signatures, stale requests and other servers", async () => {
+  const old = { ...process.env };
+  try {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const key = publicKey
+      .export({ type: "spki", format: "der" })
+      .subarray(-32)
+      .toString("hex");
+    const send = (type = 1, age = 0, valid = true) => {
+      const ts = String(Math.floor(Date.now() / 1000) - age);
+      const body = JSON.stringify({
+        type,
+        guild_id: "other",
+        member: { user: { id: "123456789012345678" } },
+      });
+      const sig = sign(null, Buffer.from(ts + body), privateKey).toString(
+        "hex",
+      );
+      return previewDiscord(
+        new Request("https://example.invalid/api/genesis/discord", {
+          method: "POST",
+          headers: {
+            "x-signature-ed25519": valid ? sig : "00".repeat(64),
+            "x-signature-timestamp": ts,
+          },
+          body,
+        }),
+      );
+    };
+    Object.assign(process.env, {
+      VERCEL_ENV: "production",
+      VERCEL_GIT_COMMIT_REF: "preview/genesis-dynasty-sync",
+      GENESIS_TEST_DISCORD_PUBLIC_KEY: key,
+      GENESIS_TEST_DISCORD_GUILD_ID: "123456789012345678",
+    });
+    assert.equal((await send()).status, 404);
+    process.env.VERCEL_ENV = "preview";
+    assert.equal((await send(1, 0, false)).status, 401);
+    assert.equal((await send(1, 500)).status, 401);
+    assert.deepEqual(await (await send()).json(), { type: 1 });
+    assert.equal((await send(3)).status, 403);
+    process.env.DISCORD_PUBLIC_KEY = key;
+    assert.equal((await send()).status, 404);
+  } finally {
+    process.env = old;
+  }
 });

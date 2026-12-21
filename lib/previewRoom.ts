@@ -80,6 +80,7 @@ export async function withPreviewRoom(
         "/api/genesis/commissioner",
         "/api/genesis/teams",
         "/api/genesis/sportsbook",
+        "/api/genesis/recruiting/scheduled",
       ].includes(path)
     ) {
       const state = await readOperations({ id, league, room: base }).catch(

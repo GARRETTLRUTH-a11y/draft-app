@@ -1,3 +1,4 @@
+import { gameButtons, weekButtons, payloads } from "../lib/discordCards.ts";
 import { rosterLinks } from "../lib/coachAccess.ts";
 import { readOperations, writeOperations } from "../lib/roomStore.ts";
 import { roomConsole } from "../lib/roomConsole.ts";
@@ -129,30 +130,57 @@ async function check() {
       let holds = null;
       if (line) {
         const testUser = "test-preflight";
+        const coach = d.coaches.find((c) => c.team === line.away);
+        const tomorrow = new Date(Date.now() + 86400000)
+          .toISOString()
+          .slice(0, 10);
         let trial = line.kickoff
           ? sim
           : run(
               sim.apply({
-                action: "kickoff",
-                game: line.key,
-                value: new Date(Date.now() + 3600000).toISOString(),
+                action: "discord",
+                control: gameButtons(d.season, d.stage, line)[0][0].custom_id,
+                player: coach.id,
+                value: tomorrow + "T18:00",
+                zone: "ET",
               }),
             );
-        for (const market of ["spread", "moneyline", "total"]) {
+        const timed = trial.data.lines.find((m) => m.key === line.key);
+        const buttons = gameButtons(d.season, d.stage, timed);
+        for (const row of buttons.slice(1)) {
           trial = run(
             trial.apply(
               {
-                action: "pick",
-                player: d.coaches[0].id,
-                market,
-                side: "away",
-                game: line.key,
+                action: "discord",
+                control: row[0].custom_id,
+                player: coach.id,
                 stake: 10,
               },
               testUser,
             ),
           );
         }
+        const messages = trial.data.messages.filter(
+          (m) => m.thread === line.away + " at " + line.home,
+        );
+        console.log(
+          "Genesis Discord dry run " +
+            JSON.stringify({
+              markets: buttons.length - 1,
+              threadCards: messages.length,
+              silent:
+                messages.length > 0 &&
+                messages.every((m) =>
+                  payloads(m).every(
+                    (part) => !part.allowed_mentions.parse.length,
+                  ),
+                ),
+              testEndpointConfigured: !!(
+                env.GENESIS_TEST_DISCORD_PUBLIC_KEY &&
+                env.GENESIS_TEST_DISCORD_GUILD_ID
+              ),
+            }),
+        );
         const book = trial.ownBook(testUser);
         holds =
           book.pending === 30 &&
@@ -177,7 +205,13 @@ async function check() {
     }
     const pending = d.coaches.find((c) => !c.rta && !c.issue && !c.ea);
     const checked = pending
-      ? run(current.apply({ action: "discordReady", player: pending.id }))
+      ? run(
+          current.apply({
+            action: "discord",
+            control: weekButtons(d.season, d.stage)[0][0].custom_id,
+            player: pending.id,
+          }),
+        )
       : current;
     const test = checked.data.next
       ? run(checked.apply({ action: "advance", confirm: true }))

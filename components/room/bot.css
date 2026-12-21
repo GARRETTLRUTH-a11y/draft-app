@@ -1,0 +1,65 @@
+.ops .gd-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: linear-gradient(115deg, #352a16, #131417 76%);
+  border: 1px solid #594827;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 18px 0;
+}
+.ops .gd-trophy {
+  width: 32px;
+  height: 48px;
+  background: url("/genesis-trophy.webp") center/auto 140% no-repeat;
+  border-radius: 6px;
+}
+.ops .gd-head select {
+  flex: 1 1 190px;
+  width: 100%;
+  margin: 0;
+}
+.ops .gd-heading {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 8px;
+}
+.ops .gd-controls h3 {
+  color: var(--gold);
+}
+.gd-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ops .gd-time label:first-child {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.ops .gd-time label {
+  margin: 8px 0;
+}
+.ops .gd-time select,
+.ops .gd-time input[type="datetime-local"] {
+  margin-bottom: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+.ops .gd-time button {
+  align-self: flex-end;
+  margin-bottom: 10px;
+}
+.ops .gd-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.gd-row span {
+  background: #282a31;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}

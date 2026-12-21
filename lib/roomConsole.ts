@@ -42,9 +42,19 @@ import {
 } from "./roomPreview";
 import { draftMove, handoff, type Board } from "./roomDraft";
 
+import {
+  weekButtons,
+  gameButtons,
+  kickoffButton,
+  type Dispatch,
+} from "./discordCards";
+import { discordAction } from "./discordActions";
+import { queue, thread, resultCard } from "./discordOutbox";
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
 export type Input = {
   action: string;
+  control?: string;
+  zone?: string;
   value?: string;
   player?: number;
   game?: string;
@@ -393,6 +403,7 @@ function workspace(
     roleCount: room.players.filter(
       (p) => p.team && room.discordTeamRoleIds?.[p.team],
     ).length,
+    previewRoles: patch.previewRoles ?? {},
     messages: patch.messages,
     reminders: (room.reminders ?? []).map((r) => ({
       time: r.time,
@@ -421,6 +432,7 @@ function workspace(
     ledger: ledger.map((r) => ({
       key: accountId(r.discordUserId),
       simulated: r.discordUserId.startsWith("test-"),
+      testCoach: coaches.find((c) => "test-" + c.id === r.discordUserId)?.id,
       name: r.discordUsername,
       balance: r.bankroll,
       available: r.availableBankroll,
@@ -430,6 +442,7 @@ function workspace(
     })),
   };
   function apply(input: Input, verifiedDiscord?: string) {
+    if (input.action === "discord") input = discordAction(data, input, now);
     const { action, player, value = "" } = input;
     requireThat(
       typeof action === "string" &&
@@ -441,11 +454,22 @@ function workspace(
     );
     const change = structuredClone(patch);
     change.version++;
-    function post(name: string, text: string) {
-      change.messages = [
-        { name, text: clean(text), time: iso },
-        ...change.messages,
-      ].slice(0, 40);
+    function post(name: string, text: string, options: Partial<Dispatch> = {}) {
+      const channel = name.startsWith("Draft")
+        ? "draft"
+        : ["results", "recap"].includes(name)
+          ? "results"
+          : "weekly";
+      const controls = [
+        "summary",
+        "announcement",
+        "reminder",
+        "nudge",
+        "Week opening",
+      ].includes(name)
+        ? weekButtons(season, stage)
+        : undefined;
+      queue(change, { name, text, time: iso, channel, controls, ...options });
     }
     const coach = coaches.find((c) => c.id === player);
     const idx = ticketList.findIndex((t) => t.key === input.game);
@@ -505,13 +529,33 @@ function workspace(
         isGameOfWeek: featured,
       });
       update(m);
-      post("PvP thread", genesisStarterMessage(title, confirmed));
+      post("PvP thread", genesisStarterMessage(title, confirmed), {
+        ...thread(m),
+        controls: [[kickoffButton(season, stage, { key: digest(id) })]],
+      });
     }
     switch (action) {
+      case "role": {
+        requireThat(
+          coach?.team &&
+            !base.discordTeamRoleIds?.[coach.team] &&
+            (!value ||
+              (/^[1-9]\d{15,19}$/.test(value) &&
+                !Object.entries(room.discordTeamRoleIds ?? {}).some(
+                  ([team, id]) => id === value && team !== coach.team,
+                ))),
+          "Choose an unmapped team and a unique Discord role ID.",
+        );
+        change.previewRoles = { ...change.previewRoles };
+        if (value) change.previewRoles[coach.team] = value;
+        else delete change.previewRoles[coach.team];
+        break;
+      }
       case "weekReset":
         return {
           ...change,
           stage: base.currentWeek,
+          botStage: undefined,
           cleared: [],
           marks: [],
           extensions: [],
@@ -670,13 +714,16 @@ function workspace(
             data.next +
             " is open. " +
             value,
+          { controls: weekButtons(season, stage + 1) },
         );
         next.messages = change.messages;
+        next.botStage = stage + 1;
         return next;
       }
       case "align":
         requireThat(view && stage > base.currentWeek);
-        post("Week opening", bot.announcement);
+        if (change.botStage !== stage) post("Week opening", bot.announcement);
+        change.botStage = stage;
         break;
       case "schedule": {
         requireThat(
@@ -738,13 +785,31 @@ function workspace(
           match.threadName +
             " · <t:" +
             Math.floor(Date.parse(value) / 1000) +
-            ":F>",
+            ":F>" +
+            " · Away coach streams. Picks close at kickoff." +
+            (ticket.marketLine
+              ? "\n" +
+                ticket.display +
+                " · Moneyline " +
+                ticket.marketLine.awayML +
+                " / " +
+                ticket.marketLine.homeML +
+                " · O/U " +
+                ticket.marketLine.total
+              : ""),
+          {
+            ...thread(match),
+            controls: gameButtons(season, stage, {
+              ...ticket,
+              kickoff: new Date(value).toISOString(),
+            }),
+          },
         );
         break;
       case "lock":
         requireThat(match && match.status === "open");
         update({ ...match, status: "locked", lockedAt: iso });
-        post("Picks closed", match.threadName);
+        post("Picks closed", match.threadName, thread(match));
         break;
       case "pick": {
         requireThat(
@@ -802,6 +867,7 @@ function workspace(
         post(
           "Pick recorded",
           match.threadName + " · " + tickets(placed).length + " tickets",
+          thread(match),
         );
         break;
       }
@@ -839,14 +905,7 @@ function workspace(
             (g) => g.id === match.id,
           )!,
         );
-        post(
-          "Result",
-          match.threadName +
-            " · " +
-            (action === "void"
-              ? "Voided · stakes returned"
-              : a + "–" + h + " · ATS " + result.matchup.atsWinner),
-        );
+        queue(change, resultCard(result.matchup, iso));
         break;
       }
       default:

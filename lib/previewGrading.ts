@@ -1,3 +1,4 @@
+import { queue, resultCard } from "./discordOutbox";
 import { teamKey } from "./dynasty";
 import { settleGenesisMatchupByScore } from "./genesisPicks";
 import { sameMatch, type Patch } from "./roomPreview";
@@ -60,6 +61,14 @@ export function gradePreview(
     );
     if ("error" in result) continue;
     if (next === patch) next = { ...patch, version: patch.version + 1 };
+    queue(
+      next,
+      resultCard(
+        result.matchup,
+        new Date(now).toISOString(),
+        m.status === "settled",
+      ),
+    );
     next.games = [
       ...next.games.filter((x) => x.id !== m.id),
       { ...result.matchup, gradedBy: "dynasty" },

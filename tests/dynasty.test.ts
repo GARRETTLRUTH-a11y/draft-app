@@ -3258,7 +3258,11 @@ test("Rivalries keep cross-school coaching streaks separate from school series",
   const schools = rivalries(games, "Schools")[0],
     coach = rivalries(games, "Coaches")[0];
   assert.equal(schools.streak, 3);
-  assert.equal(schools.biggest.margin, 16);
+  assert.equal(schools.biggest?.margin, 16);
+  const awarded = rivalries(games.map((g) => ({...g, awarded:true})), "Schools")[0];
+  assert.equal(awarded.biggest, null);
+  assert.equal(awarded.margin, null);
+  assert.equal(awarded.wins, schools.wins);
   assert.equal(schools.last.winner, "Colorado");
   assert.equal(coach.games.length, 4);
   assert.equal(coach.last.stage, "2029 · Week 0");
@@ -3719,7 +3723,7 @@ test("A failed RTA post is retried only for a saved, active check-in", async () 
 });
 
 import { ruleGame, reportDisconnect, InvalidRuling } from "../lib/ruleGame";
-import { techRuling } from "../lib/techRuling";
+import { techRuling } from "./techRuling";
 import { lineEvidence } from "../lib/lineForm";
 import {
   settleGenesisMatchupByScore,

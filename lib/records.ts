@@ -6,8 +6,8 @@ export type Participant = {
   human: boolean;
 };
 export type Result = {
-  ruling?:string;
-  awarded?:boolean;
+  ruling?: string;
+  awarded?: boolean;
   year: number;
   stage: string;
   order: number;
@@ -69,7 +69,10 @@ export function records(games: Result[], mode: Mode) {
       }
       r.run = win ? Math.max(0, r.run) + 1 : Math.min(0, r.run) - 1;
       r.best = Math.max(r.best, r.run);
-      if(!g.awarded){r.pf += us.score; r.pa += them.score;}
+      if (!g.awarded) {
+        r.pf += us.score;
+        r.pa += them.score;
+      }
       all.set(name, r);
     }
   }
@@ -120,11 +123,15 @@ export function rivalries(games: Result[], mode: Mode) {
         return {
           winner: label(w, mode)!,
           margin: w.score - l.score,
-          score: w.score + "–" + l.score,
+          awarded: !!game.awarded,
+          score: game.awarded
+            ? "Awarded win"
+            : w.score + "–" + l.score + (game.ruling ? "*" : ""),
           stage: game.year + " · " + game.stage,
         };
       });
       const last = history[history.length - 1];
+      const played = history.filter((g) => !g.awarded);
       let streak = 0;
       for (
         let i = history.length - 1;
@@ -137,10 +144,12 @@ export function rivalries(games: Result[], mode: Mode) {
         games,
         last,
         streak,
-        margin: history.reduce((sum, g) => sum + g.margin, 0) / history.length,
-        biggest: history.reduce((best, g) =>
-          g.margin >= best.margin ? g : best,
-        ),
+        margin: played.length
+          ? played.reduce((sum, g) => sum + g.margin, 0) / played.length
+          : null,
+        biggest: !played.length
+          ? null
+          : played.reduce((best, g) => (g.margin >= best.margin ? g : best)),
       };
     })
     .sort(
@@ -173,7 +182,7 @@ export function conferences(games: Result[]) {
       const r = all.get(name) ?? { name, wins: 0, losses: 0, diff: 0 };
       if (us.score > them.score) r.wins++;
       else r.losses++;
-      r.diff += us.score - them.score;
+      if (!g.awarded) r.diff += us.score - them.score;
       all.set(name, r);
     }
   }

@@ -484,7 +484,7 @@ function Series({ games, mode }: { games: Result[]; mode: Mode }) {
     (p) => has(p, a) && has(p, b) && (sort !== "close" || p.games.length > 1),
   );
   if (sort === "streak") rows.sort((x, y) => y.streak - x.streak);
-  if (sort === "close") rows.sort((x, y) => x.margin - y.margin);
+  if (sort === "close") rows.sort((x, y) => (x.margin ?? Infinity) - (y.margin ?? Infinity));
   if (sort === "recent")
     rows.sort(
       (x, y) =>
@@ -557,7 +557,7 @@ function Series({ games, mode }: { games: Result[]; mode: Mode }) {
               · {r.last.score} · {r.last.stage}
             </small>
           </summary>
-          <div className="hb-rival-facts">
+          {r.biggest && r.margin != null && <div className="hb-rival-facts">
             <span>
               Average margin <b>{r.margin.toFixed(1)} pts</b>
             </span>
@@ -568,7 +568,7 @@ function Series({ games, mode }: { games: Result[]; mode: Mode }) {
               </b>{" "}
               · {r.biggest.stage}
             </span>
-          </div>
+          </div>}
           <Scores games={r.games} />
         </details>
       ))}

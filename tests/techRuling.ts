@@ -1,7 +1,7 @@
-import { teamKey } from "./dynasty";
-import { lineWeek, scored } from "./modelReport";
-import { ruleGame } from "./ruleGame";
-import type { SeasonData } from "./season";
+import { teamKey } from "../lib/dynasty";
+import { lineWeek, scored } from "../lib/modelReport";
+import { ruleGame } from "../lib/ruleGame";
+import type { SeasonData } from "../lib/season";
 
 // Approved historical notation for the one Week 3 game. Never settle or
 // correct a ticket from this migration, including when teams are reversed.

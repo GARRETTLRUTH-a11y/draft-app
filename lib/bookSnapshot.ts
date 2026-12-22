@@ -1,3 +1,4 @@
+import { lineWeek } from "./modelReport";
 import { officialScore, pendingRuling } from "./rulings";
 import { cpuAt } from "./autopilot";
 import { buildGenesisLine } from "./genesisLines";
@@ -85,9 +86,7 @@ export function buildBook(
     const matches = (room.genesisPicks?.matchups || []).filter(
       (m) =>
         m.seasonYear === season &&
-        (m.seasonWeek === undefined
-          ? weekNumber(m.stage || "", season) === w
-          : m.seasonWeek === w + 1) &&
+        lineWeek(m) === w &&
         [teamKey(m.awayTeam), teamKey(m.homeTeam)].sort().join("|") ===
           [teamKey(a.name), teamKey(h.name)].sort().join("|"),
     );

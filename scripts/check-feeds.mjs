@@ -316,6 +316,7 @@ export async function checkFeeds(room, env) {
       await historySource(source, snap.schedule, snap.standings),
       league,
     );
+    console.log("Genesis rulings in history", h.rulings.length, "decisions", h.games.filter(g => !!g.ruling).length, "annotated games");
     return [h.apiYears, h.games.length, h.titles.length, h.awards.length];
   });
   return snap;

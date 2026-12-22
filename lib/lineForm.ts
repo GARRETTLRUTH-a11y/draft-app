@@ -1,3 +1,4 @@
+import { lineWeek } from "./modelReport";
 import { accepted, pendingRuling } from "./rulings";
 import { previousCoach } from "./coachAt";
 import { cpuAt } from "./autopilot";
@@ -57,10 +58,7 @@ export function lineEvidence(
   const ruled = new Set<string>(),
     reduced = new Set<string>();
   for (const m of markets) {
-    const w =
-      m.seasonWeek != null
-        ? m.seasonWeek - 1
-        : weekNumber(m.stage || "", m.seasonYear);
+    const w = lineWeek(m);
     const teams = pair(m.awayTeam, m.homeTeam),
       id = [m.seasonYear, w, teams].join("/");
     if (accepted(m)) {
@@ -180,10 +178,7 @@ export function lineEvidence(
       m.cpuOnly
     )
       continue;
-    const week =
-      m.seasonWeek != null
-        ? m.seasonWeek - 1
-        : weekNumber(m.stage || "", m.seasonYear);
+    const week = lineWeek(m);
     const r: Result = {
       year: m.seasonYear,
       ...(m.seasonYear !== year

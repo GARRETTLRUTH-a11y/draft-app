@@ -187,7 +187,7 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
             return Response.json([{ updated_at: row.updated_at }]);
           }
           return Response.json([
-            watching ? { ...row, user_id: "person" } : row,
+            watching ? { ...row, id: genesisRoom, user_id: "person" } : row,
           ]);
         }
       }
@@ -434,14 +434,59 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.equal((await send(3, { custom_id: resume }, guild)).type, 7);
   assert.equal(live().watch?.delayed, false);
   assert.match((await send(3, pause, guild)).data.content, /no longer active/);
-  const report = {custom_id:paused.data.components[0].components.find((b:{label:string})=>b.label==="Report disconnect").custom_id};
-  assert.match((await send(3,report,"999")).data.content,/Genesis game thread/);
-  assert.match((await send(3,report,guild)).data.content,/grading is paused/);
-  assert.equal(live().ruling?.kind,"reported");
-  assert.equal(live().status,"locked");
-  assert.deepEqual(live().picks,tickets);
-  assert.match((await send(3,report,guild)).data.content,/already has/);
-  assert.match((await send(3,{custom_id:resume},guild)).data.content,/no longer active/);
+  const report = {
+    custom_id: paused.data.components[0].components.find(
+      (b: { label: string }) => b.label === "Report disconnect",
+    ).custom_id,
+  };
+  assert.match(
+    (await send(3, report, "999")).data.content,
+    /Genesis game thread/,
+  );
+  assert.match(
+    (await send(3, report, guild)).data.content,
+    /grading is paused/,
+  );
+  assert.equal(live().ruling?.kind, "reported");
+  assert.equal(live().status, "locked");
+  assert.deepEqual(live().picks, tickets);
+  assert.match((await send(3, report, guild)).data.content, /already has/);
+  assert.match(
+    (await send(3, { custom_id: resume }, guild)).data.content,
+    /no longer active/,
+  );
+  assert.equal(posts, 1);
+  process.env.GENESIS_WEEK_PUBLISH = "enabled";
+  const api = await import("../app/api/genesis/rulings/route");
+  const read = (auth = true) =>
+    api.GET(
+      new Request("https://fixture.invalid/rulings", {
+        headers: auth ? { authorization: "Bearer fixture" } : {},
+      }),
+    );
+  const version = row.updated_at;
+  const save = (v: string) =>
+    api.PUT(
+      new Request("https://fixture.invalid/rulings", {
+        method: "PUT",
+        headers: { authorization: "Bearer fixture" },
+        body: JSON.stringify({
+          id: live().id,
+          kind: "replay",
+          version: v,
+          note: "Play again",
+        }),
+      }),
+    );
+  assert.equal((await read(false)).status, 403);
+  const board = await (await read()).json();
+  assert.equal(board.version, version);
+  assert.equal(board.games[0].id, live().id);
+  assert.equal((await save("stale")).status, 409);
+  assert.equal((await save(version)).status, 200);
+  assert.equal(live().ruling?.kind, "replay");
+  assert.deepEqual(live().picks, tickets);
+  assert.equal((await save(version)).status, 409);
   assert.equal(posts, 1);
   assert.deepEqual(unknown, []);
 });

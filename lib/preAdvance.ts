@@ -298,6 +298,12 @@ export function preAdvance(
     : room;
   return {
     data,
+    // Keep individual IDs internal to the same verified commissioner snapshot.
+    verified,
+    autoIds: d.coaches.filter((c) => c.autoPilot || c.cpuOnly).map((c) => c.id),
+    gameReady: d.coaches
+      .filter((c) => c.eaReady === true && !c.autoPilot)
+      .map((c) => c.id),
     next: canSync
       ? {
           ...next,

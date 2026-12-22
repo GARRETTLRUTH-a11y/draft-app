@@ -118,7 +118,7 @@ export async function sweepOperations(
   await updateStore<Observations>(
     db,
     "observations-" + room.seasonYear,
-    (prior) => observe(room, check.gameReady, prior || {}, time),
+    (prior) => observe(room, check.gameReady, prior || {}, time, check.autoIds),
   );
   if (!check.ready) return;
   const path = shift(room);

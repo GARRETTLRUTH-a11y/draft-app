@@ -95,7 +95,7 @@ async function handle(request: Request, write: boolean) {
       snap.schedule.league_id === league;
     const canArchive = sameSeason && age >= -60000 && age < 3600000;
     const candidates = status.valid
-      ? waitingCoaches(room, status.gameReady)
+      ? waitingCoaches(room, status.gameReady, status.autoIds)
       : [];
     const [links, alarm] = await Promise.all([
       recipients(db, room, candidates, access.userId).catch(() => null),
@@ -233,12 +233,10 @@ async function handle(request: Request, write: boolean) {
       latest<Entry[]>(db, "journal-" + year),
       latest<Observations>(db, "observations-" + year),
       checkBot().catch(() => null),
-      db.storage
-        .from(vault)
-        .list("archives", {
-          sortBy: { column: "name", order: "desc" },
-          limit: 100,
-        }),
+      db.storage.from(vault).list("archives", {
+        sortBy: { column: "name", order: "desc" },
+        limit: 100,
+      }),
     ]);
     const events = (room.coachEvents || [])
       .filter((c) => c.year === year)

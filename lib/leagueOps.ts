@@ -1,6 +1,5 @@
 import { cpuAt, cpuMatch } from "./autopilot";
 import { teamKey, weekNumber } from "./dynasty";
-import { weeklyBundle } from "./memberWeek";
 import { preAdvance } from "./preAdvance";
 import { groups } from "./rtaActions";
 import { pendingRuling } from "./rulings";
@@ -75,11 +74,16 @@ export function scheduleAudit(
         a.opponents.length - b.opponents.length || a.team.localeCompare(b.team),
     );
 }
-export function waitingCoaches(room: SeasonData, gameReady: number[]) {
+export function waitingCoaches(
+  room: SeasonData,
+  gameReady: number[],
+  autoIds: number[] = [],
+) {
   const waiting = groups(room, gameReady).waiting;
   return room.players.filter(
     (p) =>
       p.team &&
+      !autoIds.includes(p.id) &&
       waiting.includes(p.team) &&
       room.players.filter((a) => a.team === p.team).length === 1 &&
       !room.extensionRequests.some(
@@ -121,13 +125,14 @@ export function statusCheck(
     issues.push(reserved + " weekly posts need delivery verification.");
   try {
     if (!snap) throw Error();
-    const { data: d } = preAdvance(room, snap, league, {}, now);
-    const week = weeklyBundle(room, snap, league, now);
+    const {
+      data: d,
+      verified,
+      autoIds,
+      gameReady,
+    } = preAdvance(room, snap, league, {}, now);
     const valid =
-      !!week &&
-      week.stage === room.currentWeek &&
-      week.year === room.seasonYear &&
-      Date.parse(week.syncedAt) <= now + 60000;
+      verified && d.stage === room.currentWeek && d.year === room.seasonYear;
     const ready =
       valid &&
       d.complete &&
@@ -147,7 +152,8 @@ export function statusCheck(
         finals: d.finals,
         scheduled: d.scheduled,
       },
-      gameReady: valid ? week.gameReady : [],
+      gameReady: valid ? gameReady : [],
+      autoIds,
     };
   } catch {
     return {
@@ -159,6 +165,7 @@ export function statusCheck(
       ],
       summary: null,
       gameReady: [] as number[],
+      autoIds: [] as number[],
     };
   }
 }
@@ -181,7 +188,8 @@ export function observe(
   gameReady: number[],
   previous: Observations,
   now: number,
-) {
+  autoIds: number[] = [],
+): Observations {
   const stage = room.currentWeek;
   const old = previous[stage] || [];
   const ready = groups(room, gameReady).ready;
@@ -195,7 +203,13 @@ export function observe(
   );
   const rows = room.players.flatMap((p) => {
     const team = p.team;
-    if (!team || p.onVacation || cpuAt(room, team, stage)) return [];
+    if (
+      !team ||
+      autoIds.includes(p.id) ||
+      p.onVacation ||
+      cpuAt(room, team, stage)
+    )
+      return [];
     const prior = old.find((x) => x.name === p.name && x.team === team);
     const done = ready.includes(team);
     const games = weekly.filter((g) =>

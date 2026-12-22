@@ -10,7 +10,7 @@ import type {
 import type { Entry } from "@/lib/opsJournal";
 import "./operations.css";
 
-type Desk = Omit<ReturnType<typeof statusCheck>, "gameReady"> & {
+type Desk = Omit<ReturnType<typeof statusCheck>, "gameReady" | "autoIds"> & {
   year: number;
   stage: number;
   version: string;

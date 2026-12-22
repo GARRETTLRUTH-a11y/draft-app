@@ -63,6 +63,13 @@ test("reminders skip EA and website ready, vacation, silent, pending, extended, 
     waitingCoaches(r, [8]).map((p) => p.id),
     [1],
   );
+  assert.deepEqual(waitingCoaches(r, [8], [1]), []);
+  assert.equal(
+    observe(r, [8], {}, Date.now(), [1])[r.currentWeek].some(
+      (p) => p.name === r.players[0].name,
+    ),
+    false,
+  );
   const id = "123456789123456789";
   assert.throws(() => targetedMessage([id, id], "x", "x"));
   assert.throws(() => targetedMessage(["@everyone"], "x", "x"));

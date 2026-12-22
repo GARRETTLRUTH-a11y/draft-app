@@ -1,3 +1,4 @@
+import { importHistory } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
 import {loadDesk,signPhotos} from "../lib/historyDeskStore.ts";
 import {visible} from "../lib/historyDesk.ts";
@@ -38,13 +39,15 @@ export async function verifyMembers(env) {
     throw Error("Original season unavailable");
   const room = row.season_data;
   // Read-only after the one-time channel migration. Never publish on deploy.
+  await importHistory(admin,env,["graveyard"]);
   const archive=await loadDesk(admin);
+  console.log("Genesis archive Coach Graveyard",archive.requests.filter(x=>x.kind==="graveyard" && x.status==="pending").length,"pending",archive.published.filter(x=>x.kind==="graveyard").length,"published");
   const ownerView=visible(archive,{owner:true,id:"review",name:""});
   const memberView=visible(archive,{owner:false,id:"review",name:""});
   if(memberView.queue.length||memberView.stories.length!==archive.published.length)throw Error("Archive review isolation failed");
   await signPhotos(admin,ownerView);
   console.log("Genesis archive verified",ownerView.queue.filter(r=>r.status==="pending").length,"pending",memberView.stories.length,"published",Object.keys(ownerView.images).length,"private photos");
-  console.log("Genesis archive imports",...["season","hall"].map(kind=>[kind,archive.requests.filter(x=>x.kind===kind && x.source).length]),"missing photos",archive.requests.reduce((n,x)=>n+(x.missing||0),0));
+  console.log("Genesis archive imports",...["season","hall","graveyard"].map(kind=>[kind,archive.requests.filter(x=>x.kind===kind && x.source).length]),"missing photos",archive.requests.reduce((n,x)=>n+(x.missing||0),0));
   const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
   await writeFile("lib/rule-index.json",JSON.stringify(handbook));
   console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");

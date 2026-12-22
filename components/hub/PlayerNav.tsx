@@ -120,6 +120,7 @@ export function PlayerNav({
         ["Record books", "/history"],
         ["Season Summary", "/history#season-summary"],
         ["CFB Hall of Fame", "/history#cfb-hall-of-fame"],
+        ["Coach Graveyard", "/history#coach-graveyard"],
         ["Coach legacy", "/legacy"],
         ["Stat leaders", "/stats"],
         ["Betting leaders", root + "#picks/leaderboard"],

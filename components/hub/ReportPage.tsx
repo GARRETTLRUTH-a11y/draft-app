@@ -12,6 +12,7 @@ const history = [
   ["/history", "Record books"],
   ["/history#season-summary", "Season Summary"],
   ["/history#cfb-hall-of-fame", "CFB Hall of Fame"],
+  ["/history#coach-graveyard", "Coach Graveyard"],
   ["/stats", "Stat leaders"],
   ["/legacy", "Coach legacy"],
   ["/coaches", "Coaching résumés"],

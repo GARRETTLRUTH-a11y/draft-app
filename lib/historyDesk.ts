@@ -1,10 +1,22 @@
-export type Kind = "season" | "hall";
-export const sections = { season: "Season Summary", hall: "CFB Hall of Fame" };
+export const archiveKinds = ["season", "hall", "graveyard"] as const;
+export type Kind = (typeof archiveKinds)[number];
+export const sections = {
+  season: "Season Summary",
+  hall: "CFB Hall of Fame",
+  graveyard: "Coach Graveyard",
+};
 export const paths = {
   season: "/history#season-summary",
   hall: "/history#cfb-hall-of-fame",
+  graveyard: "/history#coach-graveyard",
 };
-export type Fields = { year: string; title: string; body: string };
+export type Fields = {
+  year: string;
+  title: string;
+  body: string;
+  school?: string;
+  leftOn?: string;
+};
 export type Story = Fields & {
   id: string;
   kind: Kind;
@@ -47,7 +59,7 @@ export type DeskView = {
 export class Invalid extends Error {}
 export class Changed extends Error {}
 export const limits = { title: 150, year: 50, body: 12000 };
-function fields(input: Fields) {
+function fields(input: Fields, kind: Kind): Fields {
   const { title, year, body } = input || {};
   for (const key of ["title", "year", "body"] as const) {
     if (
@@ -57,7 +69,29 @@ function fields(input: Fields) {
     )
       throw new Invalid("Enter a title and description within the limits.");
   }
-  return { title: title.trim(), year: year.trim(), body: body.trim() };
+  const common = { title: title.trim(), year: year.trim(), body: body.trim() };
+  if (kind !== "graveyard") return common;
+  const { school = "", leftOn = "" } = input;
+  if (typeof school !== "string" || school.length > 80)
+    throw new Invalid("Use a school name up to 80 characters.");
+  if (
+    typeof leftOn !== "string" ||
+    (leftOn &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(leftOn) ||
+        !Number.isFinite(Date.parse(leftOn)) ||
+        new Date(leftOn).toISOString().slice(0, 10) !== leftOn))
+  )
+    throw new Invalid("Choose a valid departure date.");
+  return { ...common, school: school.trim(), leftOn };
+}
+function sameEntry(a: Fields, b: Fields) {
+  return (
+    a.title === b.title &&
+    a.year === b.year &&
+    a.body === b.body &&
+    (a.school || "") === (b.school || "") &&
+    (a.leftOn || "") === (b.leftOn || "")
+  );
 }
 export type DeskAction =
   | {
@@ -85,9 +119,8 @@ export function apply(
   const d = structuredClone(input);
   d.version++;
   if (a.action === "submit") {
-    if (a.kind !== "season" && a.kind !== "hall")
-      throw new Invalid("Choose an archive.");
-    const data = fields(a.fields);
+    if (!archiveKinds.includes(a.kind)) throw new Invalid("Choose an archive.");
+    const data = fields(a.fields, a.kind);
     const prior = d.published.find((s) => s.id === a.target);
     if (
       a.target &&
@@ -104,20 +137,11 @@ export function apply(
     if (
       own.some(
         (r) =>
-          r.kind === a.kind &&
-          r.target === prior?.id &&
-          r.title === data.title &&
-          r.year === data.year &&
-          r.body === data.body,
+          r.kind === a.kind && r.target === prior?.id && sameEntry(r, data),
       )
     )
       throw new Invalid("This submission is already waiting for review.");
-    if (
-      prior &&
-      prior.title === data.title &&
-      prior.year === data.year &&
-      prior.body === data.body
-    )
+    if (prior && sameEntry(prior, data))
       throw new Invalid("Make a change before submitting.");
     d.requests.unshift({
       ...data,
@@ -185,8 +209,15 @@ export function apply(
         "This suggestion is based on an older entry. Return it for revision.",
       );
     const data = a.fields
-      ? fields(a.fields)
-      : { title: r.title, year: r.year, body: r.body };
+      ? fields(a.fields, r.kind)
+      : {
+          title: r.title,
+          year: r.year,
+          body: r.body,
+          ...(r.kind === "graveyard"
+            ? { school: r.school, leftOn: r.leftOn }
+            : {}),
+        };
     const original = prior || r;
     const story: Story = {
       ...data,

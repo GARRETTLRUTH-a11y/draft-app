@@ -8,6 +8,7 @@ import { SchoolName, Score } from "@/components/School";
 import type { LeagueHistory } from "@/lib/leagueHistory";
 import type { MemberWeek } from "@/lib/memberWeek";
 import {
+  archiveKinds,
   sections,
   paths,
   limits,
@@ -28,7 +29,13 @@ const date = (v: string) =>
     timeZone: "America/New_York",
   });
 const blank = { title: "", year: "", body: "" };
-const values = ({ title, body, year }: Fields) => ({ title, body, year });
+const values = ({ title, body, year, school, leftOn }: Fields) => ({
+  title,
+  body,
+  year,
+  school,
+  leftOn,
+});
 function useDesk() {
   const feed = useCommissionerFeed<DeskView>("/api/genesis/archive");
   const [notice, show] = useState(""),
@@ -108,6 +115,16 @@ function Feedback({ desk }: { desk: DeskHook }) {
 function Content({ item, view }: { item: Story; view: DeskView }) {
   return (
     <>
+      {item.kind === "graveyard" && (item.school || item.leftOn) && (
+        <div className="ar-departure">
+          {item.school && <SchoolName name={item.school} size={32} />}
+          {item.leftOn && (
+            <time dateTime={item.leftOn}>
+              Left {date(item.leftOn + "T12:00:00Z")}
+            </time>
+          )}
+        </div>
+      )}
       <div className="ar-body">
         {item.body.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>*]+)/g).map((v, i) =>
           v.startsWith("**") ? (
@@ -161,6 +178,7 @@ function Inputs({
   kind: Kind;
 }) {
   const season = kind === "season";
+  const grave = kind === "graveyard";
   return (
     <div className="ar-fields">
       <label>
@@ -173,17 +191,48 @@ function Inputs({
         />
       </label>
       <label>
-        {season ? "Headline" : "Inductee or honor"}
+        {season
+          ? "Headline"
+          : grave
+            ? "Coach name or handle"
+            : "Inductee or honor"}
         <input
           required
           maxLength={limits.title}
-          placeholder={season ? "Season 4 recap" : "Name · School"}
+          placeholder={
+            season ? "Season 4 recap" : grave ? "Coach name" : "Name · School"
+          }
           value={fields.title}
           onChange={(e) => set({ ...fields, title: e.target.value })}
         />
       </label>
+      {grave && (
+        <div className="ar-departure-fields">
+          <label>
+            Last school
+            <input
+              value={fields.school || ""}
+              maxLength={80}
+              placeholder="School at departure"
+              onChange={(e) => set({ ...fields, school: e.target.value })}
+            />
+          </label>
+          <label>
+            Date left (optional)
+            <input
+              type="date"
+              value={fields.leftOn || ""}
+              onChange={(e) => set({ ...fields, leftOn: e.target.value })}
+            />
+          </label>
+        </div>
+      )}
       <label>
-        {season ? "Season summary" : "Career and accomplishments"}
+        {season
+          ? "Season summary"
+          : grave
+            ? "Departure notes"
+            : "Career and accomplishments"}
         <textarea
           required
           rows={7}
@@ -192,7 +241,9 @@ function Inputs({
           placeholder={
             season
               ? "Champions, big games and the moments to remember"
-              : "Records, accolades and memorable performances"
+              : grave
+                ? "When did they leave? Include the week, record or other confirmed details."
+                : "Records, accolades and memorable performances"
           }
           onChange={(e) => set({ ...fields, body: e.target.value })}
         />
@@ -340,11 +391,13 @@ export function ArchivePage({
     [old, sort] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   const season = kind === "season";
+  const grave = kind === "graveyard";
+  const sortDate = (s: Story) => s.leftOn || s.created;
   const stories = (view?.stories || [])
     .filter((s) => s.kind === kind)
-    .sort((a, b) => (old ? 1 : -1) * a.created.localeCompare(b.created));
+    .sort((a, b) => (old ? 1 : -1) * sortDate(a).localeCompare(sortDate(b)));
   const list = stories.filter((s) =>
-    [s.year, s.title, s.body, s.author, date(s.created)]
+    [s.year, s.title, s.school, s.leftOn, s.body, s.author, date(s.created)]
       .join(" ")
       .toLowerCase()
       .includes(q.trim().toLowerCase()),
@@ -365,8 +418,8 @@ export function ArchivePage({
       <section className="hb-hero">
         <div className="gh-kicker">Genesis Dynasty · League history</div>
         <h1>
-          {season ? "Season " : "CFB "}
-          <em>{season ? "Summary" : "Hall of Fame"}</em>
+          {season ? "Season " : grave ? "Coach " : "CFB "}
+          <em>{season ? "Summary" : grave ? "Graveyard" : "Hall of Fame"}</em>
         </h1>
         <div className="ar-row">
           <span>
@@ -375,7 +428,12 @@ export function ArchivePage({
           </span>
           {view && (
             <button className="ar-gold" onClick={() => start()}>
-              + {season ? "Submit summary" : "Nominate for the Hall"}
+              +{" "}
+              {season
+                ? "Submit summary"
+                : grave
+                  ? "Add a coach"
+                  : "Nominate for the Hall"}
             </button>
           )}
         </div>
@@ -431,7 +489,9 @@ export function ArchivePage({
                     ? "Suggest a correction"
                     : season
                       ? "New season summary"
-                      : "New nomination"}
+                      : grave
+                        ? "Record a departure"
+                        : "New nomination"}
                 </h2>
                 <p>
                   Only you and the commissioner can see your submission until it
@@ -499,16 +559,20 @@ export function ArchivePage({
                 ? "No matching entries."
                 : season
                   ? "Approved recaps will appear here. Explore the game archive below."
-                  : "Approved Hall of Fame entries will appear here."}
+                  : grave
+                    ? "No departures published yet. Submit one entry per coach who quit the league."
+                    : "Approved Hall of Fame entries will appear here."}
             </p>
           )}
           {list.map((s) => (
             <article className="ar-panel ar-entry" key={s.id}>
               <div className="ar-eyebrow">
-                {s.year || sections[s.kind]} · {date(s.created)}
+                {s.year || sections[s.kind]} · {grave ? "Recorded " : ""}
+                {date(s.created)}
               </div>
               <h2>{s.title}</h2>
               <p>
+                {grave && "Submitted by "}
                 {s.author}
                 {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
               </p>
@@ -578,6 +642,12 @@ function Review({
         </details>
       )}
       {r.year && <p>{r.year}</p>}
+      {!!r.missing && (
+        <p role="alert">
+          Check the original Discord post for {r.missing} missing attachment
+          {r.missing === 1 ? "" : "s"}.
+        </p>
+      )}
       <Content item={r} view={view} />
       {obsolete && (
         <p role="alert">
@@ -692,7 +762,7 @@ export function Inbox({ desk }: { desk: DeskHook }) {
               <Review key={r.id} request={r} desk={desk} />
             ))}
           </div>
-          {(["season", "hall"] as const).map((kind) => {
+          {archiveKinds.map((kind) => {
             const posts = pending.filter((r) => r.kind === kind && r.source);
             const ids = posts
               .map((r) => r.id)
@@ -750,6 +820,13 @@ export function Inbox({ desk }: { desk: DeskHook }) {
                         Publish selected ({ids.length})
                       </button>
                     </div>
+                    {kind === "graveyard" && (
+                      <p>
+                        Review each post for a confirmed departure. Skip chat
+                        replies or duplicates. Use Edit before approval to add
+                        the coach’s school and departure date.
+                      </p>
+                    )}
                     {posts.map((r) => (
                       <div className="ar-import" key={r.id}>
                         <input

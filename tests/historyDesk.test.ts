@@ -155,11 +155,112 @@ test("Invalid data, unauthenticated calls and forged metadata", async () => {
   assert.equal(forged.requests[0].author, "Coach");
   assert.equal(forged.requests[0].status, "pending");
   assert.equal(forged.requests[0].source, undefined);
-  for (const tab of ["season-summary", "cfb-hall-of-fame", "inbox"]) {
+  for (const tab of [
+    "season-summary",
+    "cfb-hall-of-fame",
+    "coach-graveyard",
+    "inbox",
+  ]) {
     assert.ok(
       leagueReturnUrl("/history#" + tab, "https://example.test").endsWith(
         "?leagueSection=" + tab,
       ),
     );
   }
+});
+
+import { loadDesk } from "../lib/historyDeskStore";
+import { identify } from "../scripts/history-import.mjs";
+test("Coach Graveyard uses a unique league channel and retains moderated departure fields", () => {
+  const channel = {
+    type: 0,
+    id: "123456789012345678",
+    name: "⚰️丨coach-graveyard",
+    guild_id: "league",
+  };
+  assert.deepEqual(identify([channel], "league", "graveyard"), channel);
+  assert.equal(identify([channel, channel], "league", "graveyard"), null);
+  assert.equal(identify([channel], "test", "graveyard"), null);
+  const fields = {
+    title: "Coach A",
+    year: "2029",
+    school: "Baylor",
+    body: "Departed Week 2",
+    leftOn: "2026-11-01",
+  };
+  const entry = { action: "submit", kind: "graveyard", fields } as const;
+  const pending = apply(accepted, coach, entry);
+  const row = pending.requests[0];
+  assert.equal(visible(pending, other).stories.length, 1);
+  assert.equal(visible(pending, other).queue.length, 0);
+  assert.throws(
+    () => apply(pending, other, { action: "approve", ids: [row.id] }),
+    Invalid,
+  );
+  assert.throws(
+    () =>
+      apply(pending, coach, {
+        ...entry,
+        fields: { ...fields, leftOn: "2026-02-30" },
+      }),
+    Invalid,
+  );
+  const published = apply(pending, admin, { action: "approve", ids: [row.id] });
+  const live = published.published[0];
+  assert.equal(live.school, "Baylor");
+  assert.equal(live.leftOn, fields.leftOn);
+  const correction = apply(published, coach, {
+    ...entry,
+    target: live.id,
+    base: live.published,
+    fields: { ...fields, school: "LSU" },
+  });
+  assert.equal(correction.published[0].school, "Baylor");
+  assert.equal(
+    apply(correction, admin, {
+      action: "approve",
+      ids: [correction.requests[0].id],
+    }).published[0].school,
+    "LSU",
+  );
+});
+test("Graveyard imports preserve earlier reviews, appear once and remain private until approved", async () => {
+  let stored = accepted;
+  const story = {
+    id: "discord-1",
+    kind: "graveyard",
+    author: "scribe",
+    source: "https://discord.com/channels/1",
+    created: "2026-01-01",
+    ...submit.fields,
+  };
+  const db = {
+    storage: {
+      from: () => ({
+        list: async (path: string) => ({
+          data: [{ name: path === "imports" ? "graveyard.json" : "v1.json" }],
+        }),
+        download: async (path: string) => ({
+          data: {
+            text: async () =>
+              JSON.stringify(
+                path.startsWith("imports/") ? [story, story] : stored,
+              ),
+          },
+        }),
+      }),
+    },
+  } as unknown as Parameters<typeof loadDesk>[0];
+  const merged = await loadDesk(db);
+  assert.deepEqual(
+    merged.published,
+    JSON.parse(JSON.stringify(accepted.published)),
+  );
+  assert.equal(merged.requests.length, accepted.requests.length + 1);
+  assert.equal(
+    visible(merged, coach).queue.some((r) => r.kind === "graveyard"),
+    false,
+  );
+  stored = apply(merged, admin, { action: "return", ids: [story.id] });
+  assert.deepEqual(await loadDesk(db), JSON.parse(JSON.stringify(stored)));
 });

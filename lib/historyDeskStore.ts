@@ -23,14 +23,24 @@ export async function loadDesk(db: SupabaseClient): Promise<Desk> {
     !Array.isArray(d.published)
   )
     throw Error("Invalid archive");
-  if (!key) {
+  // Existing reviews can predate the graveyard import. Merge once and retain
+  // every decision (including skips and removals) on subsequent revisions.
+  if (!key || !d.requests.some((r) => r.kind === "graveyard" && r.source)) {
     const sources = await store.list("imports");
     if (sources.error) throw Error("Unable to verify sources");
-    for (const name of ["season.json", "hall.json"]) {
+    const known = new Set([...d.requests, ...d.published].map((r) => r.id));
+    const names = key ? [] : ["season.json", "hall.json"];
+    if (sources.data.some((x) => x.name === "graveyard.json"))
+      names.push("graveyard.json");
+    for (const name of names) {
       if (!sources.data.some((x) => x.name === name))
         throw Error("Missing historical snapshot");
       const entries: Story[] = await read("imports/" + name);
-      for (const row of entries) d.requests.push({ ...row, status: "pending" });
+      for (const row of entries) {
+        if (known.has(row.id)) continue;
+        known.add(row.id);
+        d.requests.push({ ...row, status: "pending" });
+      }
     }
   }
   return d;

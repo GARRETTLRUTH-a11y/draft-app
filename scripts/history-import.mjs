@@ -12,7 +12,14 @@ export function identify(channels, guild, kind) {
   const names =
     kind === "season"
       ? ["seasonsummary", "seasonsummaries"]
-      : ["cfbhalloffame", "cfbhof"];
+      : kind === "graveyard"
+        ? [
+            "coachgraveyard",
+            "coachesgraveyard",
+            "coachgraveyards",
+            "cfbcoachgraveyard",
+          ]
+        : ["cfbhalloffame", "cfbhof"];
   const options = channels.filter(
     (c) =>
       valid(c.id) &&
@@ -59,7 +66,11 @@ async function copyPhoto(store, attachment) {
   });
   if (!result.error || String(result.error.statusCode) === "409") return id;
 }
-function content(m) {
+function content(m, kind) {
+  const names = new Map(
+    (m.mentions || []).map((u) => [u.id, u.global_name || u.username]),
+  );
+
   return [
     m.content,
     ...(m.embeds || [])
@@ -73,7 +84,9 @@ function content(m) {
     .filter(Boolean)
     .join("\n\n")
     .replace(/<a?:(\w+):\d+>/g, ":$1:")
-    .replace(/<@!?\d+>/g, "@coach")
+    .replace(/<@!?(\d+)>/g, (_, id) =>
+      kind === "graveyard" && names.get(id) ? "@" + names.get(id) : "@coach",
+    )
     .trim();
 }
 async function capture(store, env, kind) {
@@ -85,7 +98,7 @@ async function capture(store, env, kind) {
   const channel = identify(channels, guild, kind);
   if (!channel) {
     const related = channels.filter((c) =>
-      /seasonsumm|halloffame|cfbhof/.test(clean(c.name)),
+      /seasonsumm|halloffame|cfbhof|graveyard/.test(clean(c.name)),
     );
     console.log(
       "Genesis archive",
@@ -114,7 +127,7 @@ async function capture(store, env, kind) {
   let files = 0;
   for (const m of messages.reverse()) {
     if (![0, 19].includes(m.type)) continue;
-    const body = content(m);
+    const body = content(m, kind);
     const refs = m.attachments || [];
     if (!body && !refs.length) continue;
     const photos = [];
@@ -165,7 +178,11 @@ async function capture(store, env, kind) {
   );
   if (error) throw Error("Snapshot upload failed");
 }
-export async function importHistory(db, env) {
+export async function importHistory(
+  db,
+  env,
+  kinds = ["season", "hall", "graveyard"],
+) {
   const entry = await db.storage.getBucket(bucket);
   if (!entry.data)
     await db.storage.createBucket(bucket, {
@@ -178,7 +195,7 @@ export async function importHistory(db, env) {
   const store = db.storage.from(bucket);
   const { data, error } = await store.list("imports");
   if (error) throw Error("History listing unavailable");
-  for (const kind of ["season", "hall"]) {
+  for (const kind of kinds) {
     try {
       if (!data.some((x) => x.name === kind + ".json"))
         await capture(store, env, kind);

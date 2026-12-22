@@ -243,3 +243,30 @@
     gap: 4px;
   }
 }
+.ar.graveyard .hb-hero {
+  background:
+    linear-gradient(100deg, #0a0b0e 8%, #101013eb 42%, #17151352),
+    url(/genesis-field.webp) 74% center/cover;
+  border-bottom: 3px solid var(--gold);
+}
+.ar .ar-departure {
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-block: 1px solid #ffffff21;
+}
+.ar .ar-departure time {
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ar .ar-departure-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 0 16px;
+}
+.ar .ar-departure-fields input {
+  width: 100%;
+}

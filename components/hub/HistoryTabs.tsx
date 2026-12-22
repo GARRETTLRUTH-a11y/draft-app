@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
-import { paths, type Kind } from "@/lib/historyDesk";
+import { archiveKinds, paths, type Kind } from "@/lib/historyDesk";
 export function useArchiveTab() {
   const [tab, choose] = useState<Kind>();
   useEffect(() => {
@@ -9,11 +9,9 @@ export function useArchiveTab() {
       restoreLeagueSection();
       choose(
         location.pathname === "/history"
-          ? location.hash === "#season-summary"
-            ? "season"
-            : location.hash === "#cfb-hall-of-fame"
-              ? "hall"
-              : undefined
+          ? archiveKinds.find(
+              (kind) => paths[kind] === location.pathname + location.hash,
+            )
           : undefined,
       );
     };

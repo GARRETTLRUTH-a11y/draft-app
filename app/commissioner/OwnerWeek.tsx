@@ -151,6 +151,7 @@ export function OwnerWeek() {
               <div>
                 <a href="/history#season-summary">Season Summary</a>
                 <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
+                <a href="/history#coach-graveyard">Coach Graveyard</a>
                 <a href={room + "#extension"}>Extensions</a>
                 <a href={room + "#matchup-form"}>Lines & threads</a>
               </div>

@@ -23,8 +23,9 @@ export function rulesChannel(channels: Channel[], guild: string) {
   );
   const normalized = (c: Channel) =>
     c.name
-      .normalize("NFKC")
+      .normalize("NFKD")
       .toLowerCase()
+      .replace(/[ʀᴜʟᴇꜱ]/g, (ch) => "rules"["ʀᴜʟᴇꜱ".indexOf(ch)])
       .replace(/[^a-z0-9]/g, "");
   const exact = options.filter((c) => normalized(c) === "rules");
   const matches = exact.length
@@ -43,14 +44,25 @@ export function rulesChannel(channels: Channel[], guild: string) {
           "rulesandinfo",
           "cfbrules",
           "genesisdynastyrules",
+          "leaguehandbook",
+          "genesisleaguehandbook",
+          "genesisleaguerules",
         ].includes(normalized(c)),
       );
   if (matches.length !== 1) {
     const candidates = options
       .map(normalized)
-      .filter((n) => n.includes("rule"))
+      .filter((n) =>
+        /rule|regulation|guideline|handbook|polic|constitution|bylaw/.test(n),
+      )
       .slice(0, 6);
-    throw Error("No unique rules channel (" + candidates.join(", ") + ")");
+    throw Error(
+      "No unique rules channel (" +
+        candidates.join(", ") +
+        ") in " +
+        options.length +
+        " text channels",
+    );
   }
   return matches[0];
 }
@@ -90,10 +102,39 @@ export async function readRules(env = process.env, request = fetch) {
   }
   const guild = (await get("/channels/" + parent)).guild_id;
   if (!valid(guild)) throw Error("Missing guild");
-  const channel = rulesChannel(
-    await get("/guilds/" + guild + "/channels"),
-    guild,
+  // Always scope the channel to the live parent guild. Discord omits the
+  // optional guild_id on some guild-scoped channel responses.
+  const channels: Channel[] = (await get("/guilds/" + guild + "/channels")).map(
+    (c: Channel) => ({ ...c, guild_id: c.guild_id ?? guild }),
   );
+  const designated = (id: string) =>
+    channels.find(
+      (c) =>
+        c.id === id &&
+        valid(id) &&
+        c.guild_id === guild &&
+        [0, 5].includes(c.type),
+    );
+  let channel: Channel;
+  const pinned = env.GENESIS_RULES_CHANNEL_ID?.trim();
+  if (pinned) {
+    const found = designated(pinned);
+    if (!found)
+      throw Error("Discord rules channel not available in live guild");
+    channel = found;
+  } else {
+    try {
+      channel = rulesChannel(channels, guild);
+    } catch (error) {
+      const server = await get("/guilds/" + guild).catch(() => null);
+      const official =
+        server?.id === guild &&
+        server.rules_channel_id &&
+        designated(server.rules_channel_id);
+      if (!official) throw error;
+      channel = official;
+    }
+  }
   const url = "https://discord.com/channels/" + guild + "/" + channel.id;
   const messages: Message[] = [];
   let more = false;

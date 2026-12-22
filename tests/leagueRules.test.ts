@@ -108,3 +108,28 @@ test("Saved rules retain searchable text and link to the message without expirin
   assert.doesNotMatch(JSON.stringify(saved), /private/);
   assert.match(live.posts[0].files[0].url, /private/);
 });
+test("A renamed Discord rules channel is resolved by its official designation in the same guild", async () => {
+  const data = [
+    { guild_id: guild },
+    [{ ...channel, name: "new-name", guild_id: undefined }],
+    { id: guild, rules_channel_id: channel.id },
+    [
+      {
+        type: 0,
+        id: guild,
+        channel_id: channel.id,
+        content: "League rules",
+        timestamp: "2026-12-20",
+      },
+    ],
+  ];
+  const result = await readRules(
+    { NODE_ENV: "test", DISCORD_CHANNEL_ID: guild, DISCORD_BOT_TOKEN: "test" },
+    async () => Response.json(data.shift()),
+  );
+  assert.ok(result.url.endsWith(channel.id));
+  assert.equal(
+    rulesChannel([{ ...channel, name: "📕︱ʀᴜʟᴇꜱ" }], guild).id,
+    channel.id,
+  );
+});

@@ -3353,8 +3353,11 @@ export default function SeasonRoomPage() {
       {playerView && <PlayerNav active="weekly" checkIn={`/season/room/${season.id}?view=player`} room />}
       <section className={playerView ? "gh-wrap pl-body" : "mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8"}>
         {genesis && <DashboardBar admin={showCommissionerControls} canManage={weekTools && isOwner} room={!playerView} />}
+        {playerView && weekTools && isOwner && (
+          <Link className="rt-owner-link" href="/commissioner#rta">Commissioner · Manage team RTA →</Link>
+        )}
         {genesis && showCommissionerControls && (
-          <details id="rta" className="rt-manage">
+          <details open id="rta" className="rt-manage">
             <summary>Manage RTA · Vacation · No response · CPU*</summary>
             <TeamReadiness room={seasonData} feed={feed} mine={myPlayer?.id} busy={isSaving}
               controls={{mark:hostSetPlayerReady,flag:togglePlayerFlag,cpu:toggleCpu}} message={message} />

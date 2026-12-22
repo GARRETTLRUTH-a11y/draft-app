@@ -1,0 +1,168 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TeamReadiness, useRtaFeed } from "@/components/hub/RtaBoard";
+import { genesisRoom } from "@/lib/genesisRelease";
+import type { SeasonPlayer } from "@/lib/season";
+import { supabase } from "@/lib/supabaseClient";
+import type { CheckInBoard, StatusField } from "@/lib/commissionerRta";
+
+async function request(path = "/api/genesis/checkins", edit?: object) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw Error("Sign in as commissioner.");
+  const response = await fetch(path, {
+    method: edit ? (path.endsWith("autopilot") ? "POST" : "PUT") : "GET",
+    headers: {
+      Authorization: "Bearer " + session.access_token,
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+    body: edit ? JSON.stringify(edit) : undefined,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 409
+        ? "The league changed. Check the latest status and try again."
+        : response.status === 403
+          ? "Sign in as the Genesis commissioner."
+          : "Could not verify the change. Refresh to check the current status.",
+    );
+  return response;
+}
+async function read(): Promise<CheckInBoard> {
+  return (await request()).json();
+}
+export function CheckIns() {
+  const [board, setBoard] = useState<CheckInBoard>();
+  const [busy, wait] = useState(false);
+  const [notice, tell] = useState("");
+  const [error, warn] = useState("");
+  const writing = useRef(false);
+  const generation = useRef(0);
+  const refresh = useCallback(async () => {
+    if (writing.current) return;
+    const id = ++generation.current;
+    try {
+      const next = await read();
+      if (id === generation.current) {
+        setBoard(next);
+        warn("");
+        tell("");
+      }
+    } catch {
+      if (id === generation.current)
+        warn("Unable to refresh check-ins. Sign in as commissioner and retry.");
+    }
+  }, []);
+  useEffect(() => {
+    const start = window.setTimeout(refresh, 0);
+    return () => clearTimeout(start);
+  }, [refresh]);
+  const room = board?.room;
+  const feed = useRtaFeed(
+    genesisRoom,
+    board?.version,
+    room?.seasonYear,
+    room?.currentWeek,
+    refresh,
+  );
+  async function change(
+    player: SeasonPlayer,
+    field: StatusField | "cpu",
+    enabled: boolean,
+  ) {
+    if (writing.current || !board || !room || !player.team) return;
+    const cpu = field === "cpu";
+    if (
+      cpu &&
+      !window.confirm(
+        enabled
+          ? "Set " +
+              player.team +
+              " to CPU* for this season? This removes the team from RTA, voids current and future ungraded PvP lines and releases pending stakes. Set autopilot on console separately."
+          : "Restore " +
+              player.team +
+              " as a user? Voided lines will stay void.",
+      )
+    )
+      return;
+    writing.current = true;
+    generation.current++;
+    wait(true);
+    warn("");
+    tell("");
+    try {
+      const response = await request(
+        cpu ? "/api/genesis/autopilot" : undefined,
+        {
+          player: player.id,
+          team: player.team,
+          version: board.version,
+          year: room.seasonYear,
+          stage: room.currentWeek,
+          field,
+          enabled,
+        },
+      );
+      const next: CheckInBoard = cpu ? await read() : await response.json();
+      setBoard(next);
+      const action =
+        field === "ready"
+          ? enabled
+            ? "RTA marked by commissioner"
+            : feed?.readyTeams.includes(player.team)
+              ? "RTA cleared · Still ready in game"
+              : "RTA cleared"
+          : (field === "cpu"
+              ? "CPU*"
+              : field === "onVacation"
+                ? "Vacation"
+                : "No response 24h+") + (enabled ? " enabled" : " cleared");
+      tell(player.team + " · " + action);
+    } catch (e) {
+      warn(
+        e instanceof Error && e.name === "Error"
+          ? e.message
+          : "Could not confirm the save. Check the board before retrying.",
+      );
+      try {
+        setBoard(await read());
+      } catch {
+        setBoard(undefined);
+      }
+    } finally {
+      writing.current = false;
+      wait(false);
+    }
+  }
+  return (
+    <section className="rt-console" aria-label="Commissioner RTA">
+      <div className="rt-feedback">
+        <span role={error ? "alert" : "status"}>
+          {busy
+            ? "Saving…"
+            : error ||
+              notice ||
+              (room ? "Commissioner · Team status" : "Loading team check-ins…")}
+        </span>
+        <button type="button" disabled={busy} onClick={() => void refresh()}>
+          Refresh ↻
+        </button>
+      </div>
+      {room && (
+        <TeamReadiness
+          room={room}
+          feed={feed}
+          busy={busy}
+          controls={{
+            mark: (p, value) => void change(p, "ready", value),
+            flag: (p, field) => void change(p, field, !p[field]),
+            cpu: (p, value) => void change(p, "cpu", value),
+          }}
+        />
+      )}
+    </section>
+  );
+}

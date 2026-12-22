@@ -1,5 +1,6 @@
 "use client";
-import {RosterPanel} from "./RosterPanel";
+import { CheckIns } from "./CheckIns";
+import { RosterPanel } from "./RosterPanel";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -7,14 +8,26 @@ import { DashboardBar } from "@/components/hub/DashboardBar";
 import { WeekPrep } from "./WeekPrep";
 
 export function OwnerWeek() {
-  const [mode,setMode]=useState("weekly");
-  const draft=mode==="draft";
-  useEffect(()=>{
-    const sync=()=>setMode(location.hash==="#coaches"?"coaches":location.hash==="#draft"?"draft":"weekly");
-    const id=setTimeout(sync,0);
-    window.addEventListener("hashchange",sync);
-    return ()=>{clearTimeout(id);window.removeEventListener("hashchange",sync)};
-  },[]);
+  const [mode, setMode] = useState("weekly");
+  const draft = mode === "draft";
+  useEffect(() => {
+    const sync = () =>
+      setMode(
+        location.hash === "#rta"
+          ? "rta"
+          : location.hash === "#coaches"
+            ? "coaches"
+            : location.hash === "#draft"
+              ? "draft"
+              : "weekly",
+      );
+    const id = setTimeout(sync, 0);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
   const [room, setRoom] = useState("");
   const [access, setAccess] = useState<
     "checking" | "owner" | "login" | "denied" | "error"
@@ -67,26 +80,46 @@ export function OwnerWeek() {
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {["Weekly tools","Coaches","Draft"].map((text,i)=>{
-             const key=["weekly","coaches","draft"][i];
-             return <button type="button" key={key} aria-pressed={mode===key} onClick={()=>{setMode(key);history.replaceState(null,"","#"+key)}}>{text}</button>
+          {["Weekly tools", "RTA", "Coaches", "Draft"].map((text, i) => {
+            const key = ["weekly", "rta", "coaches", "draft"][i];
+            return (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={mode === key}
+                onClick={() => {
+                  setMode(key);
+                  history.replaceState(null, "", "#" + key);
+                }}
+              >
+                {text}
+              </button>
+            );
           })}
         </div>
-        {mode==="coaches"&&<RosterPanel room={room}/>}
-        {mode==="weekly"&&<div>
-          <Link href={room+"#rta"} className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-amber-200">
-            <strong>Manage team RTA →</strong>
-            <span className="text-sm">Mark ready · Vacation · No response</span>
-          </Link>
-          <WeekPrep preview={false} />
-          <div className="gd-tools">
-            <h2>League management</h2>
-            <div>
-              <Link href={room}>Manage season &amp; RTA</Link>
-              <Link href={room + "#matchup-form"}>Manual line controls</Link>
+        {mode === "rta" && <CheckIns />}
+        {mode === "coaches" && <RosterPanel room={room} />}
+        {mode === "weekly" && (
+          <div>
+            <a
+              href="#rta"
+              className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-amber-200"
+            >
+              <strong>Manage team RTA →</strong>
+              <span className="text-sm">
+                Mark ready · Vacation · No response
+              </span>
+            </a>
+            <WeekPrep preview={false} />
+            <div className="gd-tools">
+              <h2>League management</h2>
+              <div>
+                <Link href={room}>Manage season</Link>
+                <Link href={room + "#matchup-form"}>Manual line controls</Link>
+              </div>
             </div>
           </div>
-        </div>}
+        )}
         <div hidden={!draft} className="gd-tools">
           <h2>Draft room</h2>
           <div>
@@ -104,7 +137,14 @@ export function OwnerWeek() {
       ) : access === "error" ? (
         "Unable to verify access. Refresh to retry."
       ) : access === "login" ? (
-        <Link className="gh-btn" href="/login?redirect=/commissioner">
+        <Link
+          className="gh-btn"
+          href={
+            mode === "rta"
+              ? "/login?redirect=%2Fcommissioner%23rta"
+              : "/login?redirect=/commissioner"
+          }
+        >
           Sign in as commissioner
         </Link>
       ) : (

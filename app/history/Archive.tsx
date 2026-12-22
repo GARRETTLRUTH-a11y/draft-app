@@ -113,6 +113,7 @@ function Feedback({ desk }: { desk: DeskHook }) {
   );
 }
 function Content({ item, view }: { item: Story; view: DeskView }) {
+  const files = view.files?.[item.source?.split("/").at(-1) || ""] || [];
   return (
     <>
       {item.kind === "graveyard" && (item.school || item.leftOn) && (
@@ -159,6 +160,17 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
         ) : (
           <p key={id}>Refresh to load the saved graphic.</p>
         ),
+      )}
+      {files.map((f, i) => (
+        <p key={f.url}>
+          <a href={f.url} download rel="noreferrer">
+            Download attachment {files.length > 1 ? i + 1 : ""} (
+            {f.ext.toUpperCase()}) ↓
+          </a>
+        </p>
+      ))}
+      {(item.missing || 0) > files.length && (
+        <p>See the original Discord post for the remaining attachment.</p>
       )}
       {item.source && (
         <a href={item.source} target="_blank" rel="noreferrer">
@@ -642,12 +654,6 @@ function Review({
         </details>
       )}
       {r.year && <p>{r.year}</p>}
-      {!!r.missing && (
-        <p role="alert">
-          Check the original Discord post for {r.missing} missing attachment
-          {r.missing === 1 ? "" : "s"}.
-        </p>
-      )}
       <Content item={r} view={view} />
       {obsolete && (
         <p role="alert">

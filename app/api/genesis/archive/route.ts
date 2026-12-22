@@ -8,7 +8,12 @@ import {
   Changed,
   type WeeklyNotice,
 } from "@/lib/historyDesk";
-import { loadDesk, saveDesk, signPhotos } from "@/lib/historyDeskStore";
+import {
+  loadDesk,
+  saveDesk,
+  signPhotos,
+  signFiles,
+} from "@/lib/historyDeskStore";
 import type { SeasonData } from "@/lib/season";
 import { thisWeek } from "@/lib/playerWeek";
 import { cpuMatch } from "@/lib/autopilot";
@@ -105,7 +110,7 @@ async function handle(request: Request, write: boolean) {
     }
     const view = visible(desk, actor);
     if (actor.owner) view.notices = weekly(room);
-    await signPhotos(db, view).catch(() => {});
+    await Promise.allSettled([signPhotos(db, view), signFiles(db, view)]);
     return reply(view);
   } catch (e) {
     if (e instanceof Invalid || e instanceof Changed)

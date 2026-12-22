@@ -80,3 +80,32 @@ export async function signPhotos(db: SupabaseClient, view: DeskView) {
     if (id && item.signedUrl) view.images[id] = item.signedUrl;
   }
 }
+
+// Only sign files from entries the current viewer can already read.
+export async function signFiles(db: SupabaseClient, view: DeskView) {
+  const allowed = new Set(
+    [...view.stories, ...view.queue]
+      .filter((s) => s.kind === "graveyard" && s.missing)
+      .map((s) => s.source?.split("/").at(-1))
+      .filter(Boolean),
+  );
+  if (!allowed.size) return;
+  const store = db.storage.from("genesis-history-files");
+  const { data } = await store.list("graveyard");
+  const paths = (data || [])
+    .filter(
+      (f) =>
+        /^\d{15,21}-\d{15,21}\.[a-z0-9]{2,5}$/.test(f.name) &&
+        allowed.has(f.name.split("-")[0]),
+    )
+    .map((f) => "graveyard/" + f.name);
+  if (!paths.length) return;
+  const signed = await store.createSignedUrls(paths, 1800, { download: true });
+  for (const item of signed.data || []) {
+    if (!item.path || !item.signedUrl || !paths.includes(item.path)) continue;
+    const message = item.path.split("/")[1].split("-")[0];
+    const ext = item.path.split(".").at(-1)!;
+    view.files ??= {};
+    (view.files[message] ??= []).push({ ext, url: item.signedUrl });
+  }
+}

@@ -1,6 +1,6 @@
-import { importHistory } from "./history-import.mjs";
+import { importHistory,preserveFiles } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
-import {loadDesk,signPhotos} from "../lib/historyDeskStore.ts";
+import {loadDesk,signPhotos,signFiles} from "../lib/historyDeskStore.ts";
 import {visible} from "../lib/historyDesk.ts";
 import { initializeBook } from "../lib/handbookStore.ts";
 import { writeFile } from "node:fs/promises";
@@ -45,9 +45,12 @@ export async function verifyMembers(env) {
   const ownerView=visible(archive,{owner:true,id:"review",name:""});
   const memberView=visible(archive,{owner:false,id:"review",name:""});
   if(memberView.queue.length||memberView.stories.length!==archive.published.length)throw Error("Archive review isolation failed");
+  await preserveFiles(admin,env,archive.requests).catch(()=>console.warn("Genesis archive file copy deferred"));
   await signPhotos(admin,ownerView);
+  await signFiles(admin,ownerView);
+  console.log("Genesis archive private files",Object.values(ownerView.files||{}).flat().length,"linked");
   console.log("Genesis archive verified",ownerView.queue.filter(r=>r.status==="pending").length,"pending",memberView.stories.length,"published",Object.keys(ownerView.images).length,"private photos");
-  console.log("Genesis archive imports",...["season","hall","graveyard"].map(kind=>[kind,archive.requests.filter(x=>x.kind===kind && x.source).length]),"missing photos",archive.requests.reduce((n,x)=>n+(x.missing||0),0));
+  console.log("Genesis archive imports",...["season","hall","graveyard"].map(kind=>[kind,archive.requests.filter(x=>x.kind===kind && x.source).length]),"missing attachments",archive.requests.reduce((n,x)=>n+Math.max(0,(x.missing||0)-(ownerView.files?.[x.source?.split("/").at(-1)]?.length||0)),0));
   const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
   await writeFile("lib/rule-index.json",JSON.stringify(handbook));
   console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");

@@ -169,7 +169,7 @@ test("Invalid data, unauthenticated calls and forged metadata", async () => {
   }
 });
 
-import { loadDesk } from "../lib/historyDeskStore";
+import { loadDesk, signFiles } from "../lib/historyDeskStore";
 import { identify } from "../scripts/history-import.mjs";
 test("Coach Graveyard uses a unique league channel and retains moderated departure fields", () => {
   const channel = {
@@ -263,4 +263,46 @@ test("Graveyard imports preserve earlier reviews, appear once and remain private
   );
   stored = apply(merged, admin, { action: "return", ids: [story.id] });
   assert.deepEqual(await loadDesk(db), JSON.parse(JSON.stringify(stored)));
+});
+
+test("Coach attachments are signed only for visible records", async () => {
+  const ids = ["111111111111111111", "222222222222222222"];
+  const rows = ids.map((id) => ({
+    id: "discord-" + id,
+    kind: "graveyard" as const,
+    author: "Editor",
+    created: "2026-01-01",
+    source: "https://discord.com/channels/123/456/" + id,
+    missing: 1,
+    ...submit.fields,
+    status: "pending" as const,
+  }));
+  const staged = { ...original, requests: rows };
+  const approved = apply(staged, admin, {
+    action: "approve",
+    ids: [rows[0].id],
+  });
+  const db = {
+    storage: {
+      from: () => ({
+        list: async () => ({
+          data: ids.map((id) => ({ name: id + "-555555555555555555.mp4" })),
+        }),
+        createSignedUrls: async (paths: string[]) => ({
+          data: paths.map((path) => ({
+            path,
+            signedUrl: "https://example.invalid/" + path,
+          })),
+        }),
+      }),
+    },
+  } as unknown as Parameters<typeof loadDesk>[0];
+  for (const [viewer, expected] of [
+    [admin, ids],
+    [coach, [ids[0]]],
+  ] as const) {
+    const view = visible(approved, viewer);
+    await signFiles(db, view);
+    assert.deepEqual(Object.keys(view.files || {}), expected);
+  }
 });

@@ -55,6 +55,7 @@ export type DeskView = {
   queue: Omit<Proposal, "user">[];
   notices: WeeklyNotice[];
   images: Record<string, string>;
+  files?: Record<string, { ext: string; url: string }[]>;
 };
 export class Invalid extends Error {}
 export class Changed extends Error {}

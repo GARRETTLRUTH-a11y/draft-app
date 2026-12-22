@@ -226,3 +226,88 @@ export async function importHistory(
     }
   }
 }
+
+// Archive files that aren't renderable gallery images separately. Use the
+// original message ID so already-reviewed snapshots never need rewriting.
+export async function preserveFiles(db, env, rows) {
+  const missing = rows.filter(
+    (r) => r.kind === "graveyard" && r.missing && r.source,
+  );
+  if (!missing.length) return;
+  const bucket = "genesis-history-files";
+  const max = 50 * 1024 * 1024;
+  if (!(await db.storage.getBucket(bucket)).data)
+    await db.storage.createBucket(bucket, {
+      public: false,
+      fileSizeLimit: max,
+      allowedMimeTypes: ["application/octet-stream"],
+    });
+  if ((await db.storage.getBucket(bucket)).data?.public !== false)
+    throw Error("Private file store unavailable");
+  const store = db.storage.from(bucket);
+  const existing = await store.list("graveyard");
+  if (existing.error) throw Error("Cannot verify archive files");
+  for (const r of missing) {
+    const match = r.source.match(
+      /^https:\/\/discord\.com\/channels\/(\d{15,21})\/(\d{15,21})\/(\d{15,21})$/,
+    );
+    if (!match || r.id !== "discord-" + match[3]) continue;
+    const [, guild, channel, id] = match;
+    if (
+      existing.data.filter((f) => f.name.startsWith(id + "-")).length >=
+      r.missing
+    )
+      continue;
+    const home = await get(env, "/channels/" + env.DISCORD_CHANNEL_ID.trim());
+    if (guild !== home.guild_id || guild === "1584385921405554800") continue;
+    const target = identify(
+      await get(env, "/guilds/" + guild + "/channels"),
+      guild,
+      "graveyard",
+    );
+    if (target?.id !== channel) continue;
+    const msg = await get(env, "/channels/" + channel + "/messages/" + id);
+    if (msg.id !== id || msg.channel_id !== channel) continue;
+    for (const a of msg.attachments || []) {
+      if (
+        !valid(a.id) ||
+        r.photos?.includes(a.id) ||
+        !a.url?.startsWith(
+          "https://cdn.discordapp.com/attachments/" +
+            channel +
+            "/" +
+            a.id +
+            "/",
+        )
+      )
+        continue;
+      const ext =
+        a.filename
+          ?.match(
+            /\.(pdf|txt|csv|md|xlsx|docx|mp4|webm|mov|mp3|m4a|wav|png|webp|jpe?g|avif|gif|heic)$/i,
+          )?.[1]
+          ?.toLowerCase() || "bin";
+      console.log("Genesis archive attachment", ext, a.size, "bytes");
+      if (!a.size || a.size > max) continue;
+      const response = await fetch(a.url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!response.ok) {
+        console.log("Genesis archive download unavailable", response.status);
+        continue;
+      }
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength !== a.size) continue;
+      const saved = await store.upload(
+        "graveyard/" + id + "-" + a.id + "." + ext,
+        Buffer.from(bytes),
+        { contentType: "application/octet-stream", upsert: false },
+      );
+      console.log(
+        "Genesis archive file copy",
+        saved.error?.statusCode || "saved",
+      );
+    }
+  }
+}

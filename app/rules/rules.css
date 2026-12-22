@@ -195,3 +195,17 @@
     display: none;
   }
 }
+.rb-archive {
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--gold);
+  background: #211d16;
+  color: #f5ebd6;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.rb-archive strong {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 4px;
+}

@@ -1,7 +1,10 @@
+import { getCache } from "@vercel/functions";
 import index from "@/lib/rule-index.json";
 import { memberAccess } from "@/lib/memberAccess";
 import {
   attachText,
+  archiveRules,
+  historicalRules,
   readRules,
   type RulesFeed,
   type RuleArchive,
@@ -15,13 +18,35 @@ const reply = (body: object, status = 200) =>
     headers: { "Cache-Control": "private, no-store" },
   });
 const archive: Partial<RuleArchive> = index;
-type Edition = RulesFeed & { savedAt?: string };
+type Edition = RulesFeed & { savedAt?: string; historical?: string };
 let cache: { until: number; feed: Edition } | undefined;
 let pending: Promise<Edition> | undefined;
 let last: Edition | undefined = archive.book && {
   ...archive.book,
   savedAt: archive.savedAt,
 };
+
+const key = [
+  "genesis-rules-v1",
+  process.env.GENESIS_ROOM_ID,
+  process.env.DISCORD_CHANNEL_ID,
+  process.env.GENESIS_RULES_CHANNEL_ID,
+].join("/");
+async function savedEdition() {
+  try {
+    const prior = (await getCache().get(key)) as RuleArchive | undefined;
+    if (
+      prior?.savedAt &&
+      (!last?.savedAt || prior.savedAt > last.savedAt) &&
+      chapters(prior.book).length
+    ) {
+      last = { ...prior.book, savedAt: prior.savedAt };
+    }
+  } catch {
+    /* Use the copy packaged at build when cache is unavailable. */
+  }
+  return last ?? historicalRules(process.env.GENESIS_ARCHIVED_RULES);
+}
 
 async function refresh(): Promise<Edition> {
   try {
@@ -30,14 +55,21 @@ async function refresh(): Promise<Edition> {
       source,
       source.url === archive.book?.url ? (archive.transcripts ?? {}) : {},
     );
-    if (!chapters(feed).length && last) throw Error("Empty rules");
-    last = { ...feed, savedAt: new Date().toISOString() };
+    if (!chapters(feed).length) return (await savedEdition()) ?? feed;
+    const saved = archiveRules(feed, {});
+    last = { ...saved.book, savedAt: saved.savedAt };
+    try {
+      await getCache().set(key, saved, { ttl: 86400 * 30 });
+    } catch {
+      /* Live reads work even if cache writes are unavailable. */
+    }
     cache = { feed, until: Date.now() + 60000 };
     return feed;
   } catch {
-    if (!last) throw Error("Rules unavailable");
-    cache = { feed: last, until: Date.now() + 15000 };
-    return last;
+    const feed = await savedEdition();
+    if (!feed) throw Error("Rules unavailable");
+    cache = { feed, until: Date.now() + 15000 };
+    return feed;
   }
 }
 

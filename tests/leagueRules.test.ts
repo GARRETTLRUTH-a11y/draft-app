@@ -133,3 +133,20 @@ test("A renamed Discord rules channel is resolved by its official designation in
     channel.id,
   );
 });
+
+import { historicalRules } from "../lib/leagueRules";
+import { chapters } from "../lib/rulebook";
+test("Poster fallback stays labeled as historical and has no fake Discord links", () => {
+  assert.equal(historicalRules("bad"), undefined);
+  assert.equal(historicalRules("{}"), undefined);
+  const old = historicalRules(
+    JSON.stringify({
+      title: "Earlier season",
+      date: "2025-10-07",
+      text: "## Gameplay\nTest policy.",
+    }),
+  )!;
+  assert.equal(old.historical, "Earlier season");
+  assert.equal(old.url, "");
+  assert.equal(chapters(old)[0].rules[0].body, "Test policy.");
+});

@@ -237,3 +237,39 @@ export function archiveRules(
     },
   };
 }
+
+// Historical graphics are a last resort. They must never be labeled as a
+// current Discord edition or be written into the last-known-good cache.
+export function historicalRules(raw?: string) {
+  if (!raw) return;
+  try {
+    const { title, date, text } = JSON.parse(raw);
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof text !== "string" ||
+      !text.trim() ||
+      !/^\d{4}-\d\d-\d\d$/.test(date)
+    )
+      return;
+    const updated = new Date(date + "T12:00:00Z").toISOString();
+    return {
+      historical: title,
+      url: "",
+      more: false,
+      posts: [
+        {
+          id: "archive",
+          text,
+          files: [],
+          url: "",
+          pinned: false,
+          updated,
+          embeddedImage: false,
+        },
+      ],
+    } satisfies RulesFeed & { historical: string };
+  } catch {
+    return;
+  }
+}

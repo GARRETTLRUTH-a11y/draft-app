@@ -29,7 +29,7 @@ function inline(s: string, q: string) {
 }
 export function Rules() {
   const { result, error, busy, login, refresh } = useCommissionerFeed<
-    RulesFeed & { savedAt?: string }
+    RulesFeed & { savedAt?: string; historical?: string }
   >("/api/genesis/rules");
   const [query, type] = useState(""),
     [section, select] = useState("");
@@ -47,7 +47,7 @@ export function Rules() {
       <header>
         <div className="gh-kicker">Genesis Dynasty · League handbook</div>
         <h1>Rulebook</h1>
-        {result && (
+        {result?.url && (
           <a href={result.url} target="_blank" rel="noreferrer">
             Discord #rules ↗
           </a>
@@ -65,6 +65,14 @@ export function Rules() {
         <p>Reading #rules…</p>
       ) : (
         <>
+          {result.historical && (
+            <div className="rb-archive" role="status">
+              <strong>Archive · {result.historical}</strong>
+              The current Discord rulebook is unavailable. These older rules are
+              for reference only. Check with the commissioner for current
+              rulings.
+            </div>
+          )}
           {result.savedAt && (
             <p role="status" className="rb-note">
               Discord refresh unavailable. Showing the copy saved{" "}
@@ -135,10 +143,10 @@ export function Rules() {
                       originals below.
                     </p>
                   )}
-                  {originals.map((f) => (
+                  {originals.map((f, i) => (
                     <a
                       className="rule-file"
-                      key={f.url}
+                      key={f.url + i}
                       target="_blank"
                       rel="noreferrer"
                       href={f.url}
@@ -186,12 +194,25 @@ export function Rules() {
                               Original graphic ↗
                             </a>
                           )}
-                          <a href={r.post.url} target="_blank" rel="noreferrer">
-                            Discord ↗
-                          </a>
+                          {result.historical ? (
+                            <span>Archive · {result.historical}</span>
+                          ) : (
+                            <a
+                              href={r.post.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Discord ↗
+                            </a>
+                          )}
                           {new Date(r.post.updated).toLocaleDateString(
                             "en-US",
-                            { month: "short", day: "numeric", year: "numeric" },
+                            {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                              ...(result.historical ? { timeZone: "UTC" } : {}),
+                            },
                           )}
                         </footer>
                       </div>

@@ -33,7 +33,18 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
-  await readRules(env).then(async (feed)=>{const {posts,more}=feed;console.log("Genesis rules check",JSON.stringify({posts:posts.length,text:posts.filter(p=>p.text).length,files:posts.flatMap(p=>p.files).length,pinned:posts.filter(p=>p.pinned).length,more}));await indexRules(feed)}).catch(()=>console.warn("Genesis rules check unavailable"));
+  for (let attempt=0;attempt<2;attempt++) {
+    try {
+      const feed = await readRules(env);
+      console.log("Genesis rules check", feed.posts.length,"posts");
+      await indexRules(feed);
+      break;
+    } catch(error) {
+      const safe=/^(Discord |No unique rules|No readable rules|No searchable rules|Missing guild|Unexpected rules)/.test(error.message);
+      console.warn("Genesis rules check unavailable",safe?error.message:error.name);
+      if (!attempt) await new Promise(resolve=>setTimeout(resolve,1800));
+    }
+  }
   const directory = await liveDirectory(admin,room).catch(()=>null);
   if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
   else console.warn("Genesis member contacts unavailable");

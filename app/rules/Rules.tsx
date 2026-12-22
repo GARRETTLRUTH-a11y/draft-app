@@ -28,8 +28,9 @@ function inline(s: string, q: string) {
     });
 }
 export function Rules() {
-  const { result, error, busy, login, refresh } =
-    useCommissionerFeed<RulesFeed>("/api/genesis/rules");
+  const { result, error, busy, login, refresh } = useCommissionerFeed<
+    RulesFeed & { savedAt?: string }
+  >("/api/genesis/rules");
   const [query, type] = useState(""),
     [section, select] = useState("");
   const all = result ? chapters(result) : [];
@@ -64,6 +65,12 @@ export function Rules() {
         <p>Reading #rules…</p>
       ) : (
         <>
+          {result.savedAt && (
+            <p role="status" className="rb-note">
+              Discord refresh unavailable. Showing the copy saved{" "}
+              {new Date(result.savedAt).toLocaleString()}.
+            </p>
+          )}
           <div className="rule-tools">
             <input
               type="search"

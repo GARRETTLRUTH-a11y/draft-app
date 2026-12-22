@@ -1,6 +1,8 @@
 import { createWorker, PSM } from "tesseract.js";
 import sharp from "sharp";
 import eng from "@tesseract.js-data/eng";
+import { archiveRules } from "../lib/leagueRules.ts";
+import { chapters } from "../lib/rulebook.ts";
 import { writeFile } from "node:fs/promises";
 
 // Keep the bot token out of CDN requests. Store only the attachment path and
@@ -39,10 +41,30 @@ export async function scanner() {
     gzip: true,
   });
 }
-export async function indexRules({ posts }) {
+export async function indexRules(feed) {
+  const index = {};
+  try {
+    await scanFiles(feed.posts, index);
+  } catch {
+    console.warn("Rulebook image scan interrupted");
+  }
+  const snapshot = archiveRules(feed, index);
+  const sections = chapters(snapshot.book);
+  const count = sections.reduce((sum, c) => sum + c.rules.length, 0);
+  if (!count) throw Error("No searchable rules");
+  await writeFile("lib/rule-index.json", JSON.stringify(snapshot));
+  console.log(
+    "Rulebook saved",
+    count,
+    "entries in",
+    sections.length,
+    "sections",
+  );
+}
+async function scanFiles(posts, index) {
   const files = posts.flatMap((p) => p.files).filter((f) => f.image);
   if (!files.length) return;
-  const index = {};
+
   const worker = await scanner();
   try {
     for (const file of files.slice(0, 12)) {
@@ -89,7 +111,7 @@ export async function indexRules({ posts }) {
   } finally {
     await worker.terminate();
   }
-  await writeFile("lib/rule-index.json", JSON.stringify(index));
+
   console.log(
     "Rulebook indexed",
     Object.keys(index).length,

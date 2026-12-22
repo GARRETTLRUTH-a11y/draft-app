@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readRules, rulesChannel } from "../lib/leagueRules";
+import { readRules, rulesChannel, archiveRules } from "../lib/leagueRules";
 import { GET } from "../app/api/genesis/rules/route";
 const guild = "123456789012345678";
 const channel = {
@@ -65,4 +65,46 @@ test("Read-only rules sync preserves order and attachments without sharing autho
   );
   assert.equal(feed.posts[1].files[0].image, true);
   assert.doesNotMatch(JSON.stringify(feed), /private/);
+});
+test("Saved rules retain searchable text and link to the message without expiring CDN credentials", async () => {
+  const responses = [
+    { guild_id: guild },
+    [{ ...channel, name: "📚︱Ｒｕｌｅｓ" }],
+    [
+      {
+        type: 0,
+        channel_id: channel.id,
+        id: guild,
+        content: "Away team streams.",
+        timestamp: "2026-12-20",
+        attachments: [
+          {
+            filename: "a.png",
+            url: "https://cdn.discordapp.com/attachments/123/456/a.png?ex=private",
+            content_type: "image/png",
+          },
+        ],
+      },
+    ],
+  ];
+  let tries = 0;
+  const live = await readRules(
+    { NODE_ENV: "test", DISCORD_CHANNEL_ID: guild, DISCORD_BOT_TOKEN: "test" },
+    async () => {
+      if (!tries++)
+        return new Response(null, {
+          status: 429,
+          headers: { "retry-after": "0" },
+        });
+      return Response.json(responses.shift());
+    },
+  );
+  const saved = archiveRules(live, {
+    "/attachments/123/456/a.png": "Gameplay rules",
+  });
+  assert.equal(tries, 4);
+  assert.equal(saved.book.posts[0].files[0].transcript, "Gameplay rules");
+  assert.equal(saved.book.posts[0].files[0].url, live.posts[0].url);
+  assert.doesNotMatch(JSON.stringify(saved), /private/);
+  assert.match(live.posts[0].files[0].url, /private/);
 });

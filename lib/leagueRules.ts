@@ -22,7 +22,10 @@ export function rulesChannel(channels: Channel[], guild: string) {
     (c) => [0, 5].includes(c.type) && c.guild_id === guild && valid(c.id),
   );
   const normalized = (c: Channel) =>
-    c.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    c.name
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
   const exact = options.filter((c) => normalized(c) === "rules");
   const matches = exact.length
     ? exact
@@ -32,9 +35,23 @@ export function rulesChannel(channels: Channel[], guild: string) {
           "genesisrules",
           "rulesandregulations",
           "dynastyrules",
+          "rulebook",
+          "leaguerulebook",
+          "genesisrulebook",
+          "rulesandsettings",
+          "rulesinfo",
+          "rulesandinfo",
+          "cfbrules",
+          "genesisdynastyrules",
         ].includes(normalized(c)),
       );
-  if (matches.length !== 1) throw Error("No unique rules channel");
+  if (matches.length !== 1) {
+    const candidates = options
+      .map(normalized)
+      .filter((n) => n.includes("rule"))
+      .slice(0, 6);
+    throw Error("No unique rules channel (" + candidates.join(", ") + ")");
+  }
   return matches[0];
 }
 export async function readRules(env = process.env, request = fetch) {
@@ -42,14 +59,34 @@ export async function readRules(env = process.env, request = fetch) {
   const token = env.DISCORD_BOT_TOKEN?.trim();
   if (!valid(parent) || !token) throw Error("Discord configuration");
   async function get(path: string) {
-    const r = await request("https://discord.com/api/v10" + path, {
-      headers: { Authorization: "Bot " + token },
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(6500),
-    });
-    if (!r.ok) throw Error("Discord " + r.status);
-    return r.json();
+    for (let attempt = 0; ; attempt++) {
+      const r = await request("https://discord.com/api/v10" + path, {
+        headers: { Authorization: "Bot " + token },
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(6500),
+      });
+      if (attempt === 0 && (r.status === 429 || r.status >= 500)) {
+        const wait = Number(r.headers.get("retry-after") || 1);
+        if (wait >= 0 && wait <= 3) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, wait * 1000 + 150),
+          );
+          continue;
+        }
+      }
+      if (!r.ok)
+        throw Error(
+          "Discord " +
+            r.status +
+            (path.includes("messages")
+              ? " reading messages"
+              : path.includes("guilds")
+                ? " listing channels"
+                : " reading server"),
+        );
+      return r.json();
+    }
   }
   const guild = (await get("/channels/" + parent)).guild_id;
   if (!valid(guild)) throw Error("Missing guild");
@@ -119,3 +156,43 @@ export async function readRules(env = process.env, request = fetch) {
   return { url, posts, more };
 }
 export type RulesFeed = Awaited<ReturnType<typeof readRules>>;
+
+export type RuleArchive = {
+  savedAt: string;
+  book: RulesFeed;
+  transcripts: Record<string, string>;
+};
+export function attachText(
+  source: RulesFeed,
+  transcripts: Record<string, string>,
+): RulesFeed {
+  return {
+    ...source,
+    posts: source.posts.map((p) => ({
+      ...p,
+      files: p.files.map((f) => ({
+        ...f,
+        transcript: transcripts[new URL(f.url).pathname] || f.transcript,
+      })),
+    })),
+  };
+}
+// Expiring CDN links are only for the live view. Saved files point back to
+// the original Discord message so members can still check the wording.
+export function archiveRules(
+  source: RulesFeed,
+  transcripts: Record<string, string>,
+): RuleArchive {
+  const feed = attachText(source, transcripts);
+  return {
+    savedAt: new Date().toISOString(),
+    transcripts,
+    book: {
+      ...feed,
+      posts: feed.posts.map((p) => ({
+        ...p,
+        files: p.files.map((f) => ({ ...f, url: p.url })),
+      })),
+    },
+  };
+}

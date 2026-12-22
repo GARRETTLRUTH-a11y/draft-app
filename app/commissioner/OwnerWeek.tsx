@@ -1,3 +1,4 @@
+import { Rulings } from "./Rulings";
 "use client";
 import { useInbox, Inbox } from "../history/Archive";
 import { remember, remembered, modeTab } from "@/lib/dashboardMode";
@@ -93,11 +94,12 @@ export function OwnerWeek() {
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {["Weekly tools", "Inbox", "RTA", "Coaches", "Rules", "Draft"].map(
+          {["Weekly tools", "Inbox", "Rulings", "RTA", "Coaches", "Rules", "Draft"].map(
             (text, i) => {
               const key = [
                 "weekly",
                 "inbox",
+                "rulings",
                 "rta",
                 "coaches",
                 "rules",
@@ -125,6 +127,7 @@ export function OwnerWeek() {
           )}
         </div>
         {mode === "inbox" && <Inbox desk={desk} />}
+        {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
         {mode === "rta" && <CheckIns />}
         {visitedRules && (
           <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
@@ -152,6 +155,7 @@ export function OwnerWeek() {
                 <a href="/history#season-summary">Season Summary</a>
                 <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
                 <a href="/history#coach-graveyard">Coach Graveyard</a>
+                <a href="#rulings">Disconnect / Commissioner ruling</a>
                 <a href={room + "#extension"}>Extensions</a>
                 <a href={room + "#matchup-form"}>Lines & threads</a>
               </div>

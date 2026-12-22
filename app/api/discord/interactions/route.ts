@@ -1,3 +1,4 @@
+import { reportDisconnect } from "@/lib/ruleGame";
 import { postReady } from "@/lib/readyNotice";
 import { cpuAt } from "@/lib/autopilot";
 import { handleKickoff } from "@/lib/kickoffBot";
@@ -1449,6 +1450,12 @@ export async function POST(request: Request) {
         game.homeTeam !== resolved.matchup.homeTeam
       )
         return ephemeral("The matchup changed. Refresh the game thread.");
+      if (action === "report") {
+        const hold = reportDisconnect(row.season_data,game);
+        if (!hold) return ephemeral("This game already has a report or final. Contact the commissioner for review.");
+        if (!(await replaceGameRoom(admin,row,hold))) return ephemeral("Game changed. Check the thread and try again.");
+        return ephemeral("Disconnect reported to the commissioner inbox. Picks are locked and grading is paused. Please share proof in this thread.");
+      }
       const next = respondToPrompt(
         row.season_data,
         game,

@@ -298,7 +298,7 @@ function Scores({ games }: { games: Result[] }) {
         {[...games].reverse().map((g, i) => (
           <div key={i}>
             <small>
-              {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"} · {g.source}
+              {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}{g.ruling?" * "+g.ruling:""} · {g.source}
             </small>
             {[g.a, g.b]
               .sort((a, b) => b.score - a.score)

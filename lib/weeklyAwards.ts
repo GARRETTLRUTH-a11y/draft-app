@@ -1,3 +1,4 @@
+import {findRuling} from "./rulings";
 import { cpuAt } from "./autopilot";
 import type { Game, GameSide } from "cfb27-dynasty";
 import { teamKey, weekNumber, ReviewError } from "./dynasty";
@@ -223,6 +224,8 @@ export async function readWeeklyAwards(
       ![g.home, g.away].some((s) => cpuAt(room, s.team, week + 1))
         ? pvp
         : cpu;
+    const ruling=findRuling(room,season,week,g.away.team,g.home.team);
+    if(ruling?.ruling?.kind==="accept"){group.voided++;continue;}
     const eligible = new Map<number, string>();
     const human = (s: GameSide) =>
       !cpuAt(room, s.team, week + 1) &&

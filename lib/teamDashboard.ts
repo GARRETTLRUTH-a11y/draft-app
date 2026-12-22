@@ -1,3 +1,4 @@
+import { findRuling, officialScore, pendingRuling } from "./rulings";
 import { cpuAt } from "./autopilot";
 import type { Game, Standing } from "cfb27-dynasty";
 import { ReviewError, teamKey, weekNumber } from "./dynasty";
@@ -23,7 +24,10 @@ function describe(s: Standing) {
 // The legacy room can be a week behind. Use one version of the EA season for
 // the record, the current matchup and the scores, without projecting advances.
 export function buildTeams(
-  room: Pick<SeasonData, "seasonYear" | "players" | "cpuTerms">,
+  room: Pick<
+    SeasonData,
+    "seasonYear" | "players" | "cpuTerms" | "genesisPicks"
+  >,
   snapshot: Snapshot,
   expected: number,
   now = Date.now(),
@@ -120,10 +124,25 @@ export function buildTeams(
         if (seen.has(g.key)) return [];
         seen.add(g.key);
         const number = weekNumber(g.displayed_week, season);
-        const score =
-          g.played &&
-          [us.score, them.score].every((n) => Number.isInteger(n) && n >= 0) &&
-          us.score !== them.score
+        const decision =
+          number === null
+            ? undefined
+            : findRuling(room, season, number, us.team, them.team);
+        const approved: { away: number; home: number } | undefined =
+          officialScore(decision, us.team);
+        const held: boolean = !!decision && pendingRuling(decision);
+        const score = approved
+          ? {
+              won: approved.away > approved.home,
+              us: approved.away,
+              them: approved.home,
+            }
+          : !held &&
+              g.played &&
+              [us.score, them.score].every(
+                (n) => Number.isInteger(n) && n >= 0,
+              ) &&
+              us.score !== them.score
             ? { won: us.score > them.score, us: us.score, them: them.score }
             : null;
         const other = names.get(teamKey(them.team));
@@ -154,7 +173,7 @@ export function buildTeams(
                   : them.user_id === -1
                     ? "CPU"
                     : "User",
-            played: g.played,
+            played: !!approved || (!held && g.played),
             score,
           },
         ];

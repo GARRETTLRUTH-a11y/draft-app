@@ -122,6 +122,7 @@ async function reportData(
             m.awayLine,
             m.finalAwayScore,
             m.finalHomeScore,
+            m.ruling,
             m.scheduledKickoffAt,
             m.neutral,
           ]),

@@ -434,6 +434,14 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.equal((await send(3, { custom_id: resume }, guild)).type, 7);
   assert.equal(live().watch?.delayed, false);
   assert.match((await send(3, pause, guild)).data.content, /no longer active/);
+  const report = {custom_id:paused.data.components[0].components.find((b:{label:string})=>b.label==="Report disconnect").custom_id};
+  assert.match((await send(3,report,"999")).data.content,/Genesis game thread/);
+  assert.match((await send(3,report,guild)).data.content,/grading is paused/);
+  assert.equal(live().ruling?.kind,"reported");
+  assert.equal(live().status,"locked");
+  assert.deepEqual(live().picks,tickets);
+  assert.match((await send(3,report,guild)).data.content,/already has/);
+  assert.match((await send(3,{custom_id:resume},guild)).data.content,/no longer active/);
   assert.equal(posts, 1);
   assert.deepEqual(unknown, []);
 });

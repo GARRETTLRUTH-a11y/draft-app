@@ -67,7 +67,7 @@ export type GenesisHistory = {
 };
 
 export type GenesisPickSide = "away" | "home";
-export type GenesisVoidReason = "auto_sim" | "force_win";
+export type GenesisVoidReason = "auto_sim" | "force_win" | "forfeit" | "void";
 
 export type GenesisPick = {
   editedAt?: string;
@@ -85,6 +85,8 @@ export type GenesisPick = {
 };
 
 export type GenesisPickMatchup = {
+  ruling?: import("./rulings").Ruling;
+  previousRulings?: import("./rulings").Ruling[];
   cpuOnly?: boolean;
   forecast?: import("./gameDay").Forecast;
   watch?: import("./pvpWatch").Watch;

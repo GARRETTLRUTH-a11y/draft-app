@@ -358,6 +358,13 @@ function Board({
         <p>{error || "Checking season results…"}</p>
       ) : (
         <>
+          {history.rulings?.filter(r=>!year||String(r.year)===year).filter(r=>[r.away,r.home,r.note,r.decision].join(" ").toLowerCase().includes(query.trim().toLowerCase())).map(r=><article className="ar-panel" key={r.at+r.away}>
+             <div className="ar-eyebrow">* Commissioner ruling · {r.year} · Week {r.week}</div>
+             <h3>{r.away} at {r.home} · {r.decision}</h3>
+             <strong>Genesis · {r.result}</strong><p>EA · {r.ea}</p>
+             <p>{[r.quarter,r.clock,r.note].filter(Boolean).join(" · ")}</p>
+             {r.stream&&<a href={r.stream} target="_blank" rel="noreferrer">View stream ↗</a>}
+          </article>)}
           <p>
             {games.length} recorded finals
             {!history.fresh || history.missing.length
@@ -367,7 +374,7 @@ function Board({
           {games.slice(0, limit).map((g, i) => (
             <div className="ar-game" key={i}>
               <small>
-                {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}
+                {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}{g.ruling?" * "+g.ruling:""}
               </small>
               {[g.a, g.b].map((t) => (
                 <div className="ar-row" key={t.team}>

@@ -96,7 +96,7 @@ export function schedule(
       id = key(away, home);
     const game = rows.get(id);
     const final =
-      m.status === "settled" &&
+      m.ruling && m.status === "locked" ? null : m.status === "settled" &&
       m.finalAwayScore != null &&
       m.finalHomeScore != null
         ? m.finalAwayScore + "–" + m.finalHomeScore

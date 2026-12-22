@@ -1,3 +1,5 @@
+import { lineWeek } from "./modelReport";
+import { decisions, findRuling, officialScore, pendingRuling } from "./rulings";
 import { previousCoach } from "./coachAt";
 import { cpuAt } from "./autopilot";
 import { teamKey, weekNumber, ReviewError } from "./dynasty";
@@ -78,12 +80,15 @@ export function leagueHistory(
     superseded: 0,
   };
   const voided = (room.genesisPicks?.matchups ?? []).filter(
-    (m) => !m.cpuOnly && m.status === "voided",
+    (m) => !m.cpuOnly && m.status === "voided" && !m.ruling?.winner,
   );
   const apiYears = new Set(archive.seasons.map((s) => s.year));
   const candidates: Result[] = [];
   const add = (g: Result) => {
     const k = pair(g.a.team, g.b.team);
+    const decision = findRuling(room, g.year, g.order, g.a.team, g.b.team);
+    if (decision && pendingRuling(decision)) return;
+    if (decision?.ruling?.winner && !g.awarded) return;
     if (
       !teamKey(g.a.team) ||
       !teamKey(g.b.team) ||
@@ -142,10 +147,23 @@ export function leagueHistory(
       };
     };
     for (const g of s.schedule.data) {
-      if (!g.played || g.season !== yr || g.kind === "cpu_vs_cpu") continue;
+      if (g.season !== yr || g.kind === "cpu_vs_cpu") continue;
       const w = order(g.displayed_week, yr) ?? order(g.bowl_name || "", yr);
       if (w === null || (yr === season && week !== null && w > week)) continue;
+      const match = findRuling(room, yr, w, g.away.team, g.home.team);
+      const approved = officialScore(match, g.away.team);
+      const ruling = match?.ruling;
+      const awarded = !!ruling?.winner;
+      if (!g.played && !approved) continue;
       if (
+        awarded &&
+        teamKey(ruling!.winner) !==
+          teamKey(g.away.score > g.home.score ? g.away.team : g.home.team)
+      )
+        continue;
+      if (
+        !approved &&
+        !awarded &&
         yr === season &&
         currentGames &&
         !currentGames.some(
@@ -160,6 +178,10 @@ export function leagueHistory(
         continue;
       const a = side(g.away),
         b = side(g.home);
+      if (approved) {
+        a.score = approved.away;
+        b.score = approved.home;
+      }
       for (const side of [a, b]) {
         const prior = previousCoach(room, side.team, yr, w);
         if (prior !== undefined && side.human) {
@@ -191,6 +213,23 @@ export function leagueHistory(
         b,
         pvp: a.human && b.human,
         source: "Dynasty",
+        ...(ruling
+          ? {
+              awarded,
+              ruling:
+                decisions[ruling.kind] +
+                " · EA " +
+                (g.played
+                  ? g.away.team +
+                    " " +
+                    g.away.score +
+                    "–" +
+                    g.home.score +
+                    " " +
+                    g.home.team
+                  : "pending"),
+            }
+          : {}),
       });
     }
   }
@@ -389,6 +428,54 @@ export function leagueHistory(
     syncedAt,
     fresh,
     schools: teams.length,
+    rulings: (room.genesisPicks?.matchups || []).flatMap((m) => {
+      const r = m.ruling;
+      if (!r || pendingRuling(m)) return [];
+      const w = lineWeek(m);
+      const game = archive.seasons
+        .find((s) => s.year === m.seasonYear)
+        ?.schedule.data.find(
+          (g) =>
+            g.played &&
+            order(g.displayed_week, m.seasonYear) === w &&
+            pair(g.away.team, g.home.team) === pair(m.awayTeam, m.homeTeam),
+        );
+      const score = officialScore(m, m.awayTeam);
+      return [
+        {
+          year: m.seasonYear,
+          week: w,
+          away: m.awayTeam,
+          home: m.homeTeam,
+          decision: decisions[r.kind],
+          note: r.note,
+          clock: r.clock,
+          quarter: r.quarter,
+          stream: r.stream,
+          at: r.at,
+          result: score
+            ? m.awayTeam +
+              " " +
+              score.away +
+              "–" +
+              score.home +
+              " " +
+              m.homeTeam
+            : r.winner
+              ? r.winner + " wins · bets void"
+              : "Game voided",
+          ea: game
+            ? game.away.team +
+              " " +
+              game.away.score +
+              "–" +
+              game.home.score +
+              " " +
+              game.home.team
+            : "Pending",
+        },
+      ];
+    }),
     games,
     titles,
     awards,

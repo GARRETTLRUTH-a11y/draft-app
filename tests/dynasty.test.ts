@@ -3717,3 +3717,159 @@ test("A failed RTA post is retried only for a saved, active check-in", async () 
   );
   assert.equal(out.length, 1);
 });
+
+import { ruleGame, reportDisconnect, InvalidRuling } from "../lib/ruleGame";
+import { techRuling } from "../lib/techRuling";
+import { lineEvidence } from "../lib/lineForm";
+import {
+  settleGenesisMatchupByScore,
+  voidGenesisMatchup,
+  buildGenesisMatchupComponents,
+} from "../lib/genesisPicks";
+import { genesisRoom as liveRoom } from "../lib/genesisRelease";
+test("Disconnect holds persist through sync and stale forms. Replay completion requires commissioner approval", () => {
+  const { room, game, now } = gameWatch();
+  const held = reportDisconnect(room, game, stamp)!;
+  const m = held.genesisPicks!.matchups[0];
+  assert.equal(m.status, "locked");
+  assert.equal(reportDisconnect(held, m), null);
+  assert.equal(
+    advanceWatch(held, m, now, null, {
+      key: 4,
+      away: 52,
+      home: 7,
+      updated: now,
+    }),
+    held,
+  );
+  assert.ok("error" in settleGenesisMatchupByScore(held, m.id, 52, 7));
+  assert.ok("error" in voidGenesisMatchup(held, m.id, "force_win"));
+  assert.ok(
+    buildGenesisMatchupComponents(liveRoom, game)[0].components.some(
+      (c) => c.label === "Report disconnect",
+    ),
+  );
+  const input = {
+    id: m.id,
+    note: "Game disconnected",
+    kind: "replay" as const,
+  };
+  const retry = ruleGame(held, input);
+  const replay = ruleGame(retry, {
+    ...input,
+    kind: "played",
+    away: 14,
+    home: 24,
+  });
+  assert.equal(replay.genesisPicks!.matchups[0].ruling?.kind, "played");
+  assert.equal(replay.genesisPicks!.matchups[0].previousRulings?.length, 2);
+  assert.deepEqual(replay.genesisPicks!.matchups[0].picks, game.picks);
+  assert.throws(
+    () => ruleGame(replay, { ...input, kind: "void" }),
+    InvalidRuling,
+  );
+  for (const kind of ["force", "forfeit", "void"] as const) {
+    const result = ruleGame(held, { ...input, kind, winner: game.homeTeam });
+    const final = result.genesisPicks!.matchups[0];
+    assert.equal(final.status, "voided");
+    assert.equal(
+      final.ruling?.winner,
+      kind === "void" ? undefined : game.homeTeam,
+    );
+    assert.equal(lineEvidence(result, undefined, 1).games.length, 0);
+  }
+  assert.throws(
+    () => ruleGame(held, { ...input, kind: "force", winner: "Wrong" }),
+    InvalidRuling,
+  );
+  assert.throws(
+    () => ruleGame(held, { ...input, clock: "7:89", quarter: "Q2" }),
+    InvalidRuling,
+  );
+  assert.throws(
+    () =>
+      ruleGame(held, { ...input, stream: "https://twitch.tv.example.org/x" }),
+    InvalidRuling,
+  );
+});
+test("Commissioner score supersedes a different EA result once, carries half line weight and is marked in SportsCenter", () => {
+  const { room, game, league, now, snap } = gameWatch();
+  const accepted = ruleGame(room, {
+    id: game.id,
+    kind: "accept",
+    away: 35,
+    home: 28,
+    note: "Disconnect",
+    quarter: "Q4",
+    clock: "0:12",
+  });
+  const match = accepted.genesisPicks!.matchups[0];
+  assert.equal(match.atsWinner, "away");
+  assert.equal(match.finalAwayScore, 35);
+  snap.schedule.data[0].played = true;
+  const prior = preAdvance(accepted, snap, league, {}, now).data;
+  assert.ok(!prior.alerts.some((s) => s.includes("disagrees")));
+  assert.match(prior.games.find((g) => g.away === "Baylor")!.market, /35–28/);
+  assert.deepEqual(
+    buildBook(accepted, snap, league, now).events.find(
+      (e) => e.away.name === "Baylor",
+    )!.score,
+    { away: 35, home: 28 },
+  );
+  const { f, src } = historical();
+  f.room.genesisPicks = accepted.genesisPicks;
+  const history = leagueHistory(f.room, f, src, league);
+  const finals = history.games.filter((g) => g.year === 2029 && g.order === 0);
+  assert.equal(finals.length, 1);
+  assert.equal(finals[0].a.score, 35);
+  assert.match(history.rulings[0].ea, /31–21/);
+  const form = lineEvidence(f.room, f, 1).games.filter(g=>g.year===2029);
+  assert.equal(form.length, 1);
+  assert.equal(form[0].weight, 0.5);
+  assert.equal(form[0].actual, 7);
+  const news = buildNews(f.room, f, league, now);
+  const card = sportsCenterCard(news, null, null, 0);
+  assert.match(JSON.stringify(card), /Disconnect/);
+  assert.equal(f.schedule.data[0].away.score, 31);
+});
+test("Week 3 metadata migration is exact, idempotent, orientation independent and payout neutral", () => {
+  const { game, room } = gameWatch();
+  const m = {
+    ...game,
+    status: "settled" as const,
+    awayTeam: "Michigan State",
+    homeTeam: "Georgia Tech",
+    seasonWeek: 4,
+    finalAwayScore: 28,
+    finalHomeScore: 35,
+  };
+  const draft = { ...room, genesisPicks: { matchups: [m] } };
+  const next = techRuling(draft).next!;
+  assert.equal(next.genesisPicks?.matchups[0].ruling?.kind, "accept");
+  assert.equal(techRuling(next).next, undefined);
+  assert.throws(
+    () =>
+      ruleGame(next, {
+        id: m.id,
+        kind: "accept",
+        note: "test",
+        away: 29,
+        home: 35,
+      }),
+    InvalidRuling,
+  );
+  for (const change of [
+    { seasonYear: 2030 },
+    { seasonWeek: 3 },
+    { finalHomeScore: 34 },
+    { status: "locked" as const },
+  ]) {
+    assert.equal(
+      techRuling({
+        ...draft,
+        genesisPicks: { matchups: [{ ...m, ...change }] },
+      }).next,
+      undefined,
+    );
+  }
+});

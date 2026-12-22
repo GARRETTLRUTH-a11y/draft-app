@@ -38,6 +38,7 @@ export function promptButtons(m: Match, paused = false) {
                 : []),
               button("Game Delayed", "delay"),
             ]),
+        button("Report disconnect", "report"),
       ],
     },
   ];
@@ -74,7 +75,7 @@ async function post(room: SeasonData, m: Match) {
           : `📺 **${kind} stream detected**`,
         teams,
         `🔒 Picks closed · ${m.displayLine} · ${Object.keys(m.picks).length} picks locked`,
-        "Genesis will check Dynasty for the final. If disconnected, choose Game Delayed to pause grading.",
+        "Genesis will check Dynasty for the final. Use Report disconnect to pause grading and notify the commissioner.",
       ].join("\n");
   const response = await fetch(
     "https://discord.com/api/v10/channels/" + m.threadId + "/messages",

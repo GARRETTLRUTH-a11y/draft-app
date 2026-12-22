@@ -1,3 +1,4 @@
+import { pendingRuling } from "@/lib/rulings";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom } from "@/lib/genesisRelease";
@@ -24,6 +25,8 @@ const reply = (data: object, status = 200) =>
   });
 function weekly(room: SeasonData) {
   const notices: WeeklyNotice[] = [];
+  const reviews=(room.genesisPicks?.matchups||[]).filter(pendingRuling);
+  if(reviews.length)notices.push({label:"Disconnects & replays",count:reviews.length,detail:reviews.map(m=>m.awayTeam+" at "+m.homeTeam).join(", "),url:"/commissioner#rulings"});
   const url = "/season/room/" + genesisRoom + "?view=commissioner";
   const requests = room.extensionRequests.filter(
     (r) => r.week === room.currentWeek && r.status === "pending",
@@ -40,7 +43,7 @@ function weekly(room: SeasonData) {
         .join(" · "),
     });
   const games = (room.genesisPicks?.matchups || []).filter(
-    (m) => thisWeek(room, m) && !cpuMatch(room, m),
+    (m) => thisWeek(room, m) && !cpuMatch(room, m) && !pendingRuling(m),
   );
   const open = games.filter(
     (m) => m.status === "open" && !m.scheduledKickoffAt,

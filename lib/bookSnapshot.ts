@@ -1,3 +1,4 @@
+import { officialScore, pendingRuling } from "./rulings";
 import { cpuAt } from "./autopilot";
 import { buildGenesisLine } from "./genesisLines";
 import { signedAwayLine } from "./genesisPicks";
@@ -97,7 +98,8 @@ export function buildBook(
       raw && /(Z|[+-]\d\d:\d\d)$/i.test(raw) && Number.isFinite(Date.parse(raw))
         ? Date.parse(raw)
         : null;
-    const score = { away: game.away.score, home: game.home.score };
+    const approved = officialScore(linked, game.away.team);
+    const score = approved ?? { away: game.away.score, home: game.home.score };
     const trusted = [game.away, game.home].every((side) => {
       const coaches = snap.members.data.filter(
         (m) =>
@@ -121,21 +123,25 @@ export function buildBook(
     const status: Event["status"] =
       matches.length > 1
         ? "review"
-        : linked?.status === "voided"
-          ? "void"
-          : typeof game.played !== "boolean" ||
-              !trusted ||
-              (!!raw && kickoff === null)
-            ? "review"
-            : game.played
-              ? validFinal(score)
-                ? "final"
-                : "review"
-              : w !== week || (linked && linked.status !== "open")
-                ? "locked"
-                : !rated
-                  ? "review"
-                  : "scheduled";
+        : linked && pendingRuling(linked)
+          ? "review"
+          : approved
+            ? "final"
+            : linked?.status === "voided"
+              ? "void"
+              : typeof game.played !== "boolean" ||
+                  !trusted ||
+                  (!!raw && kickoff === null)
+                ? "review"
+                : game.played
+                  ? validFinal(score)
+                    ? "final"
+                    : "review"
+                  : w !== week || (linked && linked.status !== "open")
+                    ? "locked"
+                    : !rated
+                      ? "review"
+                      : "scheduled";
     const spread =
       status === "scheduled"
         ? linked && Number.isFinite(linked.awayLine)

@@ -82,7 +82,7 @@ export function scout(
   };
 }
 type Scout = NonNullable<ReturnType<typeof scout>>;
-export function forecast(a: Scout, h: Scout, spread: number, total: number) {
+export function forecast(a: Scout, h: Scout, spread: number, total: number): Forecast {
   const mean = (x: number, y: number) =>
     Number.isFinite(x) && Number.isFinite(y) ? (x + y) / 2 : total / 2;
   const away = mean(a.values.OffPointsPerGame, h.values.DefPointsPerGame),
@@ -101,7 +101,7 @@ export function forecast(a: Scout, h: Scout, spread: number, total: number) {
     total,
   };
 }
-export type Forecast = ReturnType<typeof forecast>;
+export type Forecast = { away: number; home: number; awayChance: number; total: number };
 // Only count meetings with a known year and stage, before this fixture.
 // A duplicate import or conflicting report must not add another win.
 export function recordedSeries(
@@ -356,6 +356,7 @@ function matches(m: Match, g: Game, week: number) {
   );
 }
 export async function finalRecap(m: Match, room: SeasonData) {
+  if(m.ruling?.kind==="accept")return "";
   const league = Number(process.env.GENESIS_LEAGUE_ID),
     key = process.env.DYNASTY_API_KEY;
   if (
@@ -455,6 +456,7 @@ export async function gameDay(
       away,
       home,
       label: m?.displayLine ?? null,
+      disconnect:m?.ruling?.kind==="accept",
       ats:
         m?.status === "settled" && m.atsWinner
           ? m.atsWinner === "push"
@@ -475,7 +477,7 @@ export async function gameDay(
   for (let i = 0; i < games.length; i += 4)
     await Promise.all(
       games.slice(i, i + 4).map(async (r) => {
-        if (!r.final || !r.game.has_box_score) return;
+        if (r.disconnect||!r.final || !r.game.has_box_score) return;
         try {
           const g = r.game;
           r.info = recap(

@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (matchup.status === "settled" || matchup.status === "voided") {
+  if (matchup.ruling || matchup.status === "settled" || matchup.status === "voided") {
     return NextResponse.json(
       { error: "Only active Genesis matchups can be deleted and remade." },
       { status: 409 }

@@ -414,6 +414,7 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
       games.filter((g) => g.upset).length +
       " ranked upsets.",
     results,
+    disconnects:games.filter(g=>g.disconnect).map(g=>scoreLine(g)),
     extras: a.extras,
     players: [
       ["PvP", a.pvp],

@@ -126,6 +126,7 @@ export function sportsCenterEdition(
     left -= value.length + name.length;
     card.fields.push({ name, value });
   }
+  add("Commissioner rulings",games.filter(g=>g.disconnect).map(g=>"* "+safe(g.away.name)+" "+g.away.score+"–"+g.home.score+" "+safe(g.home.name)+" · Disconnect. Commissioner-approved final." ));
   const a =
     awards?.season === news.season &&
     awards.week === week &&

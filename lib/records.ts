@@ -6,6 +6,8 @@ export type Participant = {
   human: boolean;
 };
 export type Result = {
+  ruling?:string;
+  awarded?:boolean;
   year: number;
   stage: string;
   order: number;
@@ -67,8 +69,7 @@ export function records(games: Result[], mode: Mode) {
       }
       r.run = win ? Math.max(0, r.run) + 1 : Math.min(0, r.run) - 1;
       r.best = Math.max(r.best, r.run);
-      r.pf += us.score;
-      r.pa += them.score;
+      if(!g.awarded){r.pf += us.score; r.pa += them.score;}
       all.set(name, r);
     }
   }

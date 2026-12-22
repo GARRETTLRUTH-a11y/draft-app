@@ -502,7 +502,7 @@ export function PlayerHome({
                 homePlayer = pvp || assigned(home);
               const state = match && gameStatus(match, team, viewer);
               const label =
-                state === "saved"
+                match?.ruling && state==="locked" ? (match.ruling.kind==="replay"?"Replay":"In review") : state === "saved"
                   ? "Pick locked"
                   : state === "own"
                     ? "Your game"

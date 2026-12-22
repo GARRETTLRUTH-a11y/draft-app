@@ -1,3 +1,4 @@
+import {findRuling,officialScore,pendingRuling} from "./rulings";
 import { modelReport, reportSummary } from "./modelReport";
 import { cpuAt } from "./autopilot";
 import type { Game, GameSide, Standing } from "cfb27-dynasty";
@@ -29,6 +30,7 @@ type Side = {
   auto?: boolean;
 };
 type Final = {
+  disconnect?:boolean;
   week: number;
   away: Side;
   home: Side;
@@ -99,9 +101,14 @@ function completed(
   const opponents = new Map<string, string>();
   const season = snap.schedule.season;
   const rows = new Map(snap.standings!.data.map((s) => [s.team_key, s]));
-  for (const g of snap.schedule.data) {
-    const w = weekNumber(g.displayed_week, season);
-    if (g.season !== season || w === null || w > week || !g.played) continue;
+  for (const raw of snap.schedule.data) {
+    const w = weekNumber(raw.displayed_week, season);
+    if (raw.season !== season || w === null || w > week) continue;
+    const match=findRuling(room,season,w,raw.away.team,raw.home.team);
+    if(match&&pendingRuling(match))continue;
+    const score=officialScore(match,raw.away.team);
+    if(!raw.played&&!score)continue;
+    const g=score?{...raw,away:{...raw.away,score:score.away},home:{...raw.home,score:score.home}}:raw;
     const pair = [season, w, g.away.team_key, g.home.team_key].join("-");
     if (excluded.has(pair)) continue;
     const prev = seen.get(pair);
@@ -151,7 +158,9 @@ function completed(
         s.auto = true;
       }
     const [w, l] = away.score > home.score ? [away, home] : [home, away];
+    const ruling=findRuling(room,season,stage-1,away.name,home.name);
     finals.push({
+      ...(ruling?.ruling?.kind==="accept"?{disconnect:true}:{}),
       week: weekNumber(g.displayed_week, season)!,
       away,
       home,

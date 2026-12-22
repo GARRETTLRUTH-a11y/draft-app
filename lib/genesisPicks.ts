@@ -1,3 +1,8 @@
+import { genesisRoom } from "./genesisRelease";
+import { decisions } from "./rulings";
+function disconnectButton(id:string) {
+  return { type:2, style:4, label:"Report disconnect", custom_id:"pvp:report:"+id+":thread" };
+}
 import type {
   GenesisHistoricalGame,
   GenesisPickMatchup,
@@ -217,6 +222,7 @@ export function buildGenesisPickComponents(
           label: "📺 Post Stream / Start Game",
           custom_id: `genesis_stream:${seasonId}:${matchupId}`,
         },
+        ...(seasonId===genesisRoom ? [disconnectButton(matchupId)] : []),
       ],
     },
   ];
@@ -247,6 +253,7 @@ function genesisPickSummaryContent(matchup: GenesisPickMatchup) {
     `**${matchup.awayTeam} ${matchup.neutral ? "vs." : "@"} ${matchup.homeTeam}**`,
     stageLine,
     statusLine,
+    ...(matchup.ruling ? ["* " + decisions[matchup.ruling.kind] + (matchup.ruling.winner ? " · " + matchup.ruling.winner + " wins" : "") + (matchup.status==="settled" ? " · "+matchup.finalAwayScore+"–"+matchup.finalHomeScore : "")] : []),
     ...(genesisLineMovementText(matchup)
       ? [`📈 ${genesisLineMovementText(matchup)}`]
       : []),
@@ -405,10 +412,11 @@ export function buildGenesisMatchupComponents(
         {
           type: 2,
           style: 2,
-          label: statusLabel,
+          label: matchup.ruling ? (matchup.status==="locked"?"Commissioner review":matchup.status==="settled"?"Final · Commissioner ruling":"Void · Commissioner ruling") : statusLabel,
           custom_id: statusCustomId,
-          disabled: statusDisabled,
+          disabled: statusDisabled || !!matchup.ruling,
         },
+        ...(seasonId===genesisRoom && (isOpen||matchup.status==="locked") && !matchup.ruling ? [disconnectButton(matchup.id)] : []),
       ],
     },
   ];
@@ -671,6 +679,7 @@ export function settleGenesisMatchupByScore(
     return { error: "Genesis matchup not found." } as const;
   }
 
+  if (matchup.ruling) return { error: "This game has a commissioner ruling. Use Commissioner → Rulings." } as const;
   if (matchup.status === "voided") {
     return { error: "That Genesis matchup was voided and cannot be graded." } as const;
   }
@@ -736,6 +745,7 @@ export function voidGenesisMatchup(
   if (!state || !matchup) {
     return { error: "Genesis matchup not found." };
   }
+  if (matchup.ruling) return {error:"Resolve the disconnect in Commissioner → Rulings."};
   if (matchup.status === "settled") {
     return { error: "That Genesis matchup is already finalized." };
   }
@@ -1020,7 +1030,7 @@ export function settleGenesisPicksFromHistory(seasonData: SeasonData) {
   const settledMatchupIds: string[] = [];
 
   const matchups = state.matchups.map((matchup) => {
-    if (matchup.status === "settled" || matchup.status === "voided" || matchup.watch) return matchup;
+    if (matchup.ruling || matchup.status === "settled" || matchup.status === "voided" || matchup.watch) return matchup;
 
     const game = matchingFinalGame(seasonData.genesisHistory!.games, matchup);
     if (!game) return matchup;

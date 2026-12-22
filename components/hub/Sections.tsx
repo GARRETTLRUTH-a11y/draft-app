@@ -237,6 +237,7 @@ function Line({
   const sides = ["away", "home"] as const;
   return (
     <article className="gh-panel gh-market">
+      {m.ruling&&<p className="gh-label">{m.ruling.kind==="reported"?"Disconnect · Grading paused":m.ruling.kind==="replay"?"Replay pending · Picks stay locked":m.ruling.kind==="accept"?"* Disconnect · Commissioner-approved final":"Commissioner ruling"} · <a href="/history#season-summary">League history</a></p>}
       <div className="gh-row">
         <span className="gh-label">
           {m.stage || formatWeekLabel(m.seasonWeek ?? 0)} · {m.seasonYear}

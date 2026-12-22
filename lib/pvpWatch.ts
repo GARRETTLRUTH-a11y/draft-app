@@ -104,6 +104,7 @@ export function advanceWatch(
 ) {
   if (
     !thisWeek(room, m) ||
+    m.ruling ||
     !["open", "locked"].includes(m.status) ||
     !Number.isFinite(Date.parse(m.createdAt))
   )
@@ -204,6 +205,7 @@ export function respondToPrompt(
 ) {
   if (
     !thisWeek(room, m) ||
+    m.ruling ||
     m.status !== "locked" ||
     !m.watch ||
     (!m.resultPromptSentAt && (action === "wait" || m.watch.nextAsk != null)) ||

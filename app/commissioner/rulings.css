@@ -1,0 +1,100 @@
+.dc {
+  margin: 22px 0;
+  overflow-wrap: anywhere;
+  color: #eee;
+}
+.dc h2 {
+  font: 400 clamp(30px, 4vw, 48px)/1.1 var(--hub-display);
+  text-transform: uppercase;
+  margin: 8px 0;
+}
+.dc p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c2c3c8;
+  margin: 10px 0 14px;
+}
+.dc-head,
+.dc-teams {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.dc article {
+  margin: 12px 0;
+  padding: clamp(14px, 2vw, 24px);
+  background: #141518;
+  border: 1px solid #343539;
+  border-radius: 10px;
+}
+.dc-teams {
+  font-size: 17px;
+  font-weight: 750;
+  justify-content: flex-start;
+}
+.dc-meta,
+.dc strong {
+  font-size: 12px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--gold);
+}
+.dc article > .dc-head:first-child {
+  margin-bottom: 12px;
+}
+.dc strong,
+.dc [role="status"] {
+  color: #98ebbc;
+}
+.dc [role="status"]:not(:empty) {
+  margin-top: 12px;
+}
+.dc :is(input, textarea, select, button) {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  background: #0b0c0f;
+  border: 1px solid #424447;
+  padding: 10px 12px;
+  color: #fff;
+  border-radius: 7px;
+  min-height: 44px;
+}
+.dc :is(input, textarea, select) {
+  width: 100%;
+}
+.dc button {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.dc .dc-save {
+  color: #08180d;
+  background: #8fe6ac;
+}
+.dc form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #393a3e;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dc label {
+  display: grid;
+  gap: 5px;
+  color: #cacbd1;
+  font-size: 14px;
+  font-weight: 650;
+  min-width: 0;
+}
+.dc-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}

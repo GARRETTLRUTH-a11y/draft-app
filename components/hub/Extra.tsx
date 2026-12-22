@@ -351,6 +351,7 @@ function Paper({ d }: { d: Issue }) {
         </small>
         <h2>{d.features?.headline ?? d.lead}</h2>
         <p>{d.discordPreview?.description ?? d.story}</p>
+        {d.disconnects?.map(line=><p key={line}>* {line} · Disconnect. Commissioner-approved final.</p>)}
         <Link href={"/gameday?week=" + d.week}>Game reports →</Link>
       </section>
       {d.features && (

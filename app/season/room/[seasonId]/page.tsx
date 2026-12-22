@@ -4369,7 +4369,7 @@ export default function SeasonRoomPage() {
                               `${matchup.awayTeam} ${matchup.neutral ? "vs." : "@"} ${matchup.homeTeam}`
                             )
                           }
-                          disabled={deletingGenesisMatchupId === matchup.id}
+                          disabled={!!matchup.ruling || deletingGenesisMatchupId === matchup.id}
                           title="Delete this game and Discord thread"
                           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-red-300/20 bg-red-300/5 text-base font-black text-red-300 transition hover:bg-red-300/15 disabled:cursor-not-allowed disabled:opacity-40"
                         >
@@ -4526,7 +4526,8 @@ export default function SeasonRoomPage() {
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-end gap-2">
+                          {genesis && <a className="block my-3 text-sm font-bold text-amber-200 underline" href={"/commissioner?game="+encodeURIComponent(matchup.id)+"#rulings"}>Disconnect / Commissioner ruling →</a>}
+                          {!matchup.ruling && <div className="flex flex-wrap items-end gap-2">
                             {matchup.status === "open" && (
                               <button
                                 onClick={() => lockGenesisPicks(matchup.id)}
@@ -4617,7 +4618,7 @@ export default function SeasonRoomPage() {
                                   ? "✏️ Save Corrected Score"
                                   : "Finalize Game"}
                             </button>
-                          </div>
+                          </div>}
                         </div>
                       </div>
                     );

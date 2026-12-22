@@ -1,3 +1,4 @@
+import { decisions, officialScore, pendingRuling } from "./rulings";
 import { applyReview, teamKey, weekNumber, ReviewError } from "./dynasty";
 import { buildWeeklyPreview } from "./weeklyPreview";
 import { cpuMatch } from "./autopilot";
@@ -125,7 +126,14 @@ export function preAdvance(
       continue;
     }
     const g = games[0];
-    if (scored(m)) {
+    if (pendingRuling(m))
+      alerts.push(
+        title +
+          " · " +
+          decisions[m.ruling!.kind] +
+          ". Resolve in Commissioner → Rulings.",
+      );
+    if (scored(m) && !officialScore(m, g.away)) {
       const scores = [m.finalAwayScore, m.finalHomeScore];
       if (teamKey(g.away) !== teamKey(m.awayTeam)) scores.reverse();
       if (g.final !== scores.join("–"))
@@ -146,10 +154,22 @@ export function preAdvance(
     const valid = lines.filter((m) => m.status !== "voided");
     if (valid.length > 1)
       alerts.push("Duplicate lines for " + g.away + " at " + g.home + ".");
+    const ruling = lines.length === 1 ? lines[0].ruling : undefined;
+    const official = officialScore(lines[0], g.away);
     return {
       ...g,
-      market:
-        g.kind === "CPU"
+      market: ruling
+        ? decisions[ruling.kind] +
+          (official
+            ? " · Genesis " +
+              official.away +
+              "–" +
+              official.home +
+              " (EA shown first)"
+            : ruling.winner
+              ? " · " + ruling.winner + " wins · bets void"
+              : "")
+        : g.kind === "CPU"
           ? ""
           : !lines.length
             ? "No line"

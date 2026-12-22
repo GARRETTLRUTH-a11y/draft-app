@@ -1,3 +1,4 @@
+import { accepted, pendingRuling } from "./rulings";
 import { previousCoach } from "./coachAt";
 import { cpuAt } from "./autopilot";
 import { teamKey, weekNumber } from "./dynasty";
@@ -53,6 +54,8 @@ export function lineEvidence(
     neutral = new Set<string>();
   const voidPairs = new Set<string>();
   const markets = room.genesisPicks?.matchups ?? [];
+  const ruled = new Set<string>(),
+    reduced = new Set<string>();
   for (const m of markets) {
     const w =
       m.seasonWeek != null
@@ -60,7 +63,11 @@ export function lineEvidence(
         : weekNumber(m.stage || "", m.seasonYear);
     const teams = pair(m.awayTeam, m.homeTeam),
       id = [m.seasonYear, w, teams].join("/");
-    if (m.status === "voided" && !m.cpuOnly) {
+    if (accepted(m)) {
+      ruled.add(id);
+      if (m.ruling?.kind === "accept") reduced.add(id);
+    }
+    if ((m.status === "voided" || pendingRuling(m)) && !m.cpuOnly) {
       blocked.add(id);
       if (w === null) voidPairs.add(m.seasonYear + "/" + teams);
     }
@@ -123,6 +130,7 @@ export function lineEvidence(
         kind: g.kind === "user_vs_user" ? "pvp" : "cpu",
       };
       const id = fixture(r);
+      if (ruled.has(id)) continue;
       api.add(id);
       const human = (side: typeof g.away) => {
         const previous = previousCoach(room, side.team, year, week);
@@ -166,11 +174,28 @@ export function lineEvidence(
   }
   const settled = new Set<string>();
   for (const m of markets) {
-    if (m.status !== "settled" || m.seasonYear !== year || m.cpuOnly) continue;
+    if (
+      m.status !== "settled" ||
+      (m.seasonYear !== year && !accepted(m)) ||
+      m.cpuOnly
+    )
+      continue;
     const week =
-      m.seasonWeek != null ? m.seasonWeek - 1 : weekNumber(m.stage || "", year);
+      m.seasonWeek != null
+        ? m.seasonWeek - 1
+        : weekNumber(m.stage || "", m.seasonYear);
     const r: Result = {
-      year,
+      year: m.seasonYear,
+      ...(m.seasonYear !== year
+        ? (() => {
+            const original = room.genesisHistory?.games.find(
+              (g) => g.id === m.sourceGameId && g.seasonYear === m.seasonYear,
+            );
+            return original && teamKey(original.teamA) === teamKey(m.awayTeam)
+              ? { coachA: original.playerA, coachB: original.playerB }
+              : {};
+          })()
+        : {}),
       week,
       a: m.awayTeam,
       b: m.homeTeam,
@@ -238,6 +263,7 @@ export function lineEvidence(
     const a = coach(r.a, r.coachA),
       b = coach(r.b, r.coachB);
     const weight =
+      (reduced.has(fixture(r)) ? 0.5 : 1) *
       Math.pow(0.6, age) *
       (age || r.week === null
         ? 1

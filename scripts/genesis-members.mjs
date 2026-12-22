@@ -1,3 +1,4 @@
+import { importHistory } from "./history-import.mjs";
 import { initializeBook } from "../lib/handbookStore.ts";
 import { writeFile } from "node:fs/promises";
 import { checkInBoard, editCheckIn } from "../lib/commissionerRta.ts";
@@ -34,6 +35,7 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
+  await importHistory(admin,env).catch(()=>console.warn("Genesis archive setup unavailable"));
   const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
   await writeFile("lib/rule-index.json",JSON.stringify(handbook));
   console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");

@@ -1,5 +1,5 @@
-import { Rulings } from "./Rulings";
 "use client";
+import { Rulings } from "./Rulings";
 import { useInbox, Inbox } from "../history/Archive";
 import { remember, remembered, modeTab } from "@/lib/dashboardMode";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";

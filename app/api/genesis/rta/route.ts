@@ -1,3 +1,5 @@
+import { deadline } from "@/lib/rtaActions";
+import { audit } from "@/lib/opsJournal";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -84,6 +86,21 @@ export async function POST(req: Request) {
     )
       return conflict();
     const sent = await sendDiscordMessage(post).catch(() => ({ ok: false }));
+    await audit(
+      next || room,
+      "RTA · " +
+        input.action +
+        (request
+          ? " · " +
+            (room.players.find((p) => p.id === request.playerId)?.team ||
+              "coach")
+          : "") +
+        (["change", "grant", "repost"].includes(input.action)
+          ? " · " + deadline(next || room)
+          : "") +
+        (!sent.ok ? " · Discord unconfirmed" : ""),
+      !sent.ok,
+    );
     if (!sent.ok && !next)
       return reply(
         { error: "Discord delivery could not be confirmed. Try again." },

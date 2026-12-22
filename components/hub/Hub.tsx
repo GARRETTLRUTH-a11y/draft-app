@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Anton } from "next/font/google";
 import { PlayerNav } from "./PlayerNav";
+import { teamColor } from "@/lib/cfbTeams";
 import { PlayerHome } from "./PlayerHome";
 import { DashboardBar } from "./DashboardBar";
 import type { MemberWeek } from "@/lib/memberWeek";
@@ -84,7 +85,7 @@ export function Hub({
   commissioner = false,
   genesis = false,
   weekTools = false,
-  adminActive=false,
+  adminActive = false,
   playerName,
   memberWeek,
 }: {
@@ -94,7 +95,7 @@ export function Hub({
   commissioner?: boolean;
   genesis?: boolean;
   weekTools?: boolean;
-  adminActive?:boolean;
+  adminActive?: boolean;
   playerName?: string;
   memberWeek?: MemberWeek;
 }) {
@@ -210,6 +211,13 @@ export function Hub({
   const member = genesis && live;
   return (
     <div
+      style={
+        member
+          ? ({
+              "--club": teamColor(player?.team) || "#b7974c",
+            } as React.CSSProperties)
+          : undefined
+      }
       className={
         member
           ? "gh genesis pl-hub"

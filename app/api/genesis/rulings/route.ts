@@ -1,3 +1,4 @@
+import { audit } from "@/lib/opsJournal";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -70,6 +71,16 @@ async function handle(request: Request, write: boolean) {
     } catch {
       warning = "Discord update could not be verified.";
     }
+    await audit(
+      next,
+      game.awayTeam +
+        " at " +
+        game.homeTeam +
+        " · ruling " +
+        game.ruling?.kind +
+        (warning ? " · " + warning : ""),
+      !!warning,
+    );
     const row = await readWagerRoom(db).catch(() => null);
     return reply({
       board: row ? rulingBoard(row.season_data, row.updated_at) : null,

@@ -76,7 +76,7 @@ export type DiscordMessage = {
   // Explicit allow-list: nothing pings unless we intend it to (e.g. a
   // reminder with pingEveryone), regardless of what text ends up in
   // `content` (host-editable fields like the period label).
-  allowed_mentions: { parse: ("everyone" | "roles" | "users")[] };
+  allowed_mentions: { users?: string[]; parse: ("everyone" | "roles" | "users")[] };
   components?: DiscordActionRow[];
 };
 

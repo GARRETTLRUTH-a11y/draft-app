@@ -1,3 +1,4 @@
+import { audit } from "@/lib/opsJournal";
 import { pendingRuling } from "@/lib/rulings";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
@@ -25,8 +26,14 @@ const reply = (data: object, status = 200) =>
   });
 function weekly(room: SeasonData) {
   const notices: WeeklyNotice[] = [];
-  const reviews=(room.genesisPicks?.matchups||[]).filter(pendingRuling);
-  if(reviews.length)notices.push({label:"Disconnects & replays",count:reviews.length,detail:reviews.map(m=>m.awayTeam+" at "+m.homeTeam).join(", "),url:"/commissioner#rulings"});
+  const reviews = (room.genesisPicks?.matchups || []).filter(pendingRuling);
+  if (reviews.length)
+    notices.push({
+      label: "Disconnects & replays",
+      count: reviews.length,
+      detail: reviews.map((m) => m.awayTeam + " at " + m.homeTeam).join(", "),
+      url: "/commissioner#rulings",
+    });
   const url = "/season/room/" + genesisRoom + "?view=commissioner";
   const requests = room.extensionRequests.filter(
     (r) => r.week === room.currentWeek && r.status === "pending",
@@ -110,6 +117,7 @@ async function handle(request: Request, write: boolean) {
         throw new Changed("The inbox changed. Refresh and review again.");
       desk = apply(desk, actor, input);
       await saveDesk(db, desk);
+      if (actor.owner) await audit(room, "History · " + input.action);
     }
     const view = visible(desk, actor);
     if (actor.owner) view.notices = weekly(room);

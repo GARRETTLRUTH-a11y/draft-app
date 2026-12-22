@@ -2,19 +2,12 @@
 import { RecruitStars } from "@/components/RecruitStars";
 import { useMemberView } from "@/components/hub/MemberView";
 import Link from "next/link";
+import { useTargets } from "@/components/hub/useTargets";
 import { useState } from "react";
 import type { CenterResult } from "@/lib/recruiting";
 
 const tabs = ["Targets", "Saved", "Commits", "National"] as const;
 type Tab = (typeof tabs)[number];
-function readList(key: string) {
-  try {
-    const ids = JSON.parse(localStorage.getItem(key) || "[]");
-    if (Array.isArray(ids))
-      return new Set<string>(ids.filter((v) => typeof v === "string"));
-  } catch {}
-  return new Set<string>();
-}
 export function Watchlist({
   team,
   board,
@@ -23,13 +16,11 @@ export function Watchlist({
   board: CenterResult;
 }) {
   const member = useMemberView();
-  const key =
-    (member ? "genesis:league:watch:" : "genesis:preview:watch:") +
-    board.season +
-    ":" +
-    team;
-  const [saved, setSaved] = useState(() => readList(key));
-  const [failed, setFailed] = useState(false);
+  const { saved, toggle, failed, writing } = useTargets(
+    team,
+    board.season,
+    member,
+  );
   const [tab, setTab] = useState<Tab>(
     member && board.rows.some((p) => p.committed && p.school === team)
       ? "Commits"
@@ -39,18 +30,6 @@ export function Watchlist({
   const [pos, setPos] = useState("");
   const [battles, setBattles] = useState(false);
   const [limit, setLimit] = useState(8);
-  function toggle(id: string) {
-    const ids = new Set(saved);
-    if (ids.has(id)) ids.delete(id);
-    else ids.add(id);
-    setSaved(ids);
-    try {
-      localStorage.setItem(key, JSON.stringify([...ids]));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }
   const rank = board.ranks.find((t) => t.name === team);
   const targets = board.rows.filter(
     (p) => !p.committed && p.targets.includes(team),
@@ -147,8 +126,10 @@ export function Watchlist({
               ? "Committed and signed prospects. "
               : ""}
         {failed
-          ? "Storage unavailable. Changes last until you leave this view."
-          : "Stars save to this browser for " + team + " only."}
+          ? "Could not sync stars. Refresh before retrying."
+          : member
+            ? "Saved targets sync across devices when you change a star."
+            : "Stars save to this browser for " + team + " only."}
       </p>
       {tab === "Saved" && saved.size > list.length && (
         <p>
@@ -228,6 +209,7 @@ export function Watchlist({
           <div className="td-player" key={p.id}>
             <button
               className="td-star"
+              disabled={writing}
               aria-label={(watching ? "Remove " : "Save ") + p.name}
               aria-pressed={watching}
               onClick={() => toggle(p.id)}

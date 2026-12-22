@@ -1,3 +1,4 @@
+import {prepareVault} from "../lib/genesisStore.ts";
 import { importHistory,preserveFiles } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
 import {loadDesk,signPhotos,signFiles} from "../lib/historyDeskStore.ts";
@@ -38,6 +39,7 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
+  await prepareVault(admin); console.log("Genesis private desk verified");
   // Read-only after the one-time channel migration. Never publish on deploy.
   await importHistory(admin,env,["graveyard"]);
   const archive=await loadDesk(admin);

@@ -144,6 +144,7 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
     collision = true,
     linked = true,
     participant = true;
+  let journalEntries=0;
   const unknown: string[] = [];
   t.mock.method(
     globalThis,
@@ -152,6 +153,13 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
       const req = new Request(request, init);
       const url = new URL(req.url);
       if (url.host === "fixture.invalid") {
+        if (url.pathname === "/storage/v1/object/list/genesis-league-desk"&&req.method==="POST")return Response.json([]);
+        if (/^\/storage\/v1\/object\/genesis-league-desk\/journal-20\d{2}\/000000000001.json$/.test(url.pathname)&&req.method==="POST"){
+          const log=await req.json()
+          assert.match(log[0].title,/ruling replay/)
+          journalEntries++
+          return Response.json({Key:url.pathname})
+        }
         if (url.pathname === "/auth/v1/user")
           return Response.json({ id: "person", is_anonymous: false });
         if (url.pathname === "/rest/v1/season_participants")
@@ -488,5 +496,6 @@ test("Signed Discord modal and website share one ticket, bankroll and public sum
   assert.deepEqual(live().picks, tickets);
   assert.equal((await save(version)).status, 409);
   assert.equal(posts, 1);
+  assert.equal(journalEntries,1);
   assert.deepEqual(unknown, []);
 });

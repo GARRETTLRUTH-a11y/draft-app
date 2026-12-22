@@ -100,6 +100,8 @@ export function PlayerNav({
       "League",
       [
         ["Teams", "/teams"],
+        ["Roster & development", "/programs"],
+        ["Recruiting intelligence", "/programs?view=scouting"],
         ["Contacts", "/contacts"],
         ["Rulebook", "/rules"],
         ["Annual draft", draft],

@@ -9,6 +9,7 @@ import { thisWeek } from "./playerWeek";
 const minute = 60000;
 type Result = { key: number; away: number; home: number; updated: number };
 export type Watch = {
+  stream?: { at: number; url: string };
   since: number;
   kickoffSince?: number;
   observed?: number;
@@ -111,6 +112,7 @@ export function advanceWatch(
     return room;
   const w: Watch = { ...m.watch, since: m.watch?.since ?? now };
   if (m.status === "open") w.kickoffSince ??= now;
+  if (stream?.url && !w.delayed) w.stream = { url: stream.url, at: stream.at };
   const next = { ...m, watch: w };
   const kickoff =
     m.autoLockAtKickoff === false

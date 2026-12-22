@@ -1,0 +1,206 @@
+.gs-splash {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background:
+    linear-gradient(0deg, #040507fb, #0506089e),
+    url(/genesis-field.webp) center/cover #0b0b0e;
+}
+.gs-mark {
+  mix-blend-mode: screen;
+  width: min(76vw, 340px);
+  aspect-ratio: 2.45;
+  background: url(/genesis-wordmark.webp) 51% 41% /129% auto no-repeat;
+}
+.gs-splash p,
+.gs-air {
+  font:
+    750 11px/1.5 var(--font-geist-sans, Arial),
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #f5cd71;
+}
+.gs-line {
+  margin: 32px auto 12px;
+  height: 3px;
+  overflow: hidden;
+  background: #433a29;
+  width: 85%;
+}
+.gs-line:after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 50%;
+  background: linear-gradient(90deg, #a17d34, #fbe7a5);
+  animation: gsload 1.2s ease-in-out infinite alternate;
+}
+@keyframes gsload {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-line:after {
+    animation: none;
+    width: 100%;
+  }
+}
+.genesis.pl-hub .pl-top {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--club) 39%, #0a0b0f),
+    #101113 70%
+  );
+}
+.genesis.pl-hub .pd-grid {
+  border-radius: 14px;
+  border-bottom: 3px solid var(--club);
+}
+.genesis.pl-hub .pd-identity {
+  border-top: 4px solid color-mix(in srgb, var(--club) 73%, white);
+}
+.gd-watermark {
+  position: absolute;
+  width: 65%;
+  right: -6%;
+  top: 0;
+  opacity: 0.12;
+  z-index: -1;
+  pointer-events: none;
+  transform: rotate(-12deg);
+}
+.gd-watermark img.gd-logo {
+  width: 100%;
+  max-height: 280px;
+}
+.genesis.pl-hub .pd-week .pl-task,
+.pl-hub .pd-desk {
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--club) 17%, #151518),
+    #121316
+  );
+}
+.gs-install {
+  color: #f4d376;
+  padding: 12px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #ffffff1f;
+}
+.gs-install summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.gs-install p {
+  margin-top: 10px;
+  line-height: 1.5;
+  color: #dadbe0;
+}
+.gs-live article {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid #ffffff28;
+  border-bottom: 3px solid #dfbd69;
+  border-radius: 14px;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--away) 55%, #0d0d12) 0%,
+    #090a0eee 50%,
+    color-mix(in srgb, var(--home) 54%, #09090d) 100%
+  );
+}
+.gs-live article:before {
+  content: "";
+  inset: 0;
+  position: absolute;
+  background: url(/genesis-field.webp) center / cover;
+  opacity: 0.19;
+  z-index: -1;
+}
+.gs-air,
+.gs-versus,
+.gs-versus div,
+.gs-watch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gs-air b {
+  background: #bd242c;
+  color: white;
+  border-radius: 4px;
+  padding: 5px 9px;
+}
+.gs-versus {
+  font: 400 clamp(27px, 3.1vw, 45px)/1.08 var(--display);
+  text-transform: uppercase;
+}
+.gs-versus span {
+  color: var(--gold);
+  font-size: 0.65em;
+}
+.gs-watch a {
+  font-size: 14px;
+  font-weight: 800;
+  color: white;
+}
+.gs-watch a:first-child {
+  background: #f3d171;
+  color: #151410;
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+@media (min-width: 980px) {
+  .gs-watch {
+    position: absolute;
+    right: 3%;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+  }
+  .gs-versus {
+    max-width: 81%;
+  }
+}
+@media (max-width: 670px) {
+  .gs-versus {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    font-size: 24px;
+    gap: 6px;
+    text-align: center;
+  }
+  .gs-versus div {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .gs-air {
+    font-size: 10px;
+    letter-spacing: 0.09em;
+  }
+  .gs-watch {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .gs-watch a {
+    font-size: 13px;
+  }
+}
+@media (display-mode: standalone) {
+  .genesis .pl-top,
+  .genesis .gh-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+@media (display-mode: standalone) { .gs-install { display:none; } }

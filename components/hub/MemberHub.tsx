@@ -8,6 +8,7 @@ import type { SeasonData } from "@/lib/season";
 import { Hub } from "./Hub";
 import type { MemberWeek } from "@/lib/memberWeek";
 import "./genesis.css";
+import { Splash } from "./GenesisApp";
 
 // Reads use the signed-in member's Supabase permissions, just like the season room.
 export function MemberHub({
@@ -218,6 +219,7 @@ export function MemberHub({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [seasonId, genesis]);
+  if(genesis&&!state&&!error)return <Splash/>;
   if (state && !error)
     return (
       <Hub

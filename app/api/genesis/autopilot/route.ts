@@ -1,3 +1,4 @@
+import { audit } from "@/lib/opsJournal";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { replace } from "@/lib/wagerStore";
@@ -44,5 +45,7 @@ export async function POST(request: Request) {
     { season_data: room, updated_at: access.data.updated_at },
     setCpu(room, team, body.enabled),
   );
+  if (ok)
+    await audit(room, team + " · autopilot " + (body.enabled ? "on" : "off"));
   return new Response(null, { status: ok ? 204 : 409 });
 }

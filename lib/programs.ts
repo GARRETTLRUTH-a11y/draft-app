@@ -274,6 +274,7 @@ export async function readPrograms(
     });
     return {
       name: t.name,
+      cpu: t.cpu,
       players,
       grades: gradesList,
       nil,
@@ -288,6 +289,7 @@ export async function readPrograms(
   return {
     schools,
     season,
+    version: teams.version,
     week: teams.label,
     syncedAt: teams.syncedAt,
     classes:

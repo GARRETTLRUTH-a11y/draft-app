@@ -1,0 +1,137 @@
+.plan {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-grid,
+.plan-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+.plan-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.plan-strip > div,
+.plan article,
+.plan details {
+  background: #101114;
+  border: 1px solid #333439;
+  border-radius: 11px;
+  padding: clamp(10px, 1.8vw, 18px);
+  min-width: 0;
+}
+.plan article + article {
+  margin-top: 8px;
+}
+.plan .plan-grid article {
+  margin: 0;
+}
+.plan-strip > div {
+  font-weight: 700;
+  font-size: 13px;
+  color: #cccdd2;
+  background: linear-gradient(130deg, #201d16, #151518);
+}
+.plan-strip strong {
+  display: block;
+  font: 400 36px/1.2 var(--hub-display);
+  color: var(--gold);
+}
+.plan a,
+.plan b,
+.plan summary strong {
+  color: #f2f2f2;
+  font-weight: 750;
+}
+.plan a,
+.plan small,
+.plan summary strong {
+  display: block;
+  margin: 6px 0;
+}
+.plan small {
+  color: #bfc1cb;
+  font-size: 14px;
+}
+.plan summary {
+  cursor: pointer;
+}
+.plan em {
+  color: #f2c45b;
+  font-size: 13px;
+  font-weight: bold;
+  font-style: normal;
+}
+.plan-skill meter {
+  display: block;
+  width: 100%;
+  height: 12px;
+  accent-color: #83dda8;
+}
+.plan-buttons {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.plan-buttons :is(input, select, button),
+.plan .plan-star {
+  border: 1px solid #424349;
+  color: #eee;
+  min-height: 44px;
+  background: #17181b;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 9px 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+.plan-buttons :is(input, select) {
+  font-size: 16px;
+  flex: 1 1 210px;
+}
+.plan-buttons button,
+.plan-star {
+  cursor: pointer;
+}
+.plan button[aria-pressed="true"] {
+  background: #302815;
+  border-color: #bb9546;
+  color: #f1cb74;
+}
+.plan .plan-star {
+  float: right;
+  font-size: 20px;
+  line-height: 1;
+}
+.plan a {
+  color: var(--gold);
+  padding: 8px 0;
+}
+.gx .plan summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+.gx .plan summary strong,
+.gx .plan summary small,
+.gx .plan summary em {
+  grid-column: 1;
+  text-align: left;
+  margin: 0;
+}
+.gx .plan summary:after {
+  grid-area: 1/2;
+}
+.plan input[type="search"] {
+  width: min(100%, 300px);
+  font-size: 16px;
+}
+.plan select {
+  font-size: 16px;
+}

@@ -1,3 +1,4 @@
+import { sweepOperations } from "@/lib/opsDelivery";
 import { sweepReady } from "@/lib/readyNotice";
 import { createClient } from "@supabase/supabase-js";
 import { memberRelease, genesisRoom } from "@/lib/genesisRelease";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     ).catch(() => undefined);
     const { data: row, error } = await db
       .from("seasons")
-      .select("season_data,updated_at")
+      .select("season_data,updated_at,user_id")
       .eq("id", genesisRoom)
       .single();
     if (error || !row?.updated_at) throw Error();
@@ -56,6 +57,9 @@ export async function GET(request: Request) {
     }
     const notices = await sweepReady(db, next, snap, league);
     if (notices === "pending") console.warn("Genesis RTA notice retry pending");
+    await sweepOperations(db, next, snap, league, row.user_id).catch(() =>
+      console.warn("Genesis operations tracking pending"),
+    );
     const changed = next.players.filter(
       (player, i) =>
         player.overallRating !== room.players[i].overallRating ||

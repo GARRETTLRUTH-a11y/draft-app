@@ -97,7 +97,15 @@ export async function GET(request: Request) {
           const guild = await verifyThread(g);
           streams.set(g.id, null);
           if (g.kickoffProposal) chat.set(g.id, { guild, messages: [] });
-          if (g.status === "open") {
+          if (
+            g.status === "open" ||
+            (g.status === "locked" &&
+              !g.ruling &&
+              !g.watch?.stream &&
+              !g.watch?.delayed &&
+              !g.watch?.candidate &&
+              now - Date.parse(g.lockedAt || "") < 150 * 60000)
+          ) {
             const messages: Message[] = [];
             const signal = await scanStream(
               db,
@@ -106,7 +114,7 @@ export async function GET(request: Request) {
               guild,
               messages,
             );
-            chat.set(g.id, { guild, messages });
+            if (g.status === "open") chat.set(g.id, { guild, messages });
             streams.set(g.id, signal);
             checked++;
           }

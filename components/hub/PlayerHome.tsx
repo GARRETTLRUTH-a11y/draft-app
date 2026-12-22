@@ -1,3 +1,4 @@
+import { Broadcasts, Install } from "./GenesisApp";
 import { ExtensionButton } from "./ExtensionButton";
 import { cpuAt } from "@/lib/autopilot";
 import { SchoolName, Scores, ScheduleKey, TeamLogo } from "@/components/School";
@@ -157,12 +158,18 @@ export function PlayerHome({
   );
   return (
     <>
+      <Broadcasts room={room} guild={guild} />
       <div className="pd-grid">
         <section
           className="pd-identity"
           aria-label="My team"
           style={{ "--school": profile?.color ?? "#53452b" } as CSSProperties}
         >
+          {profile && (
+            <div className="gd-watermark" aria-hidden="true">
+              <TeamLogo name={profile.school} size={240} />
+            </div>
+          )}
           <div className="pd-school">
             <div className="pd-label">
               <span>{room.seasonYear}</span> / {week}{" "}
@@ -380,7 +387,13 @@ export function PlayerHome({
                   <Mark icon="arrow" />
                 </a>
                 {player && !auto && !ready ? (
-                  <ExtensionButton key={room.seasonYear+"-"+room.currentWeek+"-"+player.id} room={room} player={player} />
+                  <ExtensionButton
+                    key={
+                      room.seasonYear + "-" + room.currentWeek + "-" + player.id
+                    }
+                    room={room}
+                    player={player}
+                  />
                 ) : (
                   <span>{memberWeek ? "RTA + game" : "RTA only"}</span>
                 )}
@@ -503,17 +516,21 @@ export function PlayerHome({
                 homePlayer = pvp || assigned(home);
               const state = match && gameStatus(match, team, viewer);
               const label =
-                match?.ruling && state==="locked" ? (match.ruling.kind==="replay"?"Replay":"In review") : state === "saved"
-                  ? "Pick locked"
-                  : state === "own"
-                    ? "Your game"
-                    : state === "open"
-                      ? "Open line"
-                      : state === "locked"
-                        ? "Locked"
-                        : state === "settled"
-                          ? "Final"
-                          : "Scheduled";
+                match?.ruling && state === "locked"
+                  ? match.ruling.kind === "replay"
+                    ? "Replay"
+                    : "In review"
+                  : state === "saved"
+                    ? "Pick locked"
+                    : state === "own"
+                      ? "Your game"
+                      : state === "open"
+                        ? "Open line"
+                        : state === "locked"
+                          ? "Locked"
+                          : state === "settled"
+                            ? "Final"
+                            : "Scheduled";
               const Wrap = match ? "a" : "div";
               return (
                 <Wrap
@@ -579,7 +596,11 @@ export function PlayerHome({
           )}
           <section className="pd-desk">
             <h2>League desk</h2>
+            <Install />
             {[
+              ["Depth chart", "/programs?view=depth"],
+              ["Player tracker", "/programs?view=tracker"],
+              ["Recruiting intelligence", "/programs?view=scouting"],
               ["SportsCenter", "/sportscenter"],
               ["Game day", "/gameday"],
               ["Power rankings", "/newsroom"],

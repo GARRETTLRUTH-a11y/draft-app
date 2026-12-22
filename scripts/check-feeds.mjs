@@ -1,3 +1,4 @@
+import { readInsights } from "../lib/readInsights.ts";
 import { preAdvance } from "../lib/preAdvance.ts";
 import { modelReport, reportSummary } from "../lib/modelReport.ts";
 import { buildGenesisLine } from "../lib/genesisLines.ts";
@@ -36,6 +37,11 @@ export async function checkFeeds(room, env) {
       );
     }
   };
+  await check("insights",async()=>{
+    const team=room.players.find(p=>p.team==="Baylor")?.team||room.players.find(p=>p.team)?.team
+    const d=await readInsights(source,team,room.seasonYear)
+    return {roster:d.athletes.length,history:d.athletes.filter(a=>a.history.length).length,grades:d.grades.length,targets:d.prospects.filter(r=>r.target).length,comparisons:d.prospects.filter(r=>r.rivals.length).length}
+  })
   await check("weekly model", () => {
     const r = modelReport(room);
     const prev = r.weeks[r.current - 1];

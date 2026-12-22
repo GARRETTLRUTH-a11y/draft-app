@@ -1,4 +1,5 @@
 "use client";
+import { Planning } from "./Planning";
 import { ClassLeaders } from "@/components/ClassLeaders";
 import { Score, Scores, SchoolName, ScheduleKey } from "@/components/School";
 import { RecruitStars, RecruitingText } from "@/components/RecruitStars";
@@ -351,7 +352,9 @@ function Paper({ d }: { d: Issue }) {
         </small>
         <h2>{d.features?.headline ?? d.lead}</h2>
         <p>{d.discordPreview?.description ?? d.story}</p>
-        {d.disconnects?.map(line=><p key={line}>* {line} · Disconnect. Commissioner-approved final.</p>)}
+        {d.disconnects?.map((line) => (
+          <p key={line}>* {line} · Disconnect. Commissioner-approved final.</p>
+        ))}
         <Link href={"/gameday?week=" + d.week}>Game reports →</Link>
       </section>
       {d.features && (
@@ -632,6 +635,9 @@ function Player({ p, open = false }: { p: Athlete; open?: boolean }) {
 }
 const tabs = [
   "Roster",
+  "Depth chart",
+  "Player tracker",
+  "Recruiting intel",
   "Development",
   "Freshmen",
   "All-Genesis",
@@ -647,7 +653,15 @@ function Roster({
   data: Programs & { myTeam?: string | null; coaches?: Record<string, string> };
 }) {
   const [name, setName] = useState(param("school") || d.myTeam || ""),
-    [tab, setTab] = useState<(typeof tabs)[number]>("Roster"),
+    [tab, setTab] = useState<(typeof tabs)[number]>(
+      param("view") === "scouting"
+        ? "Recruiting intel"
+        : param("view") === "depth"
+          ? "Depth chart"
+          : param("view") === "tracker"
+            ? "Player tracker"
+            : "Roster",
+    ),
     [filter, set] = useState(""),
     [pos, position] = useState("");
   const [player, focus] = useState(param("player"));
@@ -707,6 +721,19 @@ function Roster({
           </button>
         ))}
       </div>
+      {(tab === "Depth chart" ||
+        tab === "Player tracker" ||
+        tab === "Recruiting intel") && (
+        <Planning
+          key={t.name + d.season}
+          tab={tab}
+          all={d.schools}
+          school={t}
+          mine={d.myTeam === t.name}
+          version={d.version}
+          season={d.season}
+        />
+      )}
       {tab === "Roster" && (
         <section>
           {profile && (

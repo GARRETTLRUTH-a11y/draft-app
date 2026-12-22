@@ -1,4 +1,5 @@
 "use client";
+import { Operations } from "./Operations";
 import { Rulings } from "./Rulings";
 import { useInbox, Inbox } from "../history/Archive";
 import { remember, remembered, modeTab } from "@/lib/dashboardMode";
@@ -94,38 +95,47 @@ export function OwnerWeek() {
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {["Weekly tools", "Inbox", "Rulings", "RTA", "Coaches", "Rules", "Draft"].map(
-            (text, i) => {
-              const key = [
-                "weekly",
-                "inbox",
-                "rulings",
-                "rta",
-                "coaches",
-                "rules",
-                "draft",
-              ][i];
-              return (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={mode === key}
-                  onClick={() => {
-                    if (key === "rules") keepRules(true);
-                    remember(account, key);
-                    setMode(key);
-                    history.replaceState(null, "", "#" + key);
-                  }}
-                >
-                  {text}
-                  {key === "inbox" && alerts > 0 && (
-                    <b className="gd-count">{alerts}</b>
-                  )}
-                </button>
-              );
-            },
-          )}
+          {[
+            "Weekly tools",
+            "Operations",
+            "Inbox",
+            "Rulings",
+            "RTA",
+            "Coaches",
+            "Rules",
+            "Draft",
+          ].map((text, i) => {
+            const key = [
+              "weekly",
+              "operations",
+              "inbox",
+              "rulings",
+              "rta",
+              "coaches",
+              "rules",
+              "draft",
+            ][i];
+            return (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={mode === key}
+                onClick={() => {
+                  if (key === "rules") keepRules(true);
+                  remember(account, key);
+                  setMode(key);
+                  history.replaceState(null, "", "#" + key);
+                }}
+              >
+                {text}
+                {key === "inbox" && alerts > 0 && (
+                  <b className="gd-count">{alerts}</b>
+                )}
+              </button>
+            );
+          })}
         </div>
+        {mode === "operations" && <Operations />}
         {mode === "inbox" && <Inbox desk={desk} />}
         {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
         {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
@@ -152,6 +162,7 @@ export function OwnerWeek() {
             </a>
             <div className="gd-tools gd-jumps">
               <div>
+                <a href="#operations">Operations &amp; alerts</a>
                 <a href="/history#season-summary">Season Summary</a>
                 <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
                 <a href="/history#coach-graveyard">Coach Graveyard</a>

@@ -101,7 +101,7 @@ async function reportData(
   week?: number,
 ) {
   const key =
-    "genesis-member-v10/" +
+    "genesis-member-v11/" +
     league +
     "/" +
     source.league.data_version +

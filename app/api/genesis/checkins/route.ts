@@ -1,3 +1,4 @@
+import { audit } from "@/lib/opsJournal";
 import { postReady } from "@/lib/readyNotice";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
@@ -47,6 +48,21 @@ async function board(request: Request, write: boolean) {
       edit.field === "ready" && edit.enabled
         ? await postReady(db, next, edit.player)
         : undefined;
+    await audit(
+      next,
+      edit.team +
+        " · " +
+        (
+          {
+            ready: "RTA",
+            onVacation: "Away",
+            noResponse24h: "No response",
+          } as Record<string, string>
+        )[edit.field] +
+        " " +
+        (edit.enabled ? "on" : "off"),
+      notice === "pending",
+    );
     return reply({ ...checkInBoard(next, saved.data[0].updated_at), notice });
   } catch {
     return reply(

@@ -1,5 +1,5 @@
 import { leagueOrigin } from "@/lib/leagueShare";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "@/components/schools.css";
@@ -14,10 +14,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0b0b0e",
+  viewportFit: "cover",
+};
 export const metadata: Metadata = {
   metadataBase: new URL(leagueOrigin),
-  title: "CFB Draft Tool",
-  description: "Live college football team drafts with friends.",
+  title: "Genesis Dynasty",
+  applicationName: "Genesis",
+  appleWebApp: { capable: true, title: "Genesis", statusBarStyle: "black" },
+  description: "Your Genesis Dynasty team, schedule and league updates.",
 };
 
 export default function RootLayout({

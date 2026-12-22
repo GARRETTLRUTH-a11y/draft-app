@@ -2669,6 +2669,7 @@ test("Only new links from eligible coaches in this thread lock the game", async 
   assert.equal(await findStream(ignored, game, at, ok), null);
   assert.deepEqual(await findStream([...ignored, msg], game, at, ok), {
     provider: "Twitch",
+    url: "https://www.twitch.tv/coach_a",
     at,
   });
 });

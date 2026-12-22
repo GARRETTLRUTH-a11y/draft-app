@@ -7,40 +7,9 @@ import { getCache } from "@vercel/functions";
 
 export const snowflake = (id: unknown): id is string =>
   typeof id === "string" && /^[1-9]\d{15,20}$/.test(id);
-export function streamProvider(content: string): "Twitch" | "YouTube" | null {
-  for (const raw of content.match(/https?:\/\/[^\s<>"`]+/gi) ?? []) {
-    try {
-      const url = new URL(raw.replace(/[).,!;\]}]+$/, ""));
-      if (url.username || url.password || url.port) continue;
-      const host = url.hostname.replace(/^(www|m|music)\./, "");
-      const path = url.pathname.replace(/\/$/, "");
-      if (
-        host === "twitch.tv" &&
-        /^\/[a-z\d_]{2,25}$/i.test(path) &&
-        !/^\/(directory|downloads|settings|jobs|videos|clips|search|subscriptions|login|signup|inventory|products|turbo|wallet)$/i.test(
-          path,
-        )
-      )
-        return "Twitch";
-      const id =
-        host === "youtu.be"
-          ? path.slice(1)
-          : host === "youtube.com"
-            ? path === "/watch"
-              ? url.searchParams.get("v")
-              : path.match(/^\/(?:live|embed)\/([\w-]+)$/)?.[1]
-            : null;
-      if (
-        (id && /^[\w-]{11}$/.test(id)) ||
-        (host === "youtube.com" &&
-          /^\/(?:@[\w.-]+|(?:channel|user|c)\/[\w.-]+)\/live$/i.test(path))
-      )
-        return "YouTube";
-    } catch {
-      continue;
-    }
-  }
-  return null;
+import { streamLink } from "./broadcast";
+export function streamProvider(content: string) {
+  return streamLink(content)?.provider ?? null;
 }
 export type Message = {
   edited_timestamp?: string | null;
@@ -78,12 +47,16 @@ export async function findStream(
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))) {
     if (!msg.author || !eligibleMessage(msg, m, since)) continue;
     const at = Date.parse(msg.timestamp);
-    const provider = streamProvider(msg.content || "");
-    if (provider && (await authorize(msg.author.id))) return { provider, at };
+    const link = streamLink(msg.content || "");
+    if (link && (await authorize(msg.author.id))) return { ...link, at };
   }
   return null;
 }
-export type Stream = NonNullable<Awaited<ReturnType<typeof findStream>>>;
+export type Stream = {
+  provider: "Twitch" | "YouTube";
+  at: number;
+  url?: string;
+};
 export async function readDiscord(path: string) {
   const result = await fetch("https://discord.com/api/v10" + path, {
     headers: { Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim() },

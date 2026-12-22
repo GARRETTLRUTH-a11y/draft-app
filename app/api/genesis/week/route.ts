@@ -1,3 +1,4 @@
+import { audit } from "@/lib/opsJournal";
 import { preAdvance } from "@/lib/preAdvance";
 import { buildNews } from "@/lib/newsroom";
 import { createClient } from "@supabase/supabase-js";
@@ -202,6 +203,11 @@ async function prepare(
       );
     }
   } else return reply({}, 403);
+  if (save && !state)
+    await audit(
+      room,
+      "Approved " + plan.data.label + " · " + plan.jobs.length + " matchups",
+    );
   return reply({
     approved: true,
     purpose: plan.data.purpose,

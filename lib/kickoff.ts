@@ -10,6 +10,8 @@ export type Proposal = KickoffTime & {
   author?: string;
   proposer?: Side;
   messageId?: string;
+  openedAt?: number;
+  respondedAt?: Partial<Record<Side,number>>;
   votes: Partial<Record<Side, string>>;
   status: "pending" | "confirmed" | "declined" | "expired";
   dirty: boolean;
@@ -55,6 +57,7 @@ export function suggest(
         ? { author: actor(id, source.user), proposer: source.side }
         : {}),
       id,
+      openedAt: now,
       last: id,
       messageId: p?.messageId ?? g.kickoffScheduleMessageId,
       status: "pending",
@@ -133,6 +136,7 @@ export function vote(
     ...p,
     last,
     votes,
+    respondedAt: {...p.respondedAt,[side]:now},
     dirty: true,
     status: confirmed ? "confirmed" : "pending",
   };

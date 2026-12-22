@@ -1,4 +1,5 @@
 "use client";
+import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { Rules } from "../rules/Rules";
 import "../rules/rules.css";
 import { CheckIns } from "./CheckIns";
@@ -14,6 +15,7 @@ export function OwnerWeek() {
   const [visitedRules, keepRules] = useState(false);
   const draft = mode === "draft";
   useEffect(() => {
+    restoreLeagueSection();
     const sync = () => {
       if (location.hash === "#rules") keepRules(true);
       setMode(
@@ -155,8 +157,8 @@ export function OwnerWeek() {
         <Link
           className="gh-btn"
           href={
-            mode === "rta"
-              ? "/login?redirect=%2Fcommissioner%23rta"
+            mode === "rta" || mode === "rules"
+              ? "/login?redirect=%2Fcommissioner%23" + mode
               : "/login?redirect=/commissioner"
           }
         >

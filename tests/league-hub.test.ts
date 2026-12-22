@@ -147,5 +147,9 @@ test("External sign-in keeps league destinations separate from authentication fr
     leagueReturnUrl("/commissioner", origin),
     origin + "/commissioner",
   );
+  assert.equal(
+    leagueReturnUrl("/commissioner#rules", origin),
+    origin + "/commissioner?leagueSection=rules",
+  );
   assert.equal(leagueReturnUrl("//other.example/#draft", origin), origin + "/");
 });

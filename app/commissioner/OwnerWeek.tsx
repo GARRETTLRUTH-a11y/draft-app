@@ -128,7 +128,7 @@ export function OwnerWeek() {
         </div>
         {mode === "inbox" && <Inbox desk={desk} />}
         {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
-        {mode === "rta" && <CheckIns />}
+        {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
         {visitedRules && (
           <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
             <Rules admin />
@@ -156,7 +156,7 @@ export function OwnerWeek() {
                 <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
                 <a href="/history#coach-graveyard">Coach Graveyard</a>
                 <a href="#rulings">Disconnect / Commissioner ruling</a>
-                <a href={room + "#extension"}>Extensions</a>
+                <a href="#rta">Extensions &amp; Discord</a>
                 <a href={room + "#matchup-form"}>Lines & threads</a>
               </div>
             </div>
@@ -166,7 +166,7 @@ export function OwnerWeek() {
             >
               <strong>Manage team RTA →</strong>
               <span className="text-sm">
-                Mark ready · Vacation · No response
+                Post status · Advance time · Extensions · Team check-ins
               </span>
             </a>
             <WeekPrep preview={false} />

@@ -167,6 +167,7 @@ export type ExtensionRequest = {
   // The date (YYYY-MM-DD) the player is asking for extra time until. The
   // host picks the actual grant time (date + hour) when approving.
   requestedUntilDate: string;
+  expectedPlayAt?: string; // UTC instant, absent on legacy date-only requests
   reason?: string;
   status: ExtensionStatus;
   requestedAt: string;
@@ -175,6 +176,7 @@ export type ExtensionRequest = {
 };
 
 export type AdvanceWindow = {
+  exactAt?: string; // Absolute deadline when set from Commissioner RTA
   date: string; // YYYY-MM-DD
   startHour: number; // 0-23
   endHour: number; // 0-23
@@ -245,7 +247,7 @@ export type SeasonData = {
   periodLabel?: string | null;
   seasonYear: number;
   // The window the host anticipates advancing during, e.g. Friday 7-10pm.
-  // Hour-granularity only — no minutes/seconds.
+  // Legacy ranges or a precise deadline.
   advanceWindow?: AdvanceWindow | null;
   sourceDraftId?: string | null;
   reminders?: ReminderSchedule[];
@@ -363,6 +365,7 @@ export function formatHourLabel(hour: number): string {
 
 export function advanceWindowStart(window: AdvanceWindow | null | undefined): Date | null {
   if (!window || window.customText?.trim()) return null;
+  if (window.exactAt && Number.isFinite(Date.parse(window.exactAt))) return new Date(window.exactAt);
   const [year, month, day] = window.date.split("-").map(Number);
   if (!year || !month || !day) return null;
   return new Date(year, month - 1, day, window.startHour, 0, 0, 0);
@@ -370,6 +373,7 @@ export function advanceWindowStart(window: AdvanceWindow | null | undefined): Da
 
 export function advanceWindowEnd(window: AdvanceWindow | null | undefined): Date | null {
   if (!window || window.customText?.trim()) return null;
+  if (window.exactAt && Number.isFinite(Date.parse(window.exactAt))) return new Date(window.exactAt);
   const [year, month, day] = window.date.split("-").map(Number);
   if (!year || !month || !day) return null;
   return new Date(year, month - 1, day, window.endHour, 0, 0, 0);
@@ -381,6 +385,10 @@ export function formatAdvanceWindow(window: AdvanceWindow | null | undefined): s
 
   const start = advanceWindowStart(window);
   if (!window || !start) return "Not set";
+  if (window.exactAt) return start.toLocaleString("en-US", {
+    timeZone: REMINDER_TIMEZONE, weekday:"short", month:"short", day:"numeric",
+    hour:"numeric",minute:"2-digit",timeZoneName:"short"
+  });
   const dayName = start.toLocaleDateString(undefined, { weekday: "long" });
   return `${dayName}, ${start.toLocaleDateString()}, ${formatHourLabel(window.startHour)} – ${formatHourLabel(window.endHour)}`;
 }
@@ -628,7 +636,7 @@ export function buildWeekSummary(
       return;
     }
 
-    const extension = seasonData.extensionRequests.find(
+    const extension = seasonData.extensionRequests.findLast(
       (request) => request.playerId === player.id && request.week === week
     );
 

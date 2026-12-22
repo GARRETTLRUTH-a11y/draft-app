@@ -2,15 +2,13 @@
 import { cpuAt } from "@/lib/autopilot";
 import { SchoolName } from "@/components/School";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { ExtensionButton } from "./ExtensionButton";
 
 import {
   formatWeekLabel,
   formatAdvanceWindow,
-  formatReminderDate,
   type SeasonPlayer,
   type SeasonData,
-  type ExtensionRequest,
 } from "@/lib/season";
 import { readyLabel } from "./RtaBoard";
 import type { MemberWeek } from "@/lib/memberWeek";
@@ -24,12 +22,6 @@ type Props = {
   countdown: string;
   discord: string | null;
   ready: boolean;
-  extension?: ExtensionRequest;
-  date: string;
-  setDate: (s: string) => void;
-  reason: string;
-  setReason: (s: string) => void;
-  request: () => void;
   mark: () => void;
   leave: () => void;
   unlink: () => void;
@@ -44,30 +36,11 @@ export function RtaPanel({
   countdown,
   discord,
   ready,
-  extension,
-  date,
-  setDate,
-  reason,
-  setReason,
-  request,
   mark,
   leave,
   unlink,
   refresh,
 }: Props) {
-  const form = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    function reveal() {
-      if (location.hash === "#extension" && form.current) {
-        form.current.open = true;
-        form.current.querySelector("input")?.focus({ preventScroll: true });
-        form.current.scrollIntoView({ block: "center" });
-      }
-    }
-    reveal();
-    window.addEventListener("hashchange", reveal);
-    return () => window.removeEventListener("hashchange", reveal);
-  }, [player?.id]);
   const total = room.players.filter(
     (p) => !cpuAt(room, p.team, room.currentWeek),
   ).length;
@@ -141,49 +114,14 @@ export function RtaPanel({
               In Genesis Discord, use <b>/rta</b> to check in with your linked
               team.
             </p>
-            {!ready &&
-              (extension ? (
-                <p className="pl-extension-status">
-                  {extension.status === "pending"
-                    ? "Extension requested through " +
-                      formatReminderDate(extension.requestedUntilDate)
-                    : "Extension granted" +
-                      (extension.grantedUntil
-                        ? " until " +
-                          new Date(extension.grantedUntil).toLocaleString()
-                        : "")}
-                </p>
-              ) : (
-                <details ref={form} id="extension">
-                  <summary>Request an extension</summary>
-                  <div className="pl-request">
-                    <label>
-                      Need until
-                      <input
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Reason (optional)
-                      <input
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Traveling this week"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="pl-go"
-                      disabled={busy || !date}
-                      onClick={request}
-                    >
-                      Send request
-                    </button>
-                  </div>
-                </details>
-              ))}
+            <ExtensionButton
+              key={room.seasonYear + "-" + room.currentWeek + "-" + player.id}
+              room={room}
+              player={player}
+              refresh={refresh}
+              busy={busy}
+              allow={!source}
+            />
             <details>
               <summary>Team &amp; Discord settings</summary>
               <p>

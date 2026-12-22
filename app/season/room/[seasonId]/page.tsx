@@ -3401,13 +3401,7 @@ export default function SeasonRoomPage() {
             busy={isSaving}
             discord={discordUsername}
             countdown={remainingSeconds == null ? "" : isAdvanceWindowPassed ? "Advance window has started" : formatClock(remainingSeconds) + " until advance"}
-            extension={myPendingOrGrantedRequest}
-            date={extensionDate}
-            setDate={setExtensionDate}
-            reason={extensionReason}
-            setReason={setExtensionReason}
             mark={markReady}
-            request={requestExtension}
             leave={leaveSlot}
             unlink={unlinkDiscord}
             refresh={() => loadRoomSeason()}

@@ -1,0 +1,138 @@
+button.gx-button,
+.pl-buttons button.gx-button,
+.pl-ready button.gx-button,
+.gx-actions button.gx-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1px solid #ff8585;
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  background: linear-gradient(#cf3339, #ab1d27);
+  cursor: pointer;
+}
+button.gx-button:enabled:hover {
+  filter: brightness(1.13);
+}
+.pd-week .pl-buttons:has(.gx-button) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pl-ready button.gx-button {
+  margin-top: 14px;
+}
+.gx-dialog {
+  color-scheme: dark;
+  max-width: calc(100vw - 24px);
+  width: 460px;
+  max-height: 92dvh;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #505052;
+  border-top: 4px solid #e75959;
+  border-radius: 16px;
+  background: #17181b;
+  color: #fff;
+  padding: 0;
+  text-align: left;
+  box-shadow: 0 18px 90px #000a;
+}
+.gx-dialog::backdrop {
+  background: #000c;
+  backdrop-filter: blur(4px);
+}
+.gx-dialog form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(15px, 4vw, 26px);
+}
+.gx-dialog .gx-tag {
+  color: #edc763;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-weight: 800;
+  font-size: 12px;
+}
+.gx-dialog form h2 {
+  font-size: 30px;
+  line-height: 1.12;
+  margin: 0;
+}
+.gx-dialog form p,
+.gx-dialog form small,
+.pl-buttons .gx-receipt,
+.pl-ready .gx-receipt {
+  margin: 0;
+  color: #d1d2da;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.gx-dialog form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+}
+.gx-dialog form :is(textarea, input) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #585961;
+  border-radius: 8px;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  background: #0f1013;
+  color: white;
+  min-height: 46px;
+}
+.gx-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gx-actions button {
+  color: white;
+  font-weight: 700;
+  padding: 10px;
+  cursor: pointer;
+}
+.gx-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gx-dialog form p[role="alert"] {
+  color: #ff969c;
+}
+@media (max-width: 700px) {
+  .pd-week .pl-buttons button.gx-button {
+    font-size: 13px;
+    padding: 8px;
+    min-height: 44px;
+    max-width: 130px;
+  }
+  .pd-week .pl-buttons .gx-receipt {
+    max-width: 130px;
+    font-size: 12px;
+  }
+  .pl-ready button.gx-button {
+    width: 100%;
+  }
+}

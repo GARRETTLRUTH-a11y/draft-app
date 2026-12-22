@@ -1,4 +1,7 @@
 "use client";
+import { AdvanceDesk } from "./AdvanceDesk";
+import { submitRta } from "@/components/hub/rtaClient";
+import type { RtaInput } from "@/lib/rtaActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TeamReadiness, useRtaFeed } from "@/components/hub/RtaBoard";
 import { genesisRoom } from "@/lib/genesisRelease";
@@ -34,7 +37,7 @@ async function request(path = "/api/genesis/checkins", edit?: object) {
 async function read(): Promise<CheckInBoard> {
   return (await request()).json();
 }
-export function CheckIns() {
+export function CheckIns({ refreshInbox }: { refreshInbox: () => unknown }) {
   const [board, setBoard] = useState<CheckInBoard>();
   const [busy, wait] = useState(false);
   const [notice, tell] = useState("");
@@ -68,6 +71,49 @@ export function CheckIns() {
     room?.currentWeek,
     refresh,
   );
+  async function run(input: Pick<RtaInput, "action" | "time" | "id">) {
+    if (writing.current || !room || !board) return false;
+    writing.current = true;
+    generation.current++;
+    wait(true);
+    warn("");
+    tell("");
+    try {
+      const result = await submitRta({
+        ...input,
+        version: board.version,
+        year: room.seasonYear,
+        stage: room.currentWeek,
+      });
+      if (result.posted)
+        tell(
+          result.summary +
+            " · Posted to Discord" +
+            (result.roomOnly ? " · RTA only" : ""),
+        );
+      else
+        warn(
+          "Saved. Discord delivery unconfirmed. Use Retry notice or Repost advance time.",
+        );
+      if (result.saved) void refreshInbox();
+      return true;
+    } catch (e) {
+      warn(
+        e instanceof Error && e.name === "Error"
+          ? e.message
+          : "Could not confirm delivery. Refresh before retrying.",
+      );
+      return false;
+    } finally {
+      try {
+        setBoard(await read());
+      } catch {
+        setBoard(undefined);
+      }
+      wait(false);
+      writing.current = false;
+    }
+  }
   async function change(
     player: SeasonPlayer,
     field: StatusField | "cpu",
@@ -156,7 +202,7 @@ export function CheckIns() {
       <div className="rt-feedback">
         <span role={error ? "alert" : "status"}>
           {busy
-            ? "Saving…"
+            ? "Updating…"
             : error ||
               notice ||
               (room ? "Commissioner · Team status" : "Loading team check-ins…")}
@@ -165,6 +211,15 @@ export function CheckIns() {
           Refresh ↻
         </button>
       </div>
+      {room && (
+        <AdvanceDesk
+          key={room.seasonYear + "-" + room.currentWeek}
+          room={room}
+          feed={feed}
+          busy={busy}
+          run={run}
+        />
+      )}
       {room && (
         <TeamReadiness
           room={room}

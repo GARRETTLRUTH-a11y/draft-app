@@ -68,6 +68,7 @@ export function checkInBoard(room: SeasonData, version: string) {
     seasonTitle,
   } = room;
   const data: SeasonData = {
+    advanceWindow: room.advanceWindow,
     players,
     seasonYear,
     currentWeek,

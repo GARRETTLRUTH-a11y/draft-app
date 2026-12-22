@@ -1,11 +1,11 @@
 "use client";
+import { expected, activeRequest } from "@/lib/rtaActions";
 import { cpuAt } from "@/lib/autopilot";
 import { SchoolName } from "@/components/School";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import {
   formatWeekLabel,
-  formatReminderDate,
   readyPlayerIdsForWeek,
   type SeasonData,
   type SeasonPlayer,
@@ -117,9 +117,7 @@ export function TeamReadiness({
     .map((p) => {
       const cpu = cpuAt(room, p.team, week);
       const status = cpu ? "" : readyLabel(room, p, feed);
-      const extension = room.extensionRequests.find(
-        (r) => r.week === week && r.playerId === p.id,
-      );
+      const extension = activeRequest(room, p.id);
       const flags = [
         cpu ? "CPU* · Autopilot" : "",
         p.onVacation ? "Vacation" : "",
@@ -130,7 +128,7 @@ export function TeamReadiness({
             (extension.status === "granted" && extension.grantedUntil
               ? " until " + new Date(extension.grantedUntil).toLocaleString()
               : extension.status === "pending"
-                ? " to " + formatReminderDate(extension.requestedUntilDate)
+                ? " · " + expected(extension)
                 : "")
           : "",
       ].filter(Boolean);

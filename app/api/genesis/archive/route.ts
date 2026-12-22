@@ -35,7 +35,7 @@ function weekly(room: SeasonData) {
     notices.push({
       label: "Extension requests",
       count: requests.length,
-      url: url + "#extension",
+      url: "/commissioner#rta",
       detail: requests
         .map(
           (r) => room.players.find((p) => p.id === r.playerId)?.team || "Coach",

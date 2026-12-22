@@ -1,3 +1,4 @@
+import { ExtensionButton } from "./ExtensionButton";
 import { cpuAt } from "@/lib/autopilot";
 import { SchoolName, Scores, ScheduleKey, TeamLogo } from "@/components/School";
 import { useState } from "react";
@@ -378,8 +379,8 @@ export function PlayerHome({
                       : "Claim team"}{" "}
                   <Mark icon="arrow" />
                 </a>
-                {player && !auto && !ready && !extension ? (
-                  <a href={checkIn + "#extension"}>Need more time?</a>
+                {player && !auto && !ready ? (
+                  <ExtensionButton key={room.seasonYear+"-"+room.currentWeek+"-"+player.id} room={room} player={player} />
                 ) : (
                   <span>{memberWeek ? "RTA + game" : "RTA only"}</span>
                 )}

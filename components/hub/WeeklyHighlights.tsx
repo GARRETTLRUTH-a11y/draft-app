@@ -1,93 +1,111 @@
 "use client";
-import { SchoolName } from "@/components/School";
-import { RecruitingText } from "@/components/RecruitStars";
-import Link from "next/link";
-import { useCommissionerFeed } from "./useCommissionerFeed";
-import { fastestClimber } from "@/lib/weeklyEdition";
+import { useState, useEffect } from "react";
+import { TeamLogo } from "@/components/School";
+import { features } from "@/lib/playerDashboard";
 import type { NewsFeed } from "@/lib/newsroom";
-export function WeeklyHighlights({
-  team,
-  season,
-  stage,
-}: {
-  team?: string;
-  season: number;
-  stage: number;
-}) {
-  const { result } = useCommissionerFeed<NewsFeed>("/api/genesis/newsroom");
-  const news =
-    result?.fresh && result.season === season && result.week === stage - 1
-      ? result
-      : null;
-  const mover = news && !news.mismatches ? fastestClimber(news) : null;
-  const first = news && !news.mismatches ? news.rankings[0] : null;
-  const mine = news?.rankings.find((r) => r.name === team);
-  const recruits = news?.recruiting;
-  const update =
-    recruits?.recent[0] ?? recruits?.battles[0] ?? recruits?.commits[0];
+import { RecruitingText } from "@/components/RecruitStars";
+
+export function WeeklyHighlights({ news }: { news: NewsFeed | null }) {
+  const slides = features(news);
+  const [index, setIndex] = useState(0);
+  const [stopped, pause] = useState<boolean | null>(null);
+  const [reduced, reduce] = useState(true);
+  const [hover, hold] = useState(false);
+  const [focused, focus] = useState(false);
+  const paused = stopped ?? reduced;
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => reduce(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  const count = slides.length;
+  useEffect(() => {
+    if (paused || hover || focused) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setIndex((i) => (i + 1) % count);
+    }, 8500);
+    return () => clearInterval(timer);
+  }, [count, paused, hover, focused]);
+  const position = index % count;
+
   return (
-    <>
-      <div className="pl-editions">
-        <Link href="/sportscenter">Genesis SportsCenter →</Link>
-        <Link href="/gameday">Game previews & recaps →</Link>
-      </div>
-      <section aria-label="Around Genesis" className="pl-highlights">
-        <Link href="/newsroom">
-          <span>Power rankings</span>
-          <strong>
-            {first ? (
-              <SchoolName name={first.name} rank={1} size={22} />
-            ) : news?.mismatches ? (
-              "Provisional rankings"
-            ) : (
-              "Weekly newsroom"
-            )}
-          </strong>
-          <small>
-            {mover
-              ? mover.name + " ↑" + mover.change + " to #" + mover.rank
-              : "Rankings, upsets and results"}{" "}
-            →
-          </small>
-        </Link>
-        <Link
-          href={
-            recruits?.recent.length
-              ? "/recruiting#updates"
-              : recruits?.battles.length
-                ? "/newsroom#recruiting"
-                : "/recruiting"
-          }
+    <section
+      className="pd-banner"
+      aria-roledescription="carousel"
+      aria-label="Around Genesis"
+      onMouseEnter={() => hold(true)}
+      onMouseLeave={() => hold(false)}
+      onFocus={() => focus(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
+      }}
+    >
+      <div className="pd-banner-bar">
+        <span className="pd-label">Around Genesis</span>
+        <button
+          type="button"
+          aria-label={paused ? "Play headlines" : "Pause headlines"}
+          onClick={() => {
+            if (paused) {
+              hold(false);
+              focus(false);
+            }
+            pause(!paused);
+          }}
         >
-          <span>Recruiting</span>
-          <strong>{update?.headline ?? "Commitments & flips"}</strong>
-          <small>
-            {update?.detail ? (
-              <RecruitingText text={update.detail} />
-            ) : (
-              "See the recruiting board"
-            )}{" "}
-            →
-          </small>
-        </Link>
-        <Link href="/awards">
-          <span>Weekly awards</span>
-          <strong>Players of the week</strong>
-          <small>PvP, CPU & league honors →</small>
-        </Link>
-        <Link href="/teams">
-          <span>{team ? "My team" : "Teams"}</span>
-          <strong>
-            {team ? <SchoolName name={team} size={22} /> : "Scout the league"}
-          </strong>
-          <small>
-            {mine && !news?.mismatches
-              ? "#" + mine.rank + " in Genesis · "
-              : ""}
-            Schedule & recruits →
-          </small>
-        </Link>
-      </section>
-    </>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              d={paused ? "M4 2l10 6-10 6Z" : "M3 2h4v12H3zM10 2h4v12h-4z"}
+            />
+          </svg>
+        </button>
+      </div>
+      <div className="pd-slide" aria-live={paused ? "polite" : "off"}>
+        {slides.map((slide, i) => (
+          <a
+            key={slide.label}
+            href={slide.href}
+            aria-hidden={i !== position}
+            tabIndex={i === position ? 0 : -1}
+          >
+            <span className="pd-label">{slide.label}</span>
+            <h2>{slide.title}</h2>
+            <div className="pd-detail">
+              {slide.teams.map((t) => (
+                <TeamLogo key={t} name={t} size={26} />
+              ))}
+              <span>
+                <RecruitingText text={slide.detail} />
+              </span>
+            </div>
+            <span className="pd-read">{slide.action} →</span>
+          </a>
+        ))}
+      </div>
+      <div className="pd-pages">
+        {slides.map((s, i) => (
+          <button
+            key={s.label}
+            type="button"
+            aria-current={i === position ? "true" : undefined}
+            aria-label={"Show " + s.label}
+            onClick={() => {
+              pause(true);
+              setIndex(i);
+            }}
+          >
+            <span />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -106,3 +106,35 @@ export function careers(d: LegacyFeed) {
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 export type Career = ReturnType<typeof careers>[number];
+
+// Historical school ownership alone is not sufficient to claim a title.
+export function trophyCase(d: LegacyFeed, name: string, team: string) {
+  const normalized = name.trim().replace(/\s+/g, " ");
+  const coach = careers(d).find(
+    (c) => c.name === normalized && c.current === team,
+  );
+  if (!coach) return null;
+  return {
+    name,
+    team,
+    season: d.season,
+    partial: !d.honorsAvailable || !!d.missing.length || !d.fresh,
+    wins: coach.wins,
+    losses: coach.losses,
+    best: coach.best,
+    pvpWins: coach.pvpWins,
+    pvpLosses: coach.pvpLosses,
+    titles: coach.honors.map(
+      ({ id, year, national, conference, winner, loser, score }) => ({
+        id,
+        year,
+        national,
+        conference,
+        winner,
+        loser,
+        score,
+      }),
+    ),
+  };
+}
+export type TrophyCaseData = NonNullable<ReturnType<typeof trophyCase>>;

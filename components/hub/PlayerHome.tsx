@@ -1,7 +1,13 @@
 import { cpuAt } from "@/lib/autopilot";
-import { SchoolName, Scores, ScheduleKey } from "@/components/School";
+import { SchoolName, Scores, ScheduleKey, TeamLogo } from "@/components/School";
 import { useState } from "react";
-import Image from "next/image";
+import type { CSSProperties } from "react";
+
+import type { NewsFeed } from "@/lib/newsroom";
+import { useCommissionerFeed } from "./useCommissionerFeed";
+import { currentNews, teamProfile, teamFinal } from "@/lib/playerDashboard";
+import { TrophyCase } from "./TrophyCase";
+import "./player-dashboard.css";
 import type { MemberWeek } from "@/lib/memberWeek";
 import { teamKey, currentDynastyWeek } from "@/lib/dynasty";
 import {
@@ -70,12 +76,21 @@ export function PlayerHome({
   room,
   player,
   viewer,
-  memberWeek,
+  memberWeek: feed,
   checkIn,
 }: Props) {
+  const memberWeek =
+    feed?.stage === room.currentWeek && feed.year === room.seasonYear
+      ? feed
+      : undefined;
   const [filter, setFilter] = useState("All");
   const week = room.periodLabel?.trim() || formatWeekLabel(room.currentWeek);
   const team = player?.team;
+  const { result, busy, refresh } = useCommissionerFeed<NewsFeed>(
+    "/api/genesis/newsroom",
+  );
+  const news = currentNews(result, room);
+  const profile = teamProfile(room, player, news);
   const activePlayers = room.players.filter(
     (p) => !cpuAt(room, p.team, room.currentWeek),
   );
@@ -88,11 +103,11 @@ export function PlayerHome({
     kickoff?.kickoffProposal?.status === "pending"
       ? kickoff.kickoffProposal
       : null;
-  const thread = kickoff
+  const thread = mine?.match
     ? discordThread(
         guild,
-        kickoff.threadId,
-        offer?.messageId ?? kickoff.kickoffScheduleMessageId,
+        mine.match.threadId,
+        offer?.messageId ?? mine.match.kickoffScheduleMessageId,
       )
     : null;
   const assigned = activeRoster(room);
@@ -103,11 +118,9 @@ export function PlayerHome({
   const count =
     memberWeek?.ready ?? activePlayers.filter((p) => ids.includes(p.id)).length;
   const auto = cpuAt(room, team, room.currentWeek);
-  const opponent = mine
-    ? teamKey(team) === teamKey(mine.away)
-      ? mine.home
-      : mine.away
-    : "";
+  const away = !!mine && teamKey(team) === teamKey(mine.away);
+  const finalScore = teamFinal(mine?.final, away);
+  const opponent = mine ? (away ? mine.home : mine.away) : "";
   const extension = room.extensionRequests.find(
     (r) =>
       r.playerId === player?.id &&
@@ -118,10 +131,14 @@ export function PlayerHome({
     (g) => !g.final && g.match && gameStatus(g.match, team, viewer) === "open",
   );
   const saved = games.filter((g) => viewer && g.match?.picks[viewer]);
+  const source =
+    player && room.readySourcesByWeek?.[room.currentWeek]?.[player.id];
   const status = auto
     ? "CPU* · Autopilot"
     : checked
-      ? "Ready on RTA"
+      ? "Ready · " +
+        (source || "RTA") +
+        (memberWeek?.readyInGame && source !== "In game" ? " + game" : "")
       : memberWeek?.readyInGame
         ? "Ready in game"
         : extension?.status === "pending"
@@ -130,278 +147,452 @@ export function PlayerHome({
             ? "Extension granted"
             : !player
               ? "Choose your team"
-              : "Check in when finished";
+              : player.onVacation
+                ? "Away · Vacation"
+                : "Check in when finished";
   const lines = open.length === 1 ? "1 open line" : open.length + " open lines";
   const visible = games.filter(
     (g) => filter === "All" || (filter === "PvP" ? g.pvp : g.final),
   );
   return (
     <>
-      <section className="pl-hero">
-        <Image alt="" src="/genesis-field.webp" fill priority unoptimized />
-        <div>
-          <div className="gh-kicker">
-            <i />
-            {room.seasonYear} season
-          </div>
-          <h1>{week}</h1>
-          {team && (
-            <div className="pl-match">
-              <strong>
-                <SchoolName name={team} size={30} player={!auto} auto={auto} />
-              </strong>
-              {mine ? (
-                <>
-                  <span>
-                    {teamKey(team) === teamKey(mine.away) &&
-                    !mine.match?.neutral
-                      ? "at"
-                      : "vs"}
-                  </span>
-                  <strong>
-                    <SchoolName
-                      name={opponent}
-                      auto={cpuAt(room, opponent, room.currentWeek)}
-                      size={30}
-                      player={assigned(opponent)}
-                    />
-                  </strong>
-                </>
-              ) : bye ? (
-                <span>Bye week</span>
-              ) : null}
-              {mine?.final && (
-                <small>
-                  Final ·{" "}
-                  <Scores
-                    final={
-                      teamKey(team) === teamKey(mine.away)
-                        ? mine.final
-                        : mine.final.split("–").reverse().join("–")
-                    }
-                    first={!auto}
-                    second={assigned(opponent)}
-                  />
-                </small>
-              )}
+      <div className="pd-grid">
+        <section
+          className="pd-identity"
+          aria-label="My team"
+          style={{ "--school": profile?.color ?? "#53452b" } as CSSProperties}
+        >
+          <div className="pd-school">
+            <div className="pd-label">
+              <span>{room.seasonYear}</span> / {week}{" "}
+              {profile?.conference && <span> · {profile.conference}</span>}
             </div>
-          )}
-          {kickoff && (offer || kickoff.scheduledKickoffAt) && (
-            <div className="pl-kickoff">
-              {kickoff.scheduledKickoffAt && (
-                <strong>
-                  Kickoff ·{" "}
-                  <time dateTime={kickoff.scheduledKickoffAt}>
-                    {kickoffLabel(kickoff.scheduledKickoffAt)}
-                  </time>
-                </strong>
-              )}
-              {offer && (
-                <span>
-                  {kickoff.scheduledKickoffAt
-                    ? "Proposed change"
-                    : "Proposed kickoff"}{" "}
-                  ·{" "}
-                  {offer.choices ? (
-                    offer.wallLabel + " · Waiting for time zone"
-                  ) : (
-                    <>
-                      <time dateTime={offer.at}>{kickoffLabel(offer.at)}</time>{" "}
-                      · {Object.keys(offer.votes).length}/2 confirmed
-                    </>
-                  )}
-                </span>
-              )}
-              {thread && (
-                <a href={thread} target="_blank" rel="noopener noreferrer">
-                  {offer ? "Review in Discord" : "Game thread"} ↗
+            {profile ? (
+              <a className="pd-name" href={"/teams" + profile.query}>
+                <TeamLogo name={profile.school} size={78} />
+                <div>
+                  <h1 className={profile.school.length > 12 ? "pd-long" : ""}>
+                    {profile.school}
+                  </h1>
+                  <div>
+                    Coach {profile.coach} {auto ? " · CPU*" : ""}
+                  </div>
+                </div>
+              </a>
+            ) : (
+              <>
+                <h1>Genesis Dynasty</h1>
+                <a href={checkIn}>
+                  Claim your school to personalize this page →
                 </a>
+              </>
+            )}
+            {profile && (
+              <dl className="pd-stats">
+                {[
+                  ["Record", profile.record, "/teams" + profile.query],
+                  ["PvP", profile.pvp, "/teams" + profile.query],
+                  [
+                    "Power",
+                    profile.rank ? "#" + profile.rank : null,
+                    "/newsroom",
+                  ],
+                  ["Overall", profile.rating, "/programs" + profile.query],
+                  [
+                    "Class",
+                    profile.classRank ? "#" + profile.classRank : null,
+                    "/recruiting" + profile.query,
+                  ],
+                ].map(([label, value, path]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <a
+                        href={String(path)}
+                        aria-label={label + " " + (value ?? "unavailable")}
+                      >
+                        {value ?? "—"}
+                      </a>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {profile && !news && !busy && (
+              <button className="pd-retry" onClick={refresh}>
+                Team stats unavailable · Retry
+              </button>
+            )}
+          </div>
+          {profile && (
+            <div className="pd-opponent">
+              <div className="pd-game-row">
+                {mine ? (
+                  <>
+                    <a className="pd-opp" href={"/gameday" + profile.query}>
+                      <span className="pd-label">
+                        {mine.final
+                          ? (finalScore?.result ?? "Final")
+                          : mine.match?.neutral
+                            ? "Neutral"
+                            : away
+                              ? "Away"
+                              : "Home"}{" "}
+                        · {mine.pvp ? "PvP" : "CPU"}
+                      </span>
+                      <strong>
+                        {away && !mine.match?.neutral ? "at" : "vs"}{" "}
+                        <SchoolName
+                          name={opponent}
+                          auto={cpuAt(room, opponent, room.currentWeek)}
+                          size={24}
+                          player={assigned(opponent)}
+                        />
+                      </strong>
+                    </a>
+                    {mine.final && (
+                      <strong className="pd-final">
+                        <Scores
+                          final={finalScore?.score ?? mine.final}
+                          first={!auto}
+                          second={assigned(opponent)}
+                        />
+                      </strong>
+                    )}
+                    {thread ? (
+                      <a
+                        className="pd-thread"
+                        href={thread}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {offer
+                          ? "Review kickoff"
+                          : !mine.final &&
+                              kickoff &&
+                              !kickoff.scheduledKickoffAt
+                            ? "Set kickoff"
+                            : "Game thread"}
+                        <Mark icon="arrow" />
+                      </a>
+                    ) : (
+                      <a
+                        className="pd-thread"
+                        href={"/gameday" + profile.query}
+                      >
+                        {mine.final ? "Recap" : "Preview"} →
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      {bye
+                        ? "Bye week"
+                        : snapshot
+                          ? "No matchup listed"
+                          : "Schedule pending"}
+                    </strong>
+                    <a className="pd-thread" href={"/teams" + profile.query}>
+                      Schedule →
+                    </a>
+                  </>
+                )}
+              </div>
+              {kickoff && (offer || kickoff.scheduledKickoffAt) && (
+                <div className="pl-kickoff">
+                  {kickoff.scheduledKickoffAt && (
+                    <strong>
+                      Kickoff ·{" "}
+                      <time dateTime={kickoff.scheduledKickoffAt}>
+                        {kickoffLabel(kickoff.scheduledKickoffAt)}
+                      </time>
+                    </strong>
+                  )}
+                  {offer && (
+                    <span>
+                      {kickoff.scheduledKickoffAt
+                        ? "Proposed change"
+                        : "Proposed kickoff"}{" "}
+                      ·{" "}
+                      {offer.choices ? (
+                        offer.wallLabel + " · Waiting for time zone"
+                      ) : (
+                        <>
+                          <time dateTime={offer.at}>
+                            {kickoffLabel(offer.at)}
+                          </time>{" "}
+                          · {Object.keys(offer.votes).length}/2 confirmed
+                        </>
+                      )}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           )}
+        </section>
+        <WeeklyHighlights
+          news={news}
+          key={room.seasonYear + "-" + room.currentWeek + "-" + !!news}
+        />
+        <div className="pd-week">
+          <div className="pl-advance">
+            <Mark icon="clock" />
+            <span>Next advance</span>
+            <strong>
+              {room.advanceWindow
+                ? formatAdvanceWindow(room.advanceWindow)
+                : "Time to be announced"}
+            </strong>
+          </div>
+          <section className="pl-actions" aria-label="This week’s tasks">
+            <article className="pl-task">
+              <div className="pl-title">
+                <Mark icon="ready" />
+                <h2>Ready to advance</h2>
+              </div>
+              <div className="pl-metric">
+                <b className={ready ? "pl-done" : ""}>
+                  {ready && <Mark icon="check" />}
+                  {status}
+                </b>
+                <span>
+                  {count} of {activePlayers.length} ready
+                </span>
+              </div>
+              <progress
+                max={activePlayers.length || 1}
+                value={count}
+                aria-label="Coaches ready to advance"
+              />
+              <div className="pl-buttons">
+                <a
+                  className={"pl-go" + (ready ? " pl-quiet" : "")}
+                  href={checkIn}
+                >
+                  {auto || ready
+                    ? "View check-ins"
+                    : player
+                      ? "Check in"
+                      : "Claim team"}{" "}
+                  <Mark icon="arrow" />
+                </a>
+                {player && !auto && !ready && !extension ? (
+                  <a href={checkIn + "#extension"}>Need more time?</a>
+                ) : (
+                  <span>{memberWeek ? "RTA + game" : "RTA only"}</span>
+                )}
+              </div>
+            </article>
+            <article className="pl-task">
+              <div className="pl-title">
+                <Mark icon="ticket" />
+                <h2>Betting</h2>
+              </div>
+              <div className="pl-metric">
+                <b className={saved.length && !open.length ? "pl-done" : ""}>
+                  {open.length
+                    ? lines
+                    : saved.length
+                      ? "Picks saved"
+                      : "No open lines"}
+                </b>
+                <span>
+                  {viewer
+                    ? "$" +
+                      genesisAvailableBankroll(room, viewer) +
+                      " available"
+                    : "Play money"}
+                </span>
+              </div>
+              <div
+                className="pd-bet-line"
+                aria-hidden="true"
+                hidden={!saved.length}
+              >
+                {!!saved.length && (
+                  <i
+                    style={{
+                      width:
+                        (100 * saved.length) / (saved.length + open.length) +
+                        "%",
+                    }}
+                  />
+                )}
+              </div>
+              <div className="pl-buttons">
+                <a
+                  className={"pl-go" + (!open.length ? " pl-quiet" : "")}
+                  href="#picks"
+                >
+                  {open.length ? "Review lines" : "View betting"}{" "}
+                  <Mark icon="arrow" />
+                </a>
+                {viewer ? (
+                  <a href="#picks/mine">My picks ({saved.length})</a>
+                ) : (
+                  <a href="#picks/link">Link Discord</a>
+                )}
+              </div>
+            </article>
+          </section>
         </div>
-      </section>
-      <div className="pl-advance">
-        <Mark icon="clock" />
-        <span>Next advance</span>
-        <strong>
-          {room.advanceWindow
-            ? formatAdvanceWindow(room.advanceWindow)
-            : "Time to be announced"}
-        </strong>
       </div>
-      <section className="pl-actions" aria-label="This week’s tasks">
-        <article className="pl-task">
-          <div className="pl-title">
-            <Mark icon="ready" />
-            <h2>Ready to advance</h2>
-          </div>
-          <div className="pl-metric">
-            <b className={ready ? "pl-done" : ""}>
-              {ready && <Mark icon="check" />}
-              {status}
-            </b>
-            <span>
-              {count} of {activePlayers.length} ready
-            </span>
-          </div>
-          <progress
-            max={activePlayers.length || 1}
-            value={count}
-            aria-label="Coaches ready to advance"
-          />
-          <div className="pl-buttons">
-            <a className={"pl-go" + (ready ? " pl-quiet" : "")} href={checkIn}>
-              {auto || ready
-                ? "View check-ins"
-                : player
-                  ? "Check in"
-                  : "Claim team"}{" "}
-              <Mark icon="arrow" />
-            </a>
-            {player && !auto && !ready && !extension ? (
-              <a href={checkIn + "#extension"}>Need more time?</a>
-            ) : (
-              <span>{memberWeek ? "RTA + game" : "RTA only"}</span>
+      {profile && (
+        <div className="pd-links" role="group" aria-label="My program">
+          <a href={"/teams" + profile.query}>Schedule</a>
+          <a href={"/programs" + profile.query}>Roster</a>
+          <a href={"/recruiting" + profile.query}>
+            Recruiting
+            {profile.commits != null && (
+              <span>
+                {profile.commits} {profile.commits === 1 ? "commit" : "commits"}
+              </span>
             )}
-          </div>
-        </article>
-        <article className="pl-task">
-          <div className="pl-title">
-            <Mark icon="ticket" />
-            <h2>Betting</h2>
-          </div>
-          <div className="pl-metric">
-            <b className={saved.length && !open.length ? "pl-done" : ""}>
-              {open.length
-                ? lines
-                : saved.length
-                  ? "Picks saved"
-                  : "No open lines"}
-            </b>
-            <span>
-              {viewer
-                ? "$" + genesisAvailableBankroll(room, viewer) + " available"
-                : "Play money"}
-            </span>
-          </div>
-          <div className="pl-buttons">
-            <a
-              className={"pl-go" + (!open.length ? " pl-quiet" : "")}
-              href="#picks"
-            >
-              {open.length ? "Review lines" : "View betting"}{" "}
-              <Mark icon="arrow" />
-            </a>
-            {viewer ? (
-              <a href="#picks/mine">My picks ({saved.length})</a>
-            ) : (
-              <a href="#picks/link">Link Discord</a>
-            )}
-          </div>
-        </article>
-      </section>
-      <WeeklyHighlights
-        team={team}
-        season={room.seasonYear}
-        stage={room.currentWeek}
-      />
-      <section aria-label="Weekly matchups">
-        <div className="pl-list-head">
-          <h2>Matchups</h2>
-          <div className="pl-filter" role="group" aria-label="Filter matchups">
-            {["All", "PvP", "Final"].map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
+          </a>
+          <a href={"/stats" + profile.query}>Stats</a>
+          <a href={"/history" + profile.query + "#rivalries"}>Rivalries</a>
+          <button
+            type="button"
+            onClick={() => {
+              const heading = document.getElementById("pd-trophy-title");
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: "start" });
+            }}
+          >
+            Trophy case
+          </button>
         </div>
-        <ScheduleKey />
-        <div className="gh-board">
-          {!visible.length && (
-            <p className="gh-empty" role="status">
-              {filter === "All"
-                ? "No matchups posted for " + week + "."
-                : filter === "Final"
-                  ? "No final scores yet."
-                  : "No player matchups this week."}
-            </p>
-          )}
-          {visible.map(({ away, home, final, match, pvp }) => {
-            const awayPlayer = pvp || assigned(away),
-              homePlayer = pvp || assigned(home);
-            const state = match && gameStatus(match, team, viewer);
-            const label =
-              state === "saved"
-                ? "Pick locked"
-                : state === "own"
-                  ? "Your game"
-                  : state === "open"
-                    ? "Open line"
-                    : state === "locked"
-                      ? "Locked"
-                      : state === "settled"
-                        ? "Final"
-                        : "Scheduled";
-            const Wrap = match ? "a" : "div";
-            return (
-              <Wrap
-                className="gh-game pl-game"
-                key={match?.id || away + "|" + home}
-                href={
-                  match ? "#picks/" + encodeURIComponent(match.id) : undefined
-                }
-              >
-                <div className="gh-pair">
-                  <Team
-                    auto={cpuAt(room, away, room.currentWeek)}
-                    name={away}
-                    player={awayPlayer}
-                  />
-                  <small>{match?.neutral ? "vs" : "at"}</small>
-                  <Team
-                    auto={cpuAt(room, home, room.currentWeek)}
-                    name={home}
-                    player={homePlayer}
-                  />
-                </div>
-                <div className="pl-type">
-                  {match?.isGameOfWeek
-                    ? "★ Game of the week"
-                    : pvp
-                      ? "PvP"
-                      : "CPU"}
-                </div>
-                <div className="gh-line">
-                  {final ? (
-                    <Scores
-                      final={final}
-                      first={awayPlayer}
-                      second={homePlayer}
-                    />
-                  ) : (
-                    match?.displayLine
-                  )}
-                </div>
-                <div
-                  className={
-                    "gh-result" + (!final && state === "open" ? " pl-open" : "")
+      )}
+      <div className={profile ? "pd-lower" : "pd-unassigned"}>
+        <section aria-label="Weekly matchups">
+          <div className="pl-list-head">
+            <h2>Matchups</h2>
+            <div
+              className="pl-filter"
+              role="group"
+              aria-label="Filter matchups"
+            >
+              {["All", "PvP", "Final"].map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ScheduleKey />
+          <div className="gh-board">
+            {!visible.length && (
+              <p className="gh-empty" role="status">
+                {filter === "All"
+                  ? "No matchups posted for " + week + "."
+                  : filter === "Final"
+                    ? "No final scores yet."
+                    : "No player matchups this week."}
+              </p>
+            )}
+            {visible.map(({ away, home, final, match, pvp }) => {
+              const awayPlayer = pvp || assigned(away),
+                homePlayer = pvp || assigned(home);
+              const state = match && gameStatus(match, team, viewer);
+              const label =
+                state === "saved"
+                  ? "Pick locked"
+                  : state === "own"
+                    ? "Your game"
+                    : state === "open"
+                      ? "Open line"
+                      : state === "locked"
+                        ? "Locked"
+                        : state === "settled"
+                          ? "Final"
+                          : "Scheduled";
+              const Wrap = match ? "a" : "div";
+              return (
+                <Wrap
+                  className="gh-game pl-game"
+                  data-mine={plays(team, away, home)}
+                  key={match?.id || away + "|" + home}
+                  href={
+                    match ? "#picks/" + encodeURIComponent(match.id) : undefined
                   }
                 >
-                  {final ? "Final" : label}
-                  {match && <Mark icon="arrow" />}
-                </div>
-              </Wrap>
-            );
-          })}
-        </div>
-      </section>
+                  <div className="gh-pair">
+                    <Team
+                      auto={cpuAt(room, away, room.currentWeek)}
+                      name={away}
+                      player={awayPlayer}
+                    />
+                    <small>{match?.neutral ? "vs" : "at"}</small>
+                    <Team
+                      auto={cpuAt(room, home, room.currentWeek)}
+                      name={home}
+                      player={homePlayer}
+                    />
+                  </div>
+                  <div className="pl-type">
+                    {match?.isGameOfWeek
+                      ? "★ Game of the week"
+                      : pvp
+                        ? "PvP"
+                        : "CPU"}
+                  </div>
+                  <div className="gh-line">
+                    {final ? (
+                      <Scores
+                        final={final}
+                        first={awayPlayer}
+                        second={homePlayer}
+                      />
+                    ) : (
+                      match?.displayLine
+                    )}
+                  </div>
+                  <div
+                    className={
+                      "gh-result" +
+                      (!final && state === "open" ? " pl-open" : "")
+                    }
+                  >
+                    {final ? "Final" : label}
+                    {match && <Mark icon="arrow" />}
+                  </div>
+                </Wrap>
+              );
+            })}
+          </div>
+        </section>
+        <aside className="pd-sidebar">
+          {profile && (
+            <TrophyCase
+              name={profile.coach}
+              school={profile.school}
+              season={room.seasonYear}
+            />
+          )}
+          <section className="pd-desk">
+            <h2>League desk</h2>
+            {[
+              ["SportsCenter", "/sportscenter"],
+              ["Game day", "/gameday"],
+              ["Power rankings", "/newsroom"],
+              ["Weekly awards", "/awards"],
+              ["Recruiting updates", "/recruiting#updates"],
+            ].map(([title, url]) => (
+              <a key={url} href={url}>
+                {title}
+                <span>→</span>
+              </a>
+            ))}
+          </section>
+        </aside>
+      </div>
     </>
   );
 }

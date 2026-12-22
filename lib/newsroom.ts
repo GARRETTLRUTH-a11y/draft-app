@@ -648,6 +648,7 @@ export function buildNews(
   };
 }
 export function headlines(center: Center) {
+  const currentWeek = weekNumber(center.week, center.season);
   const recent = center.news
     .filter((n) => n.period === center.boardWeek)
     .slice(0, 4)
@@ -683,6 +684,14 @@ export function headlines(center: Center) {
     commits,
     battles,
     classes: center.tables?.[0],
+    schools:
+      center.fresh &&
+      currentWeek !== null &&
+      weekNumber(center.classWeek, center.season) === currentWeek
+        ? center.ranks
+            .filter((r) => r.genesis)
+            .map(({ name, rank, commits }) => ({ name, rank, commits }))
+        : [],
   };
 }
 export type News = ReturnType<typeof buildNews>;

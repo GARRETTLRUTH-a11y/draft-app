@@ -22,6 +22,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/awards"
     | `/api/genesis/awards?week=${number}`
     | "/api/genesis/legacy"
+    | "/api/genesis/legacy?view=case"
     | "/api/genesis/commissioner"
     | "/api/genesis/launch"
     | "/api/genesis/preview"

@@ -1,0 +1,198 @@
+.gh .gn-dock,
+.gh .gn-shortcuts,
+.gh .gn-sheet:not([open]) {
+  display: none;
+}
+.gh.genesis .pl-top .gh-bar nav {
+  gap: clamp(12px, 1.65vw, 25px);
+}
+.gh.genesis .pl-top .gh-bar nav a {
+  min-width: 0;
+  color: #c7c9cd;
+  font-size: 14px;
+}
+.gh.genesis .pl-top .gh-bar nav a:is(:hover, [aria-current]),
+.gn-shortcuts a[aria-current] {
+  color: var(--gold);
+}
+.gh.genesis .pl-top .gh-bar nav a[aria-current]:after {
+  background: var(--metal);
+  height: 3px;
+}
+.gh.genesis .pl-top .gh-bar {
+  height: 72px;
+}
+.gh.genesis .pl-top .pl-extra {
+  white-space: nowrap;
+}
+.gn-sheet {
+  background: #131518;
+  color: #fff;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  border: 1px solid #393b40;
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  overscroll-behavior: contain;
+}
+.gn-sheet::backdrop {
+  background: #000b;
+}
+body:has(.gn-sheet[open]) {
+  overflow: hidden;
+}
+.gn-sheet > div {
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+}
+.gn-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gn-heading strong {
+  font: 400 26px/1 var(--hub-display);
+  text-transform: uppercase;
+}
+.gn-heading button {
+  height: 44px;
+  width: 44px;
+  font-size: 28px;
+  border-radius: 50%;
+  background: #292b2e;
+}
+.gn-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 16px 0;
+}
+.gn-group strong {
+  grid-column: 1/-1;
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.gn-group a,
+.gn-leagues {
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 46px;
+}
+.gn-group a {
+  padding: 8px 12px;
+  background: #202225;
+  border: 1px solid #33353a;
+  border-radius: 7px;
+}
+.gn-leagues {
+  justify-content: center;
+  color: var(--gold);
+}
+@media (max-width: 940px) {
+  .gh.genesis .pl-top .gh-bar {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+  }
+  .gh.genesis .pl-top .gh-bar nav,
+  .gh.genesis .pl-top .pl-extra {
+    display: none;
+  }
+  .gh.genesis .pl-top .genesis-logo {
+    width: 106px;
+  }
+  .gh .gn-shortcuts {
+    display: flex;
+    gap: 20px;
+    color: #dedfe3;
+    font-weight: 650;
+    font-size: 13px;
+  }
+  .gn-shortcuts a {
+    padding: 13px 0;
+  }
+  .gh.genesis:has(> .gn-dock) {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  html:has(.gn-dock) {
+    scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .gh.genesis .gn-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    gap: 0;
+    height: auto;
+    border-top: 1px solid #37393f;
+    box-shadow: 0 -6px 22px #0004;
+    background: #101114fa;
+    padding: 0 5px env(safe-area-inset-bottom);
+  }
+  .gh.genesis .gn-dock :is(a, button) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 65px;
+    min-width: 0;
+    padding: 0;
+    font:
+      650 12px/1.1 var(--font-geist-sans),
+      Arial,
+      sans-serif;
+    color: #bdc1c9;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .gh.genesis .gn-dock :is(a[aria-current], button[data-selected="true"]) {
+    color: var(--gold);
+    background: linear-gradient(#e5b75515, transparent);
+  }
+  .gh.genesis
+    .gn-dock
+    :is(a[aria-current], button[data-selected="true"]):after {
+    content: "";
+    position: absolute;
+    inset: 0 23% auto;
+    height: 3px;
+    background: var(--gold);
+    border-radius: 0 0 3px 3px;
+  }
+  .gh.genesis .wager-notice,
+  .gh.genesis .nr .nr-notice {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .gh.genesis .report-menu {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 7px;
+    overflow: auto;
+    padding: 3px 2px 8px;
+    scrollbar-width: thin;
+    margin-top: 12px;
+  }
+  .gh.genesis .report-menu a {
+    flex: none;
+    min-height: 42px;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .gh.genesis .report-menu a[aria-current] {
+    order: -1;
+  }
+  .gh.genesis .member-report {
+    margin-top: 10px;
+  }
+}

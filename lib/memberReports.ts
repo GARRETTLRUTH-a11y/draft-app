@@ -9,6 +9,7 @@ import { buildCenter } from "./recruiting";
 import { buildTeams } from "./teamDashboard";
 import { historySource } from "./historySource";
 import { leagueHistory } from "./leagueHistory";
+import { trophyCase } from "./legacy";
 import { legacyFeed } from "./legacyFeed";
 import { buildNews, headlines, rankingWeeks } from "./newsroom";
 import { leagueStats } from "./leagueStats";
@@ -110,6 +111,7 @@ async function reportData(
         JSON.stringify([
           room.seasonYear,
           room.cpuTerms,
+          room.coachEvents,
           room.currentWeek,
           room.players.map((p) => [p.name, p.team]),
           room.genesisHistory,
@@ -172,7 +174,7 @@ async function reportData(
       return readWeeklyAwards(source, snap, room, league, board, week, cached);
     });
   if (kind === "newsroom")
-    return cached(key + "/news", async () => {
+    return cached(key + "/news-v2", async () => {
       const [snap, board] = await Promise.all([
         snapshotFrom(source, true),
         center().catch(() => null),
@@ -270,6 +272,28 @@ export async function memberReport(request: Request, kind: Report) {
         season: room.seasonYear,
         table: result.tables.find((t) => t.week === Number(requested)) ?? null,
       });
+    // Resolve the personal view only after the shared league cache.
+    if (
+      kind === "legacy" &&
+      "trophies" in result &&
+      new URL(request.url).searchParams.get("view") === "case"
+    ) {
+      const players = room.players.filter(
+        (p) =>
+          p.name.trim().toLowerCase() ===
+          access.playerName?.trim().toLowerCase(),
+      );
+      const player = players.length === 1 ? players[0] : null;
+      if (!player?.team)
+        return response(
+          { error: "Claim a team to see your trophy case." },
+          403,
+        );
+      const data = trophyCase(result, player.name, player.team);
+      return data
+        ? response(data)
+        : response({ error: "Coach history unavailable." }, 404);
+    }
     if (kind === "teams" || kind === "programs") {
       const matches = room.players.filter(
         (p) =>

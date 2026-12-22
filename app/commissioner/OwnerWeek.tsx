@@ -1,4 +1,6 @@
 "use client";
+import { Rules } from "../rules/Rules";
+import "../rules/rules.css";
 import { CheckIns } from "./CheckIns";
 import { RosterPanel } from "./RosterPanel";
 import { useEffect, useState } from "react";
@@ -9,18 +11,23 @@ import { WeekPrep } from "./WeekPrep";
 
 export function OwnerWeek() {
   const [mode, setMode] = useState("weekly");
+  const [visitedRules, keepRules] = useState(false);
   const draft = mode === "draft";
   useEffect(() => {
-    const sync = () =>
+    const sync = () => {
+      if (location.hash === "#rules") keepRules(true);
       setMode(
-        location.hash === "#rta"
-          ? "rta"
-          : location.hash === "#coaches"
-            ? "coaches"
-            : location.hash === "#draft"
-              ? "draft"
-              : "weekly",
+        location.hash === "#rules"
+          ? "rules"
+          : location.hash === "#rta"
+            ? "rta"
+            : location.hash === "#coaches"
+              ? "coaches"
+              : location.hash === "#draft"
+                ? "draft"
+                : "weekly",
       );
+    };
     const id = setTimeout(sync, 0);
     window.addEventListener("hashchange", sync);
     return () => {
@@ -80,24 +87,32 @@ export function OwnerWeek() {
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {["Weekly tools", "RTA", "Coaches", "Draft"].map((text, i) => {
-            const key = ["weekly", "rta", "coaches", "draft"][i];
-            return (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={mode === key}
-                onClick={() => {
-                  setMode(key);
-                  history.replaceState(null, "", "#" + key);
-                }}
-              >
-                {text}
-              </button>
-            );
-          })}
+          {["Weekly tools", "RTA", "Coaches", "Rules", "Draft"].map(
+            (text, i) => {
+              const key = ["weekly", "rta", "coaches", "rules", "draft"][i];
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={mode === key}
+                  onClick={() => {
+                    if (key === "rules") keepRules(true);
+                    setMode(key);
+                    history.replaceState(null, "", "#" + key);
+                  }}
+                >
+                  {text}
+                </button>
+              );
+            },
+          )}
         </div>
         {mode === "rta" && <CheckIns />}
+        {visitedRules && (
+          <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
+            <Rules admin />
+          </div>
+        )}
         {mode === "coaches" && <RosterPanel room={room} />}
         {mode === "weekly" && (
           <div>

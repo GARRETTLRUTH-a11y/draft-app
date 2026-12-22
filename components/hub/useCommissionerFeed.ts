@@ -30,6 +30,7 @@ export function useCommissionerFeed<Result>(
     | `/api/genesis/recruiting?week=${number}&classes=1`
     | "/api/genesis/teams"
     | "/api/genesis/sportsbook",
+  autoRefresh = true,
 ) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -101,7 +102,7 @@ export function useCommissionerFeed<Result>(
   }, [endpoint]);
   useEffect(() => {
     function visible() {
-      if (document.visibilityState === "visible") void refresh();
+      if (autoRefresh && document.visibilityState === "visible") void refresh();
     }
     const first = setTimeout(refresh, 0);
     const timer = setInterval(visible, 300000);
@@ -137,7 +138,7 @@ export function useCommissionerFeed<Result>(
       active.current?.abort();
       active.current = null;
     };
-  }, [refresh]);
+  }, [refresh, autoRefresh]);
 
   return {
     result,

@@ -65,20 +65,6 @@
   line-height: 1.65;
   min-height: 0.85em;
 }
-.rule-line strong {
-  color: white;
-}
-.rule-file {
-  display: block;
-  margin-top: 12px;
-}
-.rule-file img {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  max-height: 85vh;
-  margin-bottom: 8px;
-}
 .rb-layout {
   display: grid;
   grid-template-columns: minmax(215px, 24%) minmax(0, 1fr);
@@ -118,54 +104,12 @@
   border-color: #705833;
   background: #211d16;
 }
-.g-rulebook article {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: clamp(12px, 2vw, 24px);
-  padding: clamp(15px, 2vw, 24px);
-  margin-top: 9px;
-}
 .rb-id {
   font-size: 15px;
   font-weight: 800;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
   line-height: 1.65;
-}
-.rb-content h2 {
-  margin: 30px 0 14px;
-}
-.rb-content h3 {
-  font-size: 18px;
-  font-weight: 750;
-  line-height: 1.45;
-  margin: 0 0 5px;
-}
-.rb-content footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 14px;
-  font-size: 13px;
-  color: #adb0ba;
-}
-.rb-content footer a {
-  color: #dfc68b;
-}
-.rb-originals summary {
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--gold);
-  font-weight: 700;
-}
-.rb-originals {
-  overflow-wrap: anywhere;
-}
-.rb-note {
-  color: #bcbec6;
-  font-size: 14px;
-  line-height: 1.5;
-  margin-top: 8px;
 }
 .g-rulebook mark {
   background: #f6cf70;
@@ -208,4 +152,216 @@
   display: block;
   color: var(--gold);
   margin-bottom: 4px;
+}
+.rb-hero .gh-kicker,
+.rb-meta,
+.rb-article-head,
+.rb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.rb-hero .gh-kicker,
+.rb-meta {
+  justify-content: space-between;
+}
+.rb-platforms {
+  width: 76px;
+  height: 30px;
+  background:
+    url(/playstation.svg) no-repeat left center/34px auto,
+    url(/xbox.svg) no-repeat right center/26px auto;
+}
+.rb-meta,
+.rb-topic,
+.rb-admin p {
+  font-size: 14px;
+  color: #c3c4cb;
+  line-height: 1.6;
+}
+.rb-console[hidden] {
+  display: none;
+}
+.rb-console {
+  padding-top: 0;
+}
+.rb-console header {
+  padding-block: 18px;
+}
+.rb-console .rb-hero h1 {
+  font: 400 clamp(34px, 5vw, 48px)/1 var(--hub-display);
+}
+.rb-article-head {
+  margin-bottom: 9px;
+  gap: 8px 16px;
+}
+.rb-topic {
+  padding-left: 14px;
+  border-left: 1px solid #54545d;
+}
+.rb-content article h3 {
+  font: 400 clamp(26px, 3vw, 34px)/1.15 var(--hub-display);
+  margin: 0 0 10px;
+  text-transform: uppercase;
+  color: white;
+  letter-spacing: 0.01em;
+}
+.rb-article-head button,
+.rb-actions strong + a {
+  margin-left: auto;
+}
+.rb-id {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+.rb-content article {
+  border-radius: 7px;
+  border-left: 3px solid #b29448;
+  scroll-margin-top: 100px;
+}
+.rb-index button {
+  overflow-wrap: anywhere;
+  min-height: 42px;
+}
+.rb-index {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rb-layout aside {
+  max-height: calc(100vh - 130px);
+  overflow-y: auto;
+}
+#rb-manager {
+  scroll-margin-top: 95px;
+}
+.rb-admin {
+  background: #161618;
+  border: 1px solid #605237;
+  border-radius: 10px;
+  padding: clamp(14px, 3vw, 26px);
+  margin-bottom: 22px;
+}
+.rb-admin fieldset {
+  min-width: 0;
+  border: none;
+  padding: 0;
+}
+.rb-admin label {
+  display: block;
+  color: #dedfe5;
+  font-size: 14px;
+  font-weight: 650;
+  margin-top: 13px;
+  min-width: 0;
+}
+.rb-admin input,
+.rb-admin textarea,
+.rb-admin select {
+  display: block;
+  margin-top: 4px;
+  background: #0b0b0e;
+  border: 1px solid #494a51;
+  color: white;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.rb-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 14px;
+}
+.rb-admin p {
+  margin-top: 10px;
+}
+.rb-admin [role="alert"] {
+  color: #ffadab;
+}
+.rb-admin [role="status"] {
+  color: #92efb8;
+}
+.rb-actions {
+  margin-top: 16px;
+}
+.rb-actions:first-child {
+  margin-top: 0;
+}
+.rb-actions strong {
+  font-size: 20px;
+}
+.rb-actions summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: bold;
+  padding: 10px 0;
+}
+.rb-actions button,
+.rb-article-head button {
+  min-height: 42px;
+  background: #252527;
+  border: 1px solid #454649;
+  border-radius: 6px;
+  padding: 9px 15px;
+  font-size: 14px;
+}
+.rb-actions .rb-danger {
+  color: #ffadab;
+}
+.rb-actions .rb-primary {
+  background: var(--gold);
+  color: #151412;
+  border-color: var(--gold);
+}
+.rb-actions button:hover,
+.rb-article-head button:hover {
+  border-color: var(--gold);
+}
+.rb-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.g-rulebook :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .rb-fields {
+    display: block;
+  }
+  .rb-layout aside {
+    max-height: none;
+    overflow: visible;
+  }
+  .rb-actions {
+    gap: 8px;
+  }
+  .rb-actions button,
+  .rb-article-head button {
+    padding: 8px 11px;
+    min-height: 44px;
+  }
+  .rb-actions details {
+    max-width: 100%;
+  }
+  .rb-content article {
+    padding: 15px;
+  }
+  .rb-topic {
+    padding-left: 0;
+    border: 0;
+  }
+  .rb-article-head {
+    gap: 6px 12px;
+  }
+  .rb-hero .gh-kicker {
+    letter-spacing: 0.12em;
+  }
 }

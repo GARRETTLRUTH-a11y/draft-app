@@ -1,7 +1,6 @@
-import { indexRules } from "./rule-index.mjs";
+import { initializeBook } from "../lib/handbookStore.ts";
+import { writeFile } from "node:fs/promises";
 import { checkInBoard, editCheckIn } from "../lib/commissionerRta.ts";
-import { chapters } from "../lib/rulebook.ts";
-import { historicalRules, readRules, rulesChannel } from "../lib/leagueRules.ts";
 import { liveDirectory } from "../lib/coachDirectory.ts";
 import { checkFeeds } from "./check-feeds.mjs";
 // This check does not target the preview data store or write to the league.
@@ -35,11 +34,9 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
-  const archived = historicalRules(env.GENESIS_ARCHIVED_RULES);
-  if (archived) {
-    const sections = chapters(archived);
-    console.log("Rulebook historical fallback", sections.flatMap(s=>s.rules).length, "entries in", sections.length, "sections");
-  }
+  const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
+  await writeFile("lib/rule-index.json",JSON.stringify(handbook));
+  console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");
   // Verify the weekly data shape against a detached copy. Never persist test edits.
   const sample = structuredClone(room);
   const detached = checkInBoard(sample, "dry-run");
@@ -50,21 +47,6 @@ export async function verifyMembers(env) {
       editCheckIn(sample, detached.version, {...input,enabled:false});
   });
   console.log("Genesis RTA dry run",eligible.length,"editable teams");
-  let missingChannel = false;
-  for (let attempt=0;attempt<2;attempt++) {
-    try {
-      const feed = await readRules(env);
-      console.log("Genesis rules check", feed.posts.length,"posts");
-      missingChannel = false;
-      await indexRules(feed);
-      break;
-    } catch(error) {
-      missingChannel = error.message.startsWith("No unique rules");
-      const safe=/^(Discord |No unique rules|No readable rules|No searchable rules|Missing guild|Unexpected rules)/.test(error.message);
-      console.warn("Genesis rules check unavailable",safe?error.message:error.name);
-      if (!attempt) await new Promise(resolve=>setTimeout(resolve,1800));
-    }
-  }
   const directory = await liveDirectory(admin,room).catch(()=>null);
   if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
   else console.warn("Genesis member contacts unavailable");
@@ -88,7 +70,6 @@ export async function verifyMembers(env) {
   );
   if (!bot?.endpoint || rows.some((r) => r.mapping !== "Original room"))
     errors.push("Check the existing Discord app, endpoint and team roles");
-  if (missingChannel && bot?.guildId) await diagnoseMissingRules(env, bot.guildId);
   const roster = memberRosterChecks(rows);
   if (roster.invalid || links.length !== room.players.length)
     errors.push(
@@ -147,36 +128,4 @@ export async function verifyMembers(env) {
     rows.length,
     "coaches",
   );
-}
-
-// When the old channel disappears, distinguish a rename from deletion if the
-// bot already has access. Keep audit data out of logs and member responses.
-// Never automatically publish messages from a repurposed channel.
-async function diagnoseMissingRules(env, guild) {
-  if (!/^\d{15,21}$/.test(guild)) return;
-  for (const action of [12, 11]) {
-    try {
-      const response = await fetch(
-        "https://discord.com/api/v10/guilds/" + guild +
-          "/audit-logs?action_type=" + action + "&limit=25",
-        {
-          headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN.trim() },
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.timeout(4000),
-        },
-      );
-      if (!response.ok) return;
-      for (const item of (await response.json()).audit_log_entries || []) {
-        if (item.action_type !== action) continue;
-        const name = item.changes?.find(c => c.key === "name")?.old_value;
-        if (typeof name !== "string") continue;
-        try {
-          rulesChannel([{name, id: item.target_id, guild_id: guild, type: 0}], guild);
-        } catch { continue; }
-        console.warn("Genesis rules channel history", action === 12 ? "deleted" : "renamed");
-        return;
-      }
-    } catch { return; }
-  }
 }

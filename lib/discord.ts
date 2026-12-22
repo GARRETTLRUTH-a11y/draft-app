@@ -29,6 +29,9 @@ export type DiscordWeekSummary = {
 export type DiscordNotifyPayload =
   | {
       type: "ready";
+      seasonId?: string;
+      year?: number;
+      period?: string;
       seasonTitle: string;
       week: number;
       playerName: string;

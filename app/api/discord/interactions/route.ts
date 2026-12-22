@@ -1,3 +1,5 @@
+import { postReady } from "@/lib/readyNotice";
+import { cpuAt } from "@/lib/autopilot";
 import { handleKickoff } from "@/lib/kickoffBot";
 import { localKickoff, parseKickoffChat, type KickoffTime } from "@/lib/kickoffTime";
 import { snowflake } from "@/lib/pvpStream";
@@ -862,6 +864,9 @@ async function markPlayerReady(
     );
   }
 
+  if (seasonId === genesisRoom && cpuAt(seasonData, player.team, week)) {
+    return ephemeral("This team is on autopilot and does not need to check in.");
+  }
   const nextSeasonData = withPlayerMarkedReady(seasonData, player.id, week);
 
   const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData, undefined, version);
@@ -870,6 +875,12 @@ async function markPlayerReady(
     return ephemeral("Couldn’t save your check-in. Check the current week and try /rta again.");
   }
 
+  if (seasonId === genesisRoom && memberRelease()) {
+    after(async () => {
+      const result = await postReady(admin, nextSeasonData, player.id);
+      if (result === "pending") console.warn("Genesis Discord check-in notice deferred");
+    });
+  }
   return ephemeral(
     `✅ ${player.team || player.name} is ready to advance for ${periodHeading(nextSeasonData.periodLabel, week, nextSeasonData.seasonYear)}.` + detail
   );

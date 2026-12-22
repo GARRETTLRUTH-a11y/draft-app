@@ -318,4 +318,5 @@ export async function checkFeeds(room, env) {
     );
     return [h.apiYears, h.games.length, h.titles.length, h.awards.length];
   });
+  return snap;
 }

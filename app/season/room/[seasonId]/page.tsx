@@ -2566,8 +2566,16 @@ export default function SeasonRoomPage() {
     const saved = await saveCheckIn(player, (fresh) =>
       setReadySource(fresh, player.id, fresh.currentWeek, ready ? "Commissioner" : null),
     );
-    if (saved)
-      setMessage(ready ? `Marked ${player.name} ready.` : `Cleared RTA for ${player.name}.`);
+    if (!saved) return;
+    setMessage(ready ? `Marked ${player.name} ready.` : `Cleared RTA for ${player.name}.`);
+    if (ready && genesis && season && seasonData) {
+      const ok = await notifyDiscord({
+        type: "ready", seasonId: season.id, year: seasonData.seasonYear,
+        seasonTitle: seasonData.seasonTitle, week: seasonData.currentWeek,
+        playerName: player.name, team: player.team,
+      });
+      if (!ok) setMessage(`Marked ${player.name} ready. Discord delivery pending.`);
+    }
   }
 
   async function toggleCpu(player: SeasonPlayer, enabled: boolean) {
@@ -2648,13 +2656,16 @@ export default function SeasonRoomPage() {
     );
     if (!saved) return;
 
-    notifyDiscord({
+    const ok = await notifyDiscord({
       type: "ready",
+      seasonId: season?.id,
+      year: seasonData.seasonYear,
       seasonTitle: seasonData.seasonTitle,
       week,
       playerName: myPlayer.name,
       team: myPlayer.team,
     });
+    if (genesis && !ok) setMessage("Checked in. Discord delivery pending.");
   }
 
   async function requestExtension() {

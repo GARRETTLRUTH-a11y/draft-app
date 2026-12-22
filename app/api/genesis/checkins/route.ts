@@ -1,3 +1,4 @@
+import { postReady } from "@/lib/readyNotice";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -42,7 +43,11 @@ async function board(request: Request, write: boolean) {
     );
     const saved = await saveSeason(db, owner.id, next, undefined, version);
     if (!saved.data?.length || saved.error) return conflict();
-    return reply(checkInBoard(next, saved.data[0].updated_at));
+    const notice =
+      edit.field === "ready" && edit.enabled
+        ? await postReady(db, next, edit.player)
+        : undefined;
+    return reply({ ...checkInBoard(next, saved.data[0].updated_at), notice });
   } catch {
     return reply(
       {

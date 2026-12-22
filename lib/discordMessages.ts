@@ -68,6 +68,9 @@ type DiscordActionRow = {
 };
 
 export type DiscordMessage = {
+  flags?: number;
+  nonce?: string;
+  enforce_nonce?: boolean;
   content?: string;
   embeds: DiscordEmbed[];
   // Explicit allow-list: nothing pings unless we intend it to (e.g. a
@@ -187,10 +190,11 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
     if (!payload.playerName || !payload.seasonTitle) return null;
 
     return {
+      flags: 1 << 12, // Discord SUPPRESS_NOTIFICATIONS
       embeds: [
         {
           title: "✅ Ready to Advance",
-          description: `${personLine({ name: payload.playerName, team: payload.team })} is ready to advance for ${formatWeekLabel(payload.week)}.`,
+          description: `${personLine({ name: payload.playerName, team: payload.team })} is ready to advance for ${payload.period?.trim() || formatWeekLabel(payload.week)}.`,
           color: COLOR_READY,
           footer: { text: payload.seasonTitle },
           timestamp: new Date().toISOString(),

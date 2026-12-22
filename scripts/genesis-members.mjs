@@ -1,3 +1,4 @@
+import { seedReadyNotices } from "../lib/readyNotice.ts";
 import {loadDesk,signPhotos} from "../lib/historyDeskStore.ts";
 import {visible} from "../lib/historyDesk.ts";
 import { initializeBook } from "../lib/handbookStore.ts";
@@ -43,6 +44,7 @@ export async function verifyMembers(env) {
   if(memberView.queue.length||memberView.stories.length!==archive.published.length)throw Error("Archive review isolation failed");
   await signPhotos(admin,ownerView);
   console.log("Genesis archive verified",ownerView.queue.filter(r=>r.status==="pending").length,"pending",memberView.stories.length,"published",Object.keys(ownerView.images).length,"private photos");
+  console.log("Genesis archive imports",...["season","hall"].map(kind=>[kind,archive.requests.filter(x=>x.kind===kind && x.source).length]),"missing photos",archive.requests.reduce((n,x)=>n+(x.missing||0),0));
   const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
   await writeFile("lib/rule-index.json",JSON.stringify(handbook));
   console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");
@@ -59,7 +61,8 @@ export async function verifyMembers(env) {
   const directory = await liveDirectory(admin,room).catch(()=>null);
   if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
   else console.warn("Genesis member contacts unavailable");
-  await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
+  const snap = await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
+  console.log("Genesis RTA silent baseline",await seedReadyNotices(admin,room,snap,Number(env.GENESIS_LEAGUE_ID)));
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),
     rosterLinks(admin, genesisRoom, room),

@@ -3586,3 +3586,134 @@ test("SportsCenter only adds graded line summaries from the recap week",async()=
  assert.match(JSON.stringify(card),/view=model&week=1/);
  assert.doesNotMatch(JSON.stringify(card),/Future line/);
 });
+
+import { postReady, seedReadyNotices, sweepReady } from "../lib/readyNotice";
+import type { DiscordMessage } from "../lib/discordMessages";
+function noticeHarness() {
+  const objects = new Map<string, Buffer>();
+  const db = {
+    storage: {
+      getBucket: async () => ({ data: { public: false } }),
+      from: () => ({
+        list: async (folder: string) => ({
+          data: [...objects.keys()]
+            .filter((path) => !folder || path.startsWith(folder + "/"))
+            .map((path) => ({ name: path.split("/").pop() })),
+        }),
+        download: async (key: string) => ({
+          data: objects.has(key)
+            ? { text: async () => objects.get(key)!.toString() }
+            : null,
+        }),
+        upload: async (key: string, b: Buffer) => {
+          if (objects.has(key)) return { error: "Duplicate" };
+          objects.set(key, b);
+          return { error: null };
+        },
+      }),
+    },
+  } as unknown as Parameters<typeof postReady>[0];
+  const out: DiscordMessage[] = [];
+  const send = async (msg: DiscordMessage) => {
+    out.push(msg);
+    return { ok: true as const };
+  };
+  return { objects, db, out, send };
+}
+test("RTA posts silently for commissioner, Discord and website, once per team each week", async () => {
+  const { db, out, send, objects } = noticeHarness();
+  objects.set("start.json", Buffer.from("[]"));
+  const { room } = opener();
+  let data: SeasonData = room;
+  const sources = ["Commissioner", "Discord", "Website"] as const;
+  for (const [i, source] of sources.entries()) {
+    const id = i + 1;
+    data = setReadySource(data, id, 1, source);
+    assert.equal(await postReady(db, data, id, send), "posted");
+    assert.equal(
+      await postReady(db, setReadySource(data, id, 1, "Discord"), id, send),
+      "already",
+    );
+    assert.equal(out[i].flags, 4096);
+    assert.deepEqual(out[i].allowed_mentions, { parse: [] });
+    assert.equal(out[i].enforce_nonce, true);
+    assert.match(out[i].nonce!, /^[a-f0-9]{24}$/);
+    assert.match(out[i].embeds[0].footer!.text, new RegExp(source));
+    assert.match(out[i].embeds[0].description!, /Week 0/);
+  }
+  assert.equal(out.length, 3);
+  const next = setReadySource({ ...data, currentWeek: 2 }, 1, 2, "Website");
+  assert.equal(await postReady(db, next, 1, send), "posted");
+  assert.notEqual(out[3].nonce, out[0].nonce);
+  assert.equal(
+    buildDiscordMessage({
+      type: "extension_denied",
+      plannedAdvanceTime: "Tomorrow",
+      seasonTitle: "Demo",
+      week: 1,
+      playerName: "Coach",
+    })?.flags,
+    undefined,
+  );
+});
+test("No retroactive announcements, no duplicate console RTA, no stale or wrong-week notices", async (t) => {
+  const { room, snap, league, now } = opener();
+  t.mock.method(Date, "now", () => now);
+  const { db, out, send } = noticeHarness();
+  snap.members.data[0].ready_to_advance = false;
+  assert.equal(await seedReadyNotices(db, room, snap, league), 3);
+  assert.equal(await sweepReady(db, room, snap, league, send), "already");
+  snap.members.data[0].ready_to_advance = true;
+  assert.equal(await seedReadyNotices(db, room, snap, league), 3);
+  await sweepReady(db, { ...room, currentWeek: 2 }, snap, league, send);
+  await sweepReady(db, room, snap, league + 1, send);
+  await sweepReady(db, setCpu(room, "Baylor", true), snap, league, send);
+  assert.equal(out.length, 0);
+  assert.equal(await sweepReady(db, room, snap, league, send), "posted");
+  assert.match(out[0].embeds[0].footer!.text, /In game/);
+  assert.equal(
+    await postReady(db, setReadySource(room, 1, 1, "Commissioner"), 1, send),
+    "already",
+  );
+  assert.equal(out.length, 1);
+});
+test("A failed RTA post is retried only for a saved, active check-in", async () => {
+  const { room, league } = opener();
+  const { db, out, send, objects } = noticeHarness();
+  const marked = setReadySource(
+    { ...room, readyPlayerIdsByWeek: {} },
+    1,
+    1,
+    "Commissioner",
+  );
+  assert.equal(await postReady(db, marked, 1, send), "pending");
+  objects.set("start.json", Buffer.from("[]"));
+  assert.equal(
+    await postReady(db, marked, 1, async () => ({
+      ok: false,
+      error: "rate limit",
+    })),
+    "pending",
+  );
+  assert.equal(
+    await postReady(db, setCpu(marked, "Baylor", true), 1, send),
+    "skipped",
+  );
+  assert.equal(
+    await sweepReady(
+      db,
+      setReadySource(marked, 1, 1, null),
+      undefined,
+      league,
+      send,
+    ),
+    "skipped",
+  );
+  assert.equal(out.length, 0);
+  assert.equal(await sweepReady(db, marked, undefined, league, send), "posted");
+  assert.equal(
+    await sweepReady(db, marked, undefined, league, send),
+    "already",
+  );
+  assert.equal(out.length, 1);
+});

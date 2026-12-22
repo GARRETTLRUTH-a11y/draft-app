@@ -1,3 +1,4 @@
+import { sweepReady } from "@/lib/readyNotice";
 import { createClient } from "@supabase/supabase-js";
 import { memberRelease, genesisRoom } from "@/lib/genesisRelease";
 import { applyRatingSnapshot } from "@/lib/refreshRatings";
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
       league,
       process.env.DYNASTY_API_KEY!.trim(),
       true,
-    );
+    ).catch(() => undefined);
     const { data: row, error } = await db
       .from("seasons")
       .select("season_data,updated_at")
@@ -33,7 +34,16 @@ export async function GET(request: Request) {
       .single();
     if (error || !row?.updated_at) throw Error();
     const room = row.season_data as SeasonData;
-    const next = applyRatingSnapshot(room, snap, league);
+    // Saved website and commissioner RTAs can be retried even during
+    // a provider outage. Only verified snapshots supply game check-ins.
+    let next = room;
+    try {
+      if (!snap) throw Error();
+      next = applyRatingSnapshot(room, snap, league);
+    } catch {
+      await sweepReady(db, room, undefined, league);
+      throw Error();
+    }
     if (next !== room) {
       const result = await saveSeason(
         db,
@@ -44,6 +54,8 @@ export async function GET(request: Request) {
       );
       if (result.error) throw Error();
     }
+    const notices = await sweepReady(db, next, snap, league);
+    if (notices === "pending") console.warn("Genesis RTA notice retry pending");
     const changed = next.players.filter(
       (player, i) =>
         player.overallRating !== room.players[i].overallRating ||
@@ -52,7 +64,7 @@ export async function GET(request: Request) {
     ).length;
     console.info("Genesis ratings saved", changed, "of", room.players.length);
     return Response.json(
-      { changed },
+      { changed, notices },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {

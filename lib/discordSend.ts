@@ -20,6 +20,7 @@ export async function sendDiscordMessage(message: DiscordMessage): Promise<Disco
         Authorization: `Bot ${botToken}`,
       },
       body: JSON.stringify(message),
+      signal: message.enforce_nonce ? AbortSignal.timeout(4500) : undefined,
     });
 
     if (!response.ok) {
@@ -33,7 +34,7 @@ export async function sendDiscordMessage(message: DiscordMessage): Promise<Disco
   // Buttons only work when the bot sends the message -- Discord routes a
   // component interaction back to whichever Application owns the message,
   // and a plain incoming webhook doesn't own one.
-  if (message.components && message.components.length > 0) {
+  if (message.enforce_nonce || (message.components && message.components.length > 0)) {
     return {
       ok: false,
       error: "DISCORD_BOT_TOKEN/DISCORD_CHANNEL_ID are not configured on the server.",

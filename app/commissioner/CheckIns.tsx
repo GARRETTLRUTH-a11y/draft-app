@@ -106,7 +106,9 @@ export function CheckIns() {
           enabled,
         },
       );
-      const next: CheckInBoard = cpu ? await read() : await response.json();
+      const next: CheckInBoard & { notice?: string } = cpu
+        ? await read()
+        : await response.json();
       setBoard(next);
       const action =
         field === "ready"
@@ -120,7 +122,15 @@ export function CheckIns() {
               : field === "onVacation"
                 ? "Vacation"
                 : "No response 24h+") + (enabled ? " enabled" : " cleared");
-      tell(player.team + " · " + action);
+      const delivery =
+        next.notice === "posted"
+          ? " · Silent Discord post sent"
+          : next.notice === "already"
+            ? " · Already counted this week"
+            : next.notice === "pending"
+              ? " · Saved. Discord retry pending"
+              : "";
+      tell(player.team + " · " + action + delivery);
     } catch (e) {
       warn(
         e instanceof Error && e.name === "Error"
@@ -139,6 +149,10 @@ export function CheckIns() {
   }
   return (
     <section className="rt-console" aria-label="Commissioner RTA">
+      <p>
+        Each team’s first RTA of the week posts silently to Discord. Clearing
+        and rechecking a team won’t send a second post.
+      </p>
       <div className="rt-feedback">
         <span role={error ? "alert" : "status"}>
           {busy

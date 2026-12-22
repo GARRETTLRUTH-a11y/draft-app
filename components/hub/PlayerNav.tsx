@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
+import { remembered, playerMode } from "@/lib/dashboardMode";
+import { supabase } from "@/lib/supabaseClient";
 import "./hub.css";
 import "./genesis.css";
 import "./player.css";
@@ -40,11 +42,47 @@ export function PlayerNav({
   checkIn: string;
   room?: boolean;
 }) {
+  const [admin, activeMode] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    async function check() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const tab = session && remembered(session.user.id);
+      if (!tab || !session) {
+        if (alive) activeMode(null);
+        return;
+      }
+      const response = await fetch("/api/genesis/home", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store",
+      });
+      const valid = response.ok && (await response.json()).commissioner;
+      if (alive) activeMode(valid ? tab : null);
+    }
+    const verify = () =>
+      void check().catch(() => {
+        if (alive) activeMode(null);
+      });
+    verify();
+    window.addEventListener("pageshow", verify);
+    window.addEventListener("storage", verify);
+    return () => {
+      alive = false;
+      window.removeEventListener("pageshow", verify);
+      window.removeEventListener("storage", verify);
+    };
+  }, []);
   const root = room ? "/" : "";
   const sheet = useRef<HTMLDialogElement>(null);
   const main = [
-    ["home", "Home", root + "#home"],
-    ["weekly", "RTA", checkIn],
+    [
+      "home",
+      admin ? "Admin" : "Home",
+      admin ? "/commissioner#" + admin : root + "#home",
+    ],
+    ["weekly", "RTA", admin ? "/commissioner#rta" : checkIn],
     ["picks", "Betting", root + "#picks"],
     ["news", "News", "/newsroom"],
   ] as const;
@@ -80,6 +118,8 @@ export function PlayerNav({
       "History",
       [
         ["Record books", "/history"],
+        ["Season Summary", "/history#season-summary"],
+        ["CFB Hall of Fame", "/history#cfb-hall-of-fame"],
         ["Coach legacy", "/legacy"],
         ["Stat leaders", "/stats"],
         ["Betting leaders", root + "#picks/leaderboard"],
@@ -91,7 +131,7 @@ export function PlayerNav({
       <header className="gh-top pl-top">
         <div className="gh-wrap gh-bar">
           <a
-            href={root + "#home"}
+            href={main[0][2]}
             className="genesis-logo"
             aria-label="Genesis Dynasty home"
           />
@@ -127,6 +167,15 @@ export function PlayerNav({
           </div>
         </div>
       </header>
+      {admin && room && active !== "weekly" && (
+        <div className="gh-wrap gn-admin">
+          <a href={"/commissioner#" + admin}>Commissioner dashboard ←</a>
+          <a href="/commissioner#inbox">Inbox</a>
+          <Link href="/" onClick={playerMode}>
+            Switch to player
+          </Link>
+        </div>
+      )}
       <nav className="gn-dock" aria-label="Player navigation">
         {main.map(([id, label, url]) => (
           <a

@@ -3,6 +3,7 @@
 import { cpuAt } from "@/lib/autopilot";
 import { leagueOrigin } from "@/lib/leagueShare";
 import Link from "next/link";
+import { remembered,remember } from "@/lib/dashboardMode";
 import { PlayerNav } from "@/components/hub/PlayerNav";
 import { readyLabel, TeamReadiness, useRtaFeed } from "@/components/hub/RtaBoard";
 import { RtaPanel } from "@/components/hub/RtaPanel";
@@ -415,6 +416,14 @@ export default function SeasonRoomPage() {
     season && currentUserId && season.user_id === currentUserId
   );
 
+  useEffect(()=>{
+    if(!genesis||!isOwner||!currentUserId||!weekTools)return;
+    if(adminView==="commissioner"){
+      remember(currentUserId,remembered(currentUserId)||"weekly");
+    }else if(remembered(currentUserId)&&!location.hash.includes("extension")){
+      location.replace("/commissioner#rta");
+    }
+  },[genesis,isOwner,currentUserId,adminView,weekTools]);
   const showCommissionerControls = isOwner && adminView === "commissioner";
 
   useEffect(() => {
@@ -783,6 +792,13 @@ export default function SeasonRoomPage() {
   useEffect(() => {
     if (!showCommissionerControls || isLoading) return;
     function revealMatchups() {
+      if(window.location.hash==="#extension"){
+        const el=document.getElementById("commissioner-extensions");
+        const details=el?.closest("details");
+        if(details)details.open=true;
+        el?.scrollIntoView({block:"start"});
+        return;
+      }
       if (window.location.hash === "#rta") {
         const board = document.querySelector<HTMLDetailsElement>("#rta");
         if (board) {
@@ -4844,7 +4860,7 @@ export default function SeasonRoomPage() {
             </div>
 
             <div className="mt-6 border-t border-white/10 pt-6">
-              <h3 className="text-lg font-black">
+              <h3 id="commissioner-extensions" className="text-lg font-black">
                 Extension Requests
                 {pendingRequests.length > 0 && (
                   <span className="ml-2 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-2.5 py-1 text-xs font-bold text-yellow-200">

@@ -1,4 +1,5 @@
-import { importHistory } from "./history-import.mjs";
+import {loadDesk,signPhotos} from "../lib/historyDeskStore.ts";
+import {visible} from "../lib/historyDesk.ts";
 import { initializeBook } from "../lib/handbookStore.ts";
 import { writeFile } from "node:fs/promises";
 import { checkInBoard, editCheckIn } from "../lib/commissionerRta.ts";
@@ -35,7 +36,13 @@ export async function verifyMembers(env) {
   if (error || !row?.season_data || !row.user_id)
     throw Error("Original season unavailable");
   const room = row.season_data;
-  await importHistory(admin,env).catch(()=>console.warn("Genesis archive setup unavailable"));
+  // Read-only after the one-time channel migration. Never publish on deploy.
+  const archive=await loadDesk(admin);
+  const ownerView=visible(archive,{owner:true,id:"review",name:""});
+  const memberView=visible(archive,{owner:false,id:"review",name:""});
+  if(memberView.queue.length||memberView.stories.length!==archive.published.length)throw Error("Archive review isolation failed");
+  await signPhotos(admin,ownerView);
+  console.log("Genesis archive verified",ownerView.queue.filter(r=>r.status==="pending").length,"pending",memberView.stories.length,"published",Object.keys(ownerView.images).length,"private photos");
   const handbook=await initializeBook(admin,env.GENESIS_RULEBOOK_PDF_GZIP);
   await writeFile("lib/rule-index.json",JSON.stringify(handbook));
   console.log("Rulebook verified in private storage",handbook.revision,handbook.articles.length,"entries",new Set(handbook.articles.map(r=>r.section)).size,"sections");

@@ -22,13 +22,13 @@ export default function Page() {
       <div className="gh genesis">
         <header className="gh-top">
           <div className="gh-wrap gd-top">
-            <Link
-              href="/"
+            <a
+              href="#weekly"
               className="genesis-logo"
               aria-label="Genesis Dynasty home"
             />
-            <Link className="gh-subtle" href="/">
-              Player home →
+            <Link className="gh-subtle" href="/history">
+              League history →
             </Link>
           </div>
         </header>

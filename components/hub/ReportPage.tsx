@@ -1,3 +1,4 @@
+import { HistoryTabs } from "./HistoryTabs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { memberRelease, genesisRoom } from "@/lib/genesisRelease";
@@ -9,6 +10,8 @@ import "./reports.css";
 
 const history = [
   ["/history", "Record books"],
+  ["/history#season-summary", "Season Summary"],
+  ["/history#cfb-hall-of-fame", "CFB Hall of Fame"],
   ["/stats", "Stat leaders"],
   ["/legacy", "Coach legacy"],
   ["/coaches", "Coaching résumés"],
@@ -107,15 +110,19 @@ export function ReportPage({
                 : "Weekly news"
           }
         >
-          {links.map(([url, label]) => (
-            <Link
-              key={url}
-              href={url}
-              aria-current={url === path ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
+          {group === "history" ? (
+            <HistoryTabs links={links} path={path} />
+          ) : (
+            links.map(([url, label]) => (
+              <Link
+                key={url}
+                href={url}
+                aria-current={url === path ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            ))
+          )}
         </div>
       )}
       <main

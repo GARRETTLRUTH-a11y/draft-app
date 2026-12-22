@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { remembered } from "@/lib/dashboardMode";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { supabase } from "@/lib/supabaseClient";
 import type { SeasonData } from "@/lib/season";
@@ -23,6 +24,7 @@ export function MemberHub({
     owner: boolean;
     viewer?: string;
     commissioner: boolean;
+    adminActive: boolean;
     playerName?: string;
     week?: MemberWeek;
     guild?: string;
@@ -99,6 +101,11 @@ export function MemberHub({
           return;
         }
       }
+      const dashboard = genesis && commissioner && remembered(user.id);
+      if (dashboard && (!location.hash || location.hash === "#home")) {
+        location.replace("/commissioner#" + dashboard);
+        return;
+      }
       const [season, link, participant] = await Promise.all([
         supabase
           .from("seasons")
@@ -136,6 +143,7 @@ export function MemberHub({
         viewer: link.data?.discord_user_id,
         playerName,
         commissioner: commissioner && season.data.user_id === user.id,
+        adminActive: !!dashboard,
       };
       // Keep the current schedule in place when focus returns from Discord.
       setState((previous) => ({
@@ -217,6 +225,7 @@ export function MemberHub({
         initialRoom={state.room}
         genesis={genesis}
         weekTools={state.commissioner}
+        adminActive={state.adminActive}
         memberWeek={state.week}
         playerName={state.playerName}
         live={{

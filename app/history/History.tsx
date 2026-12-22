@@ -5,6 +5,8 @@ import {
   ScheduleKey,
   Scores as ScorePair,
 } from "@/components/School";
+import { useArchiveTab } from "@/components/hub/HistoryTabs";
+import { ArchivePage } from "./Archive";
 import { useMemberView } from "@/components/hub/MemberView";
 import { useState } from "react";
 import Link from "next/link";
@@ -45,9 +47,15 @@ const pct = (n: number) => (100 * n).toFixed(1) + "%";
 const meets = (s: string, q: string) =>
   s.toLowerCase().includes(q.toLowerCase().trim());
 export function History() {
+  const tab = useArchiveTab();
+  const member = useMemberView();
   const { result, busy, error, refresh, login } = useCommissionerFeed<Feed>(
     "/api/genesis/history",
   );
+  if (member && tab)
+    return (
+      <ArchivePage key={tab} kind={tab} history={result} historyError={error} />
+    );
   if (!result)
     return (
       <section className="gw-setup" aria-live="polite">

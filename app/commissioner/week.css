@@ -396,3 +396,14 @@
   cursor: pointer;
   font-weight: 700;
 }
+.gd-count{display:inline-grid;place-items:center;background:var(--gold);color:#14100a;min-width:21px;border-radius:30px;font-size:12px;padding:2px 5px;margin-left:5px}
+.cc .gd-alerts{background:linear-gradient(100deg,#242015,#141517);border:1px solid #725c30;color:var(--gold);border-radius:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:15px 18px;align-items:center}
+.cc .gd-alerts span{font-size:14px;color:#eee}
+.cc .gd-tools.gd-jumps{margin:12px 0 18px}
+.cc .gd-jumps>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cc .gd-modes{flex-wrap:wrap}
+@media(max-width:760px){
+ .cc .gd-jumps>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .genesis .cc .gd-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .genesis .cc .gd-modes button{padding:4px;font-size:13px;min-height:44px}
+}

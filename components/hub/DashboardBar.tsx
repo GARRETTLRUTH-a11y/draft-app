@@ -1,3 +1,5 @@
+"use client";
+import { playerMode } from "@/lib/dashboardMode";
 import Link from "next/link";
 import "./dashboard.css";
 
@@ -42,7 +44,15 @@ export function DashboardBar({
       </div>
       {canManage && (
         <div role="group" aria-label="Switch dashboard" className="gd-switch">
-          <Link href="/" aria-current={!admin ? "page" : undefined}>
+          <Link
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              playerMode();
+              location.assign("/");
+            }}
+            aria-current={!admin ? "page" : undefined}
+          >
             Player
           </Link>
           <Link href="/commissioner" aria-current={admin ? "page" : undefined}>

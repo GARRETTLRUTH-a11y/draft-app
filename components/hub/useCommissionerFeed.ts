@@ -8,6 +8,8 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/coach"
     | `/api/genesis/coach?view=${number}`
     | "/api/genesis/newsroom"
+    | "/api/genesis/archive"
+    | "/api/genesis/home?weekly=1"
     | "/api/genesis/history"
     | "/api/genesis/stats"
     | "/api/genesis/gameday"

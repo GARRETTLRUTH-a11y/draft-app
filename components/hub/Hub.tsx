@@ -84,6 +84,7 @@ export function Hub({
   commissioner = false,
   genesis = false,
   weekTools = false,
+  adminActive=false,
   playerName,
   memberWeek,
 }: {
@@ -93,6 +94,7 @@ export function Hub({
   commissioner?: boolean;
   genesis?: boolean;
   weekTools?: boolean;
+  adminActive?:boolean;
   playerName?: string;
   memberWeek?: MemberWeek;
 }) {
@@ -269,7 +271,7 @@ export function Hub({
         </header>
       )}
       <main className="gh-wrap">
-        {genesis && <DashboardBar canManage={weekTools} />}
+        {genesis && <DashboardBar admin={adminActive} canManage={weekTools} />}
         {confirm && (
           <aside role="alert" className="gh-reset">
             Reset sample check-ins, mock draft and picks?

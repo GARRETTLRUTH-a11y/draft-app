@@ -1,0 +1,245 @@
+.ar {
+  color: #f4f4f6;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.ar .ar-panel {
+  padding: clamp(16px, 2.4vw, 28px);
+  border: 1px solid #37383c;
+  background: #151619;
+  border-radius: 10px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.ar .ar-entry,
+.ar .ar-inbox-head {
+  border-top: 3px solid var(--gold);
+  background: linear-gradient(125deg, #272219, #151619 45%);
+}
+.ar .ar-entry {
+  border-left: 1px solid #5e5032;
+}
+.ar .ar-panel h2 {
+  font: 400 clamp(26px, 3vw, 36px)/1.13 var(--hub-display);
+  margin: 7px 0 12px;
+  text-transform: uppercase;
+  color: #fff;
+}
+.ar-panel h3 {
+  color: #fff;
+}
+.ar .ar-row,
+.ar-controls,
+.ar-feedback {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ar-row span,
+.ar small,
+.ar .ar-panel p {
+  font-size: 14px;
+  color: #bec0c7;
+}
+.ar .ar-panel p {
+  margin: 9px 0 16px;
+}
+.ar .ar-eyebrow {
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: var(--gold);
+  text-transform: uppercase;
+  font-size: 11px;
+}
+.ar-body {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  margin: 14px 0 18px;
+  max-width: 84ch;
+  color: #ededf0;
+}
+.ar a,
+.ar summary {
+  font-weight: 650;
+  color: var(--gold);
+  cursor: pointer;
+}
+.ar .ar-link {
+  display: block;
+  margin: 10px 0 18px;
+}
+.ar button,
+.ar select,
+.ar input:not([type="checkbox"]),
+.ar textarea {
+  min-width: 0;
+  padding: 10px 13px;
+  color: white;
+  border-radius: 7px;
+  background: #0f1013;
+  border: 1px solid #414247;
+  min-height: 44px;
+  font-size: 16px;
+  max-width: 100%;
+}
+.ar input[type="search"] {
+  font-size: 16px;
+}
+.ar button {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 700;
+}
+.ar button:hover,
+.ar button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #302919;
+}
+.ar button.ar-gold,
+.ar button.ar-gold:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #101010;
+}
+.ar button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+.ar .ar-fields label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font-weight: 650;
+  color: #c9cbd1;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.ar .ar-fields textarea {
+  width: 100%;
+  resize: vertical;
+  font-weight: 400;
+}
+.ar-controls {
+  margin: 18px 0;
+}
+.ar-controls input {
+  flex: 1 1 220px;
+}
+.ar .ar-feedback {
+  margin: 12px 0;
+  color: #93e6ba;
+  font-weight: 600;
+}
+.ar .ar-feedback button {
+  background: none;
+  border: 0;
+  padding: 5px;
+  min-height: 34px;
+}
+.ar [role="alert"] {
+  color: #ffada4;
+}
+.ar .ar-game,
+.ar-review,
+.ar-alert {
+  display: block;
+  padding: 15px 0;
+  border-top: 1px solid #39393e;
+}
+.ar-game .ar-row {
+  justify-content: flex-start;
+  margin: 5px 0;
+}
+.ar-game .gd-number {
+  margin-left: auto;
+}
+.ar .ar-alert span,
+.ar-review strong,
+.ar-review small {
+  display: block;
+  color: #c3c4c9;
+  font-weight: 450;
+  margin-top: 5px;
+}
+.ar-review strong {
+  color: white;
+  font-weight: 750;
+  font-size: 17px;
+}
+.ar-import {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+}
+.ar-import input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--gold);
+  cursor: pointer;
+  margin-top: 17px;
+}
+.ar-photo {
+  display: block;
+  margin: 12px 0;
+}
+.ar-photo img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 550px;
+  object-fit: contain;
+  object-position: left;
+}
+.ar details summary {
+  padding: 6px 0;
+}
+.ar-anchor,
+.ar details {
+  scroll-margin-top: 110px;
+}
+.ar .ar-review > .ar-row {
+  margin-top: 13px;
+}
+.ar :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+.ar.hall .hb-hero {
+  background:
+    linear-gradient(90deg, #181610 30%, #141518b0),
+    url(/genesis-trophy.webp) 90% center/auto 90% no-repeat;
+  border-bottom: 3px solid var(--gold);
+}
+@media (max-width: 600px) {
+  .ar .ar-game .ar-row small {
+    display: none;
+  }
+  .ar .ar-controls select {
+    flex: 1;
+  }
+  .ar .ar-import {
+    gap: 8px;
+  }
+  .ar .ar-review button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .ar .hb-hero h1 {
+    font-size: clamp(34px, 10vw, 50px);
+  }
+  .ar .ar-panel h2 {
+    font-size: 27px;
+  }
+  .ar .ar-body {
+    font-size: 15px;
+  }
+  .ar .ar-feedback {
+    gap: 4px;
+  }
+}

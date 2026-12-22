@@ -1,4 +1,6 @@
 "use client";
+import { useInbox, Inbox } from "../history/Archive";
+import { remember, remembered, modeTab } from "@/lib/dashboardMode";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { Rules } from "../rules/Rules";
 import "../rules/rules.css";
@@ -14,29 +16,29 @@ export function OwnerWeek() {
   const [mode, setMode] = useState("weekly");
   const [visitedRules, keepRules] = useState(false);
   const draft = mode === "draft";
+  const [account, identify] = useState("");
+  const desk = useInbox();
+  const pending =
+    desk.result?.queue.filter((r) => r.status === "pending").length ?? 0;
+  const weekly = desk.result?.notices.length ?? 0;
+  const alerts = pending + weekly;
   useEffect(() => {
     restoreLeagueSection();
     const sync = () => {
-      if (location.hash === "#rules") keepRules(true);
-      setMode(
-        location.hash === "#rules"
-          ? "rules"
-          : location.hash === "#rta"
-            ? "rta"
-            : location.hash === "#coaches"
-              ? "coaches"
-              : location.hash === "#draft"
-                ? "draft"
-                : "weekly",
+      const tab = modeTab(
+        location.hash.slice(1) || (account && remembered(account)) || "weekly",
       );
+      if (tab === "rules") keepRules(true);
+      setMode(tab);
+      remember(account, tab);
     };
-    const id = setTimeout(sync, 0);
+    const timer = setTimeout(sync, 0);
     window.addEventListener("hashchange", sync);
     return () => {
-      clearTimeout(id);
+      clearTimeout(timer);
       window.removeEventListener("hashchange", sync);
     };
-  }, []);
+  }, [account]);
   const [room, setRoom] = useState("");
   const [access, setAccess] = useState<
     "checking" | "owner" | "login" | "denied" | "error"
@@ -54,10 +56,12 @@ export function OwnerWeek() {
         cache: "no-store",
       });
       const data = response.ok ? await response.json() : null;
-      if (active && data?.commissioner && data.id)
+      if (active && data?.commissioner && data.id) {
+        identify(session.user.id);
         setRoom(
           "/season/room/" + encodeURIComponent(data.id) + "?view=commissioner",
         );
+      }
       if (active)
         setAccess(
           data?.commissioner
@@ -89,9 +93,16 @@ export function OwnerWeek() {
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {["Weekly tools", "RTA", "Coaches", "Rules", "Draft"].map(
+          {["Weekly tools", "Inbox", "RTA", "Coaches", "Rules", "Draft"].map(
             (text, i) => {
-              const key = ["weekly", "rta", "coaches", "rules", "draft"][i];
+              const key = [
+                "weekly",
+                "inbox",
+                "rta",
+                "coaches",
+                "rules",
+                "draft",
+              ][i];
               return (
                 <button
                   type="button"
@@ -99,16 +110,21 @@ export function OwnerWeek() {
                   aria-pressed={mode === key}
                   onClick={() => {
                     if (key === "rules") keepRules(true);
+                    remember(account, key);
                     setMode(key);
                     history.replaceState(null, "", "#" + key);
                   }}
                 >
                   {text}
+                  {key === "inbox" && alerts > 0 && (
+                    <b className="gd-count">{alerts}</b>
+                  )}
                 </button>
               );
             },
           )}
         </div>
+        {mode === "inbox" && <Inbox desk={desk} />}
         {mode === "rta" && <CheckIns />}
         {visitedRules && (
           <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
@@ -118,6 +134,27 @@ export function OwnerWeek() {
         {mode === "coaches" && <RosterPanel room={room} />}
         {mode === "weekly" && (
           <div>
+            <a className="gd-alerts" href="#inbox">
+              <strong>Notification center →</strong>
+              <span>
+                {desk.error
+                  ? "Check inbox connection"
+                  : desk.result
+                    ? pending +
+                      " awaiting review · " +
+                      weekly +
+                      " weekly alerts"
+                    : "Checking for updates…"}
+              </span>
+            </a>
+            <div className="gd-tools gd-jumps">
+              <div>
+                <a href="/history#season-summary">Season Summary</a>
+                <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
+                <a href={room + "#extension"}>Extensions</a>
+                <a href={room + "#matchup-form"}>Lines & threads</a>
+              </div>
+            </div>
             <a
               href="#rta"
               className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-amber-200"
@@ -157,7 +194,7 @@ export function OwnerWeek() {
         <Link
           className="gh-btn"
           href={
-            mode === "rta" || mode === "rules"
+            mode !== "weekly"
               ? "/login?redirect=%2Fcommissioner%23" + mode
               : "/login?redirect=/commissioner"
           }

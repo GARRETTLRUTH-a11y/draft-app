@@ -1,0 +1,809 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { supabase } from "@/lib/supabaseClient";
+import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
+import { SchoolName, Score } from "@/components/School";
+import type { LeagueHistory } from "@/lib/leagueHistory";
+import type { MemberWeek } from "@/lib/memberWeek";
+import {
+  sections,
+  paths,
+  limits,
+  type Story,
+  type DeskView,
+  type DeskAction,
+  type Fields,
+  type Kind,
+  type Proposal,
+} from "@/lib/historyDesk";
+import "./archive.css";
+
+const date = (v: string) =>
+  new Date(v).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/New_York",
+  });
+const blank = { title: "", year: "", body: "" };
+const values = ({ title, body, year }: Fields) => ({ title, body, year });
+function useDesk() {
+  const feed = useCommissionerFeed<DeskView>("/api/genesis/archive");
+  const [notice, show] = useState(""),
+    [problem, warn] = useState(""),
+    [saving, wait] = useState(false);
+  const savingNow = useRef(false);
+  async function save(action: DeskAction, success: string) {
+    if (savingNow.current || !feed.result) return false;
+    savingNow.current = true;
+    wait(true);
+    warn("");
+    show("");
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw Error("Sign in to continue.");
+      const r = await fetch("/api/genesis/archive", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ...action, version: feed.result.version }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const response = await r.json();
+      if (!r.ok) throw Error(response.error || "Refresh before retrying.");
+      feed.replace(response);
+      show(success);
+      return true;
+    } catch (e) {
+      warn(
+        e instanceof Error && e.name === "Error"
+          ? e.message
+          : "Unable to confirm the save. Refresh before retrying.",
+      );
+      return false;
+    } finally {
+      wait(false);
+      savingNow.current = false;
+    }
+  }
+  return { ...feed, save, saving, notice, problem };
+}
+type DeskHook = ReturnType<typeof useDesk>;
+export function useInbox() {
+  const desk = useDesk();
+  const { refresh, saving } = desk;
+  useEffect(() => {
+    if (saving) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [refresh, saving]);
+  return desk;
+}
+function Feedback({ desk }: { desk: DeskHook }) {
+  return (
+    <div className="ar-feedback">
+      <div role={desk.problem || desk.error ? "alert" : "status"}>
+        {desk.problem ||
+          desk.error ||
+          desk.notice ||
+          (desk.saving ? "Saving…" : desk.busy ? "Refreshing…" : "")}
+      </div>
+      <button
+        disabled={desk.busy || desk.saving}
+        onClick={() => void desk.refresh()}
+      >
+        Refresh ↻
+      </button>
+    </div>
+  );
+}
+function Content({ item, view }: { item: Story; view: DeskView }) {
+  return (
+    <>
+      <div className="ar-body">
+        {item.body.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>*]+)/g).map((v, i) =>
+          v.startsWith("**") ? (
+            <strong key={i}>{v.slice(2, -2)}</strong>
+          ) : v.startsWith("https://") || v.startsWith("http://") ? (
+            <a key={i} href={v} target="_blank" rel="noreferrer">
+              {v}
+            </a>
+          ) : (
+            v
+          ),
+        )}
+      </div>
+      {item.photos?.map((id, i) =>
+        view.images[id] ? (
+          <a
+            className="ar-photo"
+            key={id}
+            href={view.images[id]}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Image
+              unoptimized
+              width={900}
+              height={620}
+              src={view.images[id]}
+              alt={item.title + " · image " + (i + 1)}
+            />
+            Open full image ↗
+          </a>
+        ) : (
+          <p key={id}>Refresh to load the saved graphic.</p>
+        ),
+      )}
+      {item.source && (
+        <a href={item.source} target="_blank" rel="noreferrer">
+          Original Discord post ↗
+        </a>
+      )}
+    </>
+  );
+}
+function Inputs({
+  fields,
+  set,
+  kind,
+}: {
+  fields: Fields;
+  set: (f: Fields) => void;
+  kind: Kind;
+}) {
+  const season = kind === "season";
+  return (
+    <div className="ar-fields">
+      <label>
+        Season or edition
+        <input
+          placeholder="CFB 27 · 2029"
+          maxLength={limits.year}
+          value={fields.year}
+          onChange={(e) => set({ ...fields, year: e.target.value })}
+        />
+      </label>
+      <label>
+        {season ? "Headline" : "Inductee or honor"}
+        <input
+          required
+          maxLength={limits.title}
+          placeholder={season ? "Season 4 recap" : "Name · School"}
+          value={fields.title}
+          onChange={(e) => set({ ...fields, title: e.target.value })}
+        />
+      </label>
+      <label>
+        {season ? "Season summary" : "Career and accomplishments"}
+        <textarea
+          required
+          rows={7}
+          maxLength={limits.body}
+          value={fields.body}
+          placeholder={
+            season
+              ? "Champions, big games and the moments to remember"
+              : "Records, accolades and memorable performances"
+          }
+          onChange={(e) => set({ ...fields, body: e.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+function Board({
+  history,
+  error,
+}: {
+  history: LeagueHistory | null;
+  error: string;
+}) {
+  const { result } = useCommissionerFeed<{ week: MemberWeek | null }>(
+    "/api/genesis/home?weekly=1",
+  );
+  const [year, pick] = useState(""),
+    [query, search] = useState(""),
+    [limit, more] = useState(12),
+    [pvp, filter] = useState(false);
+  const years = [
+    ...new Set([
+      ...(history?.games || []).map((g) => g.year),
+      ...(history ? [history.season] : []),
+    ]),
+  ].sort((a, b) => b - a);
+  const q = query.trim().toLowerCase();
+  const games = (history?.games || [])
+    .filter(
+      (g) =>
+        (!year || String(g.year) === year) &&
+        (!pvp || g.pvp) &&
+        [g.a.team, g.b.team, g.a.coach, g.b.coach, g.stage]
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+    )
+    .reverse();
+  const week = result?.week;
+  const upcoming =
+    week?.games.filter(
+      (g) =>
+        !g.final &&
+        (!year || String(week.year) === year) &&
+        !pvp &&
+        (g.away + " " + g.home).toLowerCase().includes(q),
+    ) || [];
+  return (
+    <div className="ar-panel">
+      <div className="ar-row">
+        <h2>Game archive</h2>
+        <Link href="/gameday">Game day →</Link>
+      </div>
+      <div className="ar-controls">
+        <select
+          aria-label="Game season"
+          value={year}
+          onChange={(e) => {
+            pick(e.target.value);
+            more(12);
+          }}
+        >
+          <option value="">All seasons</option>
+          {years.map((y) => (
+            <option key={y}>{y}</option>
+          ))}
+        </select>
+        <input
+          aria-label="Find a game"
+          type="search"
+          placeholder="Team, coach or week"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            more(12);
+          }}
+        />
+        <button
+          aria-pressed={pvp}
+          onClick={() => {
+            filter(!pvp);
+            more(12);
+          }}
+        >
+          PvP finals
+        </button>
+      </div>
+      {upcoming.length > 0 && (
+        <details>
+          <summary>This week · {upcoming.length} awaiting results</summary>
+          {upcoming.map((g) => (
+            <div className="ar-game" key={g.away + g.home}>
+              {g.away} at {g.home}
+            </div>
+          ))}
+        </details>
+      )}
+      {!history ? (
+        <p>{error || "Checking season results…"}</p>
+      ) : (
+        <>
+          <p>
+            {games.length} recorded finals
+            {!history.fresh || history.missing.length
+              ? " · Some results may be missing"
+              : ""}
+          </p>
+          {games.slice(0, limit).map((g, i) => (
+            <div className="ar-game" key={i}>
+              <small>
+                {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}
+              </small>
+              {[g.a, g.b].map((t) => (
+                <div className="ar-row" key={t.team}>
+                  <SchoolName name={t.team} player={t.human} size={22} />
+                  {t.coach && <small>{t.coach}</small>}
+                  <Score value={t.score} player={t.human} />
+                </div>
+              ))}
+            </div>
+          ))}
+          {limit < games.length && (
+            <button onClick={() => more(limit + 24)}>Show more games ↓</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+type Draft = Fields & { target?: string; base?: string };
+export function ArchivePage({
+  kind,
+  history,
+  historyError,
+}: {
+  kind: Kind;
+  history: LeagueHistory | null;
+  historyError: string;
+}) {
+  const desk = useDesk(),
+    view = desk.result;
+  const [q, search] = useState(""),
+    [draft, set] = useState<Draft>(),
+    [old, sort] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  const season = kind === "season";
+  const stories = (view?.stories || [])
+    .filter((s) => s.kind === kind)
+    .sort((a, b) => (old ? 1 : -1) * a.created.localeCompare(b.created));
+  const list = stories.filter((s) =>
+    [s.year, s.title, s.body, s.author, date(s.created)]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase()),
+  );
+  const mine =
+    view?.queue.filter((r) => r.kind === kind && !r.source && !view.owner) ||
+    [];
+  function start(s?: Story, target?: Story) {
+    set(
+      s ? { ...values(s), target: target?.id, base: target?.published } : blank,
+    );
+    requestAnimationFrame(() =>
+      form.current?.scrollIntoView({ block: "start" }),
+    );
+  }
+  return (
+    <div className={"ar " + kind}>
+      <section className="hb-hero">
+        <div className="gh-kicker">Genesis Dynasty · League history</div>
+        <h1>
+          {season ? "Season " : "CFB "}
+          <em>{season ? "Summary" : "Hall of Fame"}</em>
+        </h1>
+        <div className="ar-row">
+          <span>
+            {stories.length} published{" "}
+            {stories.length === 1 ? "entry" : "entries"}
+          </span>
+          {view && (
+            <button className="ar-gold" onClick={() => start()}>
+              + {season ? "Submit summary" : "Nominate for the Hall"}
+            </button>
+          )}
+        </div>
+      </section>
+      {desk.login ? (
+        <Link
+          className="gh-btn"
+          href={"/login?redirect=" + encodeURIComponent(paths[kind])}
+        >
+          League sign-in →
+        </Link>
+      ) : (
+        <Feedback desk={desk} />
+      )}
+      {view && (
+        <>
+          {view.owner && (
+            <a className="ar-link" href="/commissioner#inbox">
+              Commissioner inbox ·{" "}
+              {
+                view.queue.filter(
+                  (r) => r.kind === kind && r.status === "pending",
+                ).length
+              }{" "}
+              awaiting review →
+            </a>
+          )}
+          <div ref={form} className="ar-anchor">
+            {draft && (
+              <form
+                className="ar-panel"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (
+                    await desk.save(
+                      {
+                        action: "submit",
+                        kind,
+                        fields: values(draft),
+                        target: draft.target,
+                        base: draft.base,
+                      },
+                      "Sent to the commissioner for review. Nothing has been published.",
+                    )
+                  ) {
+                    set(undefined);
+                    form.current?.scrollIntoView({ block: "center" });
+                  }
+                }}
+              >
+                <h2>
+                  {draft.target
+                    ? "Suggest a correction"
+                    : season
+                      ? "New season summary"
+                      : "New nomination"}
+                </h2>
+                <p>
+                  Only you and the commissioner can see your submission until it
+                  is approved.
+                </p>
+                <Inputs
+                  fields={draft}
+                  set={(f) => set({ ...draft, ...f })}
+                  kind={kind}
+                />
+                <div className="ar-row">
+                  <button className="ar-gold" disabled={desk.saving}>
+                    Submit for review
+                  </button>
+                  <button type="button" onClick={() => set(undefined)}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+          {mine.length > 0 && (
+            <details className="ar-panel">
+              <summary>
+                My submissions ·{" "}
+                {mine.filter((r) => r.status === "pending").length} pending
+              </summary>
+              {mine.map((r) => (
+                <div className="ar-game" key={r.id}>
+                  <b>{r.title}</b> · {r.status}
+                  {r.reason && <p>{r.reason}</p>}
+                  {r.status === "returned" && (
+                    <button
+                      onClick={() =>
+                        start(
+                          r,
+                          view.stories.find((s) => s.id === r.target),
+                        )
+                      }
+                    >
+                      Revise
+                    </button>
+                  )}
+                </div>
+              ))}
+            </details>
+          )}
+          <div className="ar-controls">
+            <input
+              type="search"
+              aria-label="Search the archive"
+              placeholder={
+                season ? "Search summaries" : "Find a name or school"
+              }
+              value={q}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button onClick={() => sort(!old)}>
+              {old ? "Oldest first ↑" : "Newest first ↓"}
+            </button>
+          </div>
+          {!list.length && (
+            <p>
+              {q
+                ? "No matching entries."
+                : season
+                  ? "Approved recaps will appear here. Explore the game archive below."
+                  : "Approved Hall of Fame entries will appear here."}
+            </p>
+          )}
+          {list.map((s) => (
+            <article className="ar-panel ar-entry" key={s.id}>
+              <div className="ar-eyebrow">
+                {s.year || sections[s.kind]} · {date(s.created)}
+              </div>
+              <h2>{s.title}</h2>
+              <p>
+                {s.author}
+                {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
+              </p>
+              <Content item={s} view={view} />
+              <div className="ar-row">
+                <button onClick={() => start(s, s)}>Suggest an update</button>
+                {view.owner && (
+                  <button
+                    disabled={desk.saving}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Remove this entry from member view? Its history will be retained.",
+                        )
+                      )
+                        void desk.save(
+                          { action: "archive", id: s.id },
+                          "Removed from member view.",
+                        );
+                    }}
+                  >
+                    Unpublish
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </>
+      )}
+      {season && !desk.login && (
+        <Board history={history} error={historyError} />
+      )}
+    </div>
+  );
+}
+
+function Review({
+  request: r,
+  desk,
+}: {
+  request: Omit<Proposal, "user">;
+  desk: DeskHook;
+}) {
+  const [draft, edit] = useState<Fields>(),
+    [reason, note] = useState("");
+  const view = desk.result!;
+  const prior = view.stories.find((s) => s.id === r.target);
+  const obsolete = r.target && (!prior || prior.published !== r.base);
+  return (
+    <details className="ar-review">
+      <summary>
+        <span className="ar-eyebrow">
+          {sections[r.kind]} ·{" "}
+          {r.target ? "Correction" : r.source ? "Discord" : "New"}
+        </span>
+        <strong>{r.title}</strong>
+        <small>
+          {r.author} · {date(r.created)}
+          {r.photos?.length ? " · " + r.photos.length + " images" : ""}
+        </small>
+      </summary>
+      {prior && (
+        <details>
+          <summary>Compare with published version</summary>
+          <h3>{prior.title}</h3>
+          <Content item={prior} view={view} />
+        </details>
+      )}
+      {r.year && <p>{r.year}</p>}
+      <Content item={r} view={view} />
+      {obsolete && (
+        <p role="alert">
+          The published entry changed. Return this suggestion for a fresh
+          review.
+        </p>
+      )}
+      {draft && <Inputs fields={draft} set={edit} kind={r.kind} />}
+      <div className="ar-row">
+        <button
+          disabled={desk.saving || !!obsolete}
+          onClick={() => edit(draft ? undefined : values(r))}
+        >
+          {draft ? "Undo edits" : "Edit before approval"}
+        </button>
+        <button
+          className="ar-gold"
+          disabled={desk.saving || !!obsolete}
+          onClick={() => {
+            if (
+              confirm(
+                "Publish this " +
+                  sections[r.kind] +
+                  " entry to league members?",
+              )
+            )
+              void desk.save(
+                { action: "approve", ids: [r.id], fields: draft },
+                "Published to " + sections[r.kind] + ".",
+              );
+          }}
+        >
+          Approve & publish
+        </button>
+      </div>
+      <div className="ar-controls">
+        <input
+          aria-label="Review note"
+          placeholder="Optional feedback"
+          value={reason}
+          maxLength={600}
+          onChange={(e) => note(e.target.value)}
+        />
+        <button
+          disabled={desk.saving}
+          onClick={() => {
+            if (
+              confirm(
+                "Leave this entry unpublished and remove it from pending review?",
+              )
+            )
+              void desk.save(
+                { action: "return", ids: [r.id], reason },
+                "Entry left unpublished.",
+              );
+          }}
+        >
+          {r.source ? "Skip post" : "Return to author"}
+        </button>
+      </div>
+    </details>
+  );
+}
+export function Inbox({ desk }: { desk: DeskHook }) {
+  const v = desk.result;
+  const [selection, select] = useState<string[]>([]);
+  const pending = v?.queue.filter((r) => r.status === "pending") || [];
+  const submissions = pending.filter((r) => !r.source);
+  return (
+    <div className="ar inbox">
+      <div className="ar-panel ar-inbox-head">
+        <div className="ar-eyebrow">Commissioner · Private</div>
+        <h2>Notification center</h2>
+        <div className="ar-row">
+          <span>
+            {submissions.length} member submission
+            {submissions.length === 1 ? "" : "s"}
+          </span>
+          <span>{pending.length - submissions.length} archived posts</span>
+          <span>
+            {v?.notices.length || 0} weekly alert
+            {v?.notices.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <Feedback desk={desk} />
+      </div>
+      {v?.owner && (
+        <>
+          <div className="ar-panel">
+            <h2>This week</h2>
+            {!v.notices.length && (
+              <p>
+                No pending extensions, flagged coaches or outstanding matchup
+                alerts.
+              </p>
+            )}
+            {v.notices.map((n) => (
+              <a className="ar-alert" href={n.url} key={n.label}>
+                <strong>
+                  {n.count} · {n.label} →
+                </strong>
+                <span>{n.detail}</span>
+              </a>
+            ))}
+          </div>
+          <div className="ar-panel">
+            <h2>Member submissions</h2>
+            {!submissions.length && (
+              <p>No member submissions awaiting approval.</p>
+            )}
+            {submissions.map((r) => (
+              <Review key={r.id} request={r} desk={desk} />
+            ))}
+          </div>
+          {(["season", "hall"] as const).map((kind) => {
+            const posts = pending.filter((r) => r.kind === kind && r.source);
+            const ids = posts
+              .map((r) => r.id)
+              .filter((id) => selection.includes(id));
+            return (
+              <div className="ar-panel" key={kind}>
+                <div className="ar-eyebrow">
+                  Discord archive · {posts.length} pending
+                </div>
+                <div className="ar-row">
+                  <h2>{sections[kind]}</h2>
+                  <a href={paths[kind]}>View tab →</a>
+                </div>
+                {posts.length > 0 && (
+                  <>
+                    <p>
+                      Expand posts to review their text and graphics. Bulk
+                      approval publishes the original copies. Approve edited
+                      posts individually.
+                    </p>
+                    <div className="ar-row">
+                      <button
+                        onClick={() =>
+                          select(
+                            ids.length === posts.length
+                              ? []
+                              : posts.map((r) => r.id),
+                          )
+                        }
+                      >
+                        {ids.length === posts.length
+                          ? "Clear selection"
+                          : "Select all " + posts.length}
+                      </button>
+                      <button
+                        className="ar-gold"
+                        disabled={!ids.length || desk.saving}
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              "Publish " +
+                                ids.length +
+                                " original Discord posts in " +
+                                sections[kind] +
+                                "? Individual draft edits will not be included.",
+                            ) &&
+                            (await desk.save(
+                              { action: "approve", ids },
+                              "Published " + ids.length + " archive entries.",
+                            ))
+                          )
+                            select([]);
+                        }}
+                      >
+                        Publish selected ({ids.length})
+                      </button>
+                    </div>
+                    {posts.map((r) => (
+                      <div className="ar-import" key={r.id}>
+                        <input
+                          type="checkbox"
+                          checked={ids.includes(r.id)}
+                          aria-label={"Select " + r.title}
+                          onChange={(e) =>
+                            select(
+                              e.target.checked
+                                ? [...selection, r.id]
+                                : selection.filter((id) => id !== r.id),
+                            )
+                          }
+                        />
+                        <Review request={r} desk={desk} />
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            );
+          })}
+          <details className="ar-panel">
+            <summary>Review history</summary>
+            {v.queue
+              .filter((r) => r.status !== "pending")
+              .sort((a, b) => (b.decided || "").localeCompare(a.decided || ""))
+              .map((r) => (
+                <details key={r.id} className="ar-game">
+                  <summary>
+                    {r.status === "returned" ? "Unpublished" : "Approved"} ·{" "}
+                    {r.title} · {date(r.decided!)}
+                  </summary>
+                  <p>
+                    {r.reason || "Original submission"} · {r.author}
+                  </p>
+                  <Content item={r} view={v} />
+                  {r.status === "returned" && r.source && (
+                    <button
+                      onClick={() =>
+                        void desk.save(
+                          { action: "reopen", id: r.id },
+                          "Restored to the review queue.",
+                        )
+                      }
+                    >
+                      Reopen for review
+                    </button>
+                  )}
+                </details>
+              ))}
+          </details>
+        </>
+      )}
+    </div>
+  );
+}

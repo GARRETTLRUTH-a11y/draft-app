@@ -196,3 +196,6 @@ body:has(.gn-sheet[open]) {
     margin-top: 10px;
   }
 }
+.gh .gn-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:12px auto;padding:10px 14px;background:#231f15;border-left:3px solid var(--gold);font-size:14px;font-weight:750}
+.gh .gn-admin a{color:var(--gold);padding:6px 0}
+.gh .gn-admin a:last-child{margin-left:auto;color:#fff}

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { retryWarWeek } from "@/lib/warWeekly";
 import { sweepOperations } from "@/lib/opsDelivery";
 import { sweepReady } from "@/lib/readyNotice";
 import { createClient } from "@supabase/supabase-js";
@@ -55,6 +57,7 @@ export async function GET(request: Request) {
       );
       if (result.error) throw Error();
     }
+    after(retryWarWeek);
     const notices = await sweepReady(db, next, snap, league);
     if (notices === "pending") console.warn("Genesis RTA notice retry pending");
     await sweepOperations(db, next, snap, league, row.user_id).catch(() =>

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { retryWarWeek } from "@/lib/warWeekly";
 import { discoverWeekChannels } from "@/lib/discordWeekChannels";
 import { waitingForAdvance } from "@/lib/postAdvance";
 import { audit } from "@/lib/opsJournal";
@@ -232,6 +234,7 @@ async function prepare(
       );
     }
   } else return reply({}, 403);
+  if (save && !state && plan.data.move) after(retryWarWeek);
   if (save && !state)
     await audit(
       room,

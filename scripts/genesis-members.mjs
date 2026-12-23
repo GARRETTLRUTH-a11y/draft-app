@@ -3,6 +3,7 @@ import {waitingForAdvance} from "../lib/postAdvance.ts";
 import {prepareWeek} from "../lib/weekPrep.ts";
 import {promptStatus} from "../lib/rtaPrompt.ts";
 import {weekNumber,ReviewError} from "../lib/dynasty.ts";
+import {generateWarWeek} from "../lib/warWeekly.ts";
 import {bindWarOwner} from "../lib/warOwner.ts";
 import {prepareVault} from "../lib/genesisStore.ts";
 import { importHistory,preserveFiles } from "./history-import.mjs";
@@ -189,6 +190,9 @@ export async function verifyMembers(env) {
   if (errors.length) throw Error(errors.join(". "));
   await bindWarOwner(admin, row.user_id);
   console.log("Genesis private board owner verified");
+  // Seed this week's original plan once. Only aggregate feed coverage reaches build logs.
+  const report = await generateWarWeek().catch(()=>null);
+  console.log("Genesis weekly board check", JSON.stringify(report || {saved:false}));
   console.log(
     "Genesis member checks passed",
     week.room,

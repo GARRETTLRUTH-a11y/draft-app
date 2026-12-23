@@ -1,15 +1,12 @@
+import { readWar } from "@/lib/readWar";
+import { privatePath, reportPath } from "@/lib/warWeekly";
+import type { SnapshotPlan } from "@/lib/warIntel";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { matchesWarOwner } from "@/lib/warOwner";
 import { adminDB, append, latest } from "@/lib/genesisStore";
 import { connectDynasty } from "@/lib/readDynasty";
-import {
-  blankNotes,
-  changeNotes,
-  nationalBoard,
-  type Notes,
-  type WarData,
-} from "@/lib/warRoom";
+import { blankNotes, changeNotes, type Notes } from "@/lib/warRoom";
 import type { SeasonData } from "@/lib/season";
 
 const reply = (body: object, status = 200) =>
@@ -28,12 +25,10 @@ async function handle(request: Request, write: boolean) {
       !access.data.season_data
     )
       return reply({ error: "Room owner access required." }, 403);
-    const { seasonYear: year, currentWeek: week } = access.data
-      .season_data as SeasonData;
+    const room = access.data.season_data as SeasonData;
+    const { seasonYear: year, currentWeek: week } = room;
     const leagueId = Number(process.env.GENESIS_LEAGUE_ID);
-    const path = ["war-room", genesisRoom, leagueId, access.userId, year].join(
-      "/",
-    );
+    const path = privatePath(leagueId, access.userId, year);
     const db = adminDB();
     if (!(await matchesWarOwner(db, access.userId)))
       return reply({ error: "Room owner access required." }, 403);
@@ -67,27 +62,13 @@ async function handle(request: Request, write: boolean) {
       leagueId,
       process.env.DYNASTY_API_KEY!.trim(),
     );
-    const [board, cal] = await Promise.all([
-      source.api.listRecruits({
-        type: "recruits",
-        committed: false,
-        stars: "4,5",
-      }),
-      source.calendar(false),
+    const [data, savedPlan] = await Promise.all([
+      readWar(source, room, notes, saved.version),
+      latest<SnapshotPlan>(db, reportPath(path, week)).catch(() => null),
     ]);
-    const rows = nationalBoard(source.league, board, year);
-    const current = cal.league.data.current_period!;
-    return reply({
-      year,
-      week,
-      rows,
-      notes,
-      revision: saved.version,
-      period: board.period.id,
-      label: cal.label(board.period.season_text),
-      current: current.season_text,
-      stale: current.id !== board.period.id,
-    } satisfies WarData);
+    if (savedPlan?.value?.period === data.period && !data.stale)
+      data.snapshot = savedPlan.value;
+    return reply(data);
   } catch {
     return reply(
       {

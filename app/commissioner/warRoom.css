@@ -351,3 +351,224 @@
     grid-column: auto;
   }
 }
+.wr .wi-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  background: #0b0e10;
+  padding: 4px;
+  border-radius: 12px;
+  margin: 14px 0;
+  scroll-margin-top: 16px;
+}
+.wr .wi-tabs button {
+  background: none;
+  border-color: transparent;
+  color: #c6cdd1;
+}
+.wr .wi-tabs button[aria-pressed="true"] {
+  background: #edc367;
+  color: #16130b;
+}
+.wr .wi-head,
+.wr .wi-filter,
+.wr .wi-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.wr .wi-filter p {
+  flex: 1 1 300px;
+}
+.genesis .wr .wi h3 {
+  font:
+    400 clamp(25px, 3vw, 35px)/1.1 "Genesis Block",
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 4px 0;
+}
+.wr .wi small {
+  color: #bfc8cd;
+  font-size: 13px;
+  font-weight: 500;
+}
+.wr .wi-body {
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 30%);
+  gap: 16px;
+  align-items: start;
+  margin-top: 14px;
+}
+.wr .wi-plan,
+.wr .wi-signals {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.wr .wi-plan button {
+  display: grid;
+  grid-template-columns: 90px 1fr 64px;
+  gap: 3px 8px;
+  text-align: left;
+  align-items: center;
+  background: linear-gradient(110deg, #192126, #131619);
+  border-color: #353e42;
+  padding: 13px 14px;
+}
+.wr .wi-plan button span {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #81e3bb;
+  grid-row: 1/3;
+}
+.wr .wi-plan button b {
+  font-size: 20px;
+  grid-row: 1/3;
+  grid-column: 3;
+  text-align: right;
+  color: var(--accent);
+}
+.wr .wi-plan button b small {
+  font-size: 11px;
+}
+.wr .wi-plan button strong,
+.wr .wi-plan button > small {
+  grid-column: 2;
+}
+.wr .wi-plan button span[data-action="Reassess"],
+.wr .wi-plan button span[data-action="Protect"] {
+  color: #ffae92;
+}
+.wr .wi-plan button span[data-action="Reopened"],
+.wr .wi-warn,
+.wr .wi-title b {
+  color: var(--accent);
+}
+.wr .wi-signals button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: left;
+  font-size: 14px;
+}
+.wr .wi-signals button b {
+  color: #f0c462;
+  white-space: nowrap;
+}
+.wr .wi-alert {
+  background: #2b261a;
+  color: #ffda83;
+  border-color: #786135;
+  text-align: left;
+  width: 100%;
+}
+.wr .wi-depth {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 9px;
+  margin: 15px 0;
+}
+.wr .wi-depth button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  text-align: left;
+  padding: 14px;
+}
+.wr .wi-depth strong {
+  font-size: 18px;
+}
+.wr .wi-depth span,
+.wr .wi-depth small {
+  grid-column: 1/-1;
+  color: #c9ced0;
+  font-weight: 500;
+  font-size: 14px;
+}
+.wr .wi-depth small {
+  color: #8de1bc;
+}
+.wr .wi button:hover {
+  border-color: var(--accent);
+}
+.wr .wi-parts {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.wr .wi-parts span {
+  background: #222a2f;
+  color: #d5dcdf;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.wr .wi-parts b {
+  color: #fff;
+}
+.wr .wr-tags .wi-score {
+  color: #fbdb89;
+  background: #37301c;
+}
+.wr .wr-tags .wi-risk {
+  color: #ffb7a3;
+  background: #412721;
+}
+@media (max-width: 810px) {
+  .wr .wi-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .wr .wi-signals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-row: 1;
+    gap: 4px;
+  }
+  .wr .wi-signals button {
+    display: grid;
+    justify-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 7px 3px;
+    font-size: 12px;
+    gap: 1px;
+    grid-template-rows: 1fr auto;
+  }
+  .wr .wi-signals button b {
+    font-size: 15px;
+  }
+  .wr .wi-plan button {
+    grid-template-columns: 1fr 58px;
+    gap: 3px 5px;
+    padding: 11px;
+  }
+  .wr .wi-plan button strong,
+  .wr .wi-plan button > small {
+    grid-column: 1/-1;
+  }
+  .wr .wi-plan button b {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 16px;
+  }
+  .wr .wi-plan button span {
+    grid-row: 1;
+  }
+  .wr .wi-tabs button {
+    font-size: 13px;
+    padding: 5px 2px;
+  }
+  .wr .wi-filter select {
+    width: 100%;
+  }
+  .wr article table {
+    font-size: 12px;
+  }
+}

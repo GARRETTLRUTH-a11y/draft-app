@@ -1,3 +1,4 @@
+import type { Intel, SnapshotPlan } from "./warIntel";
 import type { Recruit, RecruitsResponse, LeagueResponse } from "cfb27-dynasty";
 import { teamKey } from "./dynasty";
 
@@ -134,6 +135,10 @@ function prospect(r: Recruit) {
     stage: r.stage || "Unknown",
     archetype: r.archetype,
     deal: r.dealbreaker,
+    nil:
+      Number.isFinite(r.desired_nil) && r.desired_nil > 0
+        ? r.desired_nil
+        : null,
     schools,
     baylor: baylor < 0 ? null : baylor + 1,
     quiet,
@@ -168,6 +173,8 @@ export function nationalBoard(
     .map(prospect);
 }
 export type WarData = {
+  intel?: Intel;
+  snapshot?: SnapshotPlan;
   rows: ReturnType<typeof nationalBoard>;
   year: number;
   week: number;

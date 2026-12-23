@@ -219,6 +219,7 @@ export function AdvanceDesk({
         {room.periodLabel || formatWeekLabel(room.currentWeek)}
       </div>
       <h2>Advance &amp; Discord</h2>
+      <p>Check-ins and timing updates go to #advance-time. Changing the time here also posts the update.</p>
       <div className="ad-grid">
         <article>
           <h3>{summary.waiting.length} left to RTA</h3>

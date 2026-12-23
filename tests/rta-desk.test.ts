@@ -241,12 +241,16 @@ test("Authenticated RTA requests, reviews, retry, repost and offline consent use
     new RegExp(String(Date.parse(until) / 1000)),
   );
   assert.equal((await send({ action: "repost" })).status, 200);
+  assert.match(posts[3].content!, /Planned advance/);
+  assert.deepEqual(posts[3].embeds, []);
   assert.equal(version, saved);
   assert.equal((await send({ action: "status" })).status, 422);
   assert.equal(posts.length, 4);
   assert.equal((await send({ action: "status", roomOnly: true })).status, 200);
   assert.match(posts[4].embeds[0].description!, /RTA only/);
   assert.equal((await send({ action: "change", time: play })).status, 200);
+  assert.match(posts[5].content!, /Updated advance/);
+  assert.deepEqual(posts[5].embeds, []);
   assert.equal(room.advanceWindow?.exactAt, play);
   assert.deepEqual(
     room.genesisPicks,

@@ -1,3 +1,4 @@
+import { realMessage } from "@/lib/advancePlan";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, memberRelease } from "@/lib/genesisRelease";
@@ -75,6 +76,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (payload?.type==="nudge" && (typeof payload.plannedAdvanceTime!=="string" || !realMessage(payload.plannedAdvanceTime)))
+    return NextResponse.json({error:"Set an advance time or a custom message first."},{status:422});
   const message = buildDiscordMessage(payload);
   if (!message) {
     return NextResponse.json(

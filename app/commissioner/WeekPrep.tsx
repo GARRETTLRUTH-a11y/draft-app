@@ -9,7 +9,9 @@ import {
   Scores,
 } from "@/components/School";
 import Link from "next/link";
-import { RecapPreview } from "@/components/hub/RecapPreview";
+import { advancePlan } from "@/lib/advancePlan";
+import { AdvancePlanFields } from "./AdvancePlanFields";
+import { formatAdvanceWindow } from "@/lib/season";
 import type { Waiting } from "@/lib/postAdvance";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -20,7 +22,7 @@ type Receipt = {
   advanced: boolean;
   threads: string[];
   prompt: boolean;
-  recap?: boolean;
+  reports: number;
 };
 const stamp = (s: string) =>
   new Date(s).toLocaleString("en-US", {
@@ -34,7 +36,10 @@ const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const defaults = (r: WeekReview): Options => ({
   prompt: r.check.include,
   recap: r.check.recap ? r.check.withRecap : undefined,
+  coverage: r.check.include && !r.preview ? r.check.coverage : undefined,
   deadline: r.deadline,
+  startAt: r.startAt,
+  endAt: r.endAt,
   lines: r.games.flatMap((g) =>
     g.draft && g.line
       ? [
@@ -71,6 +76,8 @@ export function WeekPrep({
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const [login, signIn] = useState(false);
+  const [checkedAt, checkTime] = useState(() => Date.now());
+  const schedule = review?.needsPlan ? advancePlan(options, checkedAt) : null;
   const dirty =
     review && JSON.stringify(options) !== JSON.stringify(defaults(review));
   const mode = preview ? "Preview" : "Live";
@@ -96,6 +103,16 @@ export function WeekPrep({
       (action === "approve" && (!verified || dirty || !review))
     )
       return;
+    if (
+      action === "approve" &&
+      review?.needsPlan &&
+      advancePlan(edits, Date.now()).error
+    ) {
+      checkTime(Date.now());
+      verify(false);
+      document.getElementById("advance-plan")?.scrollIntoView();
+      return;
+    }
     inFlight.current = true;
     setRetry(false);
     let focusResult = !automatic;
@@ -173,6 +190,7 @@ export function WeekPrep({
       }
       if (!result.revision)
         throw Error("Couldn’t verify the response. Prepare again.");
+      checkTime(Date.now());
       show(result);
       change(defaults(result));
     } catch (e) {
@@ -208,6 +226,7 @@ export function WeekPrep({
     }
   }
   function edit(next: Options) {
+    checkTime(Date.now());
     verify(false);
     change({ ...options, ...next });
   }
@@ -395,10 +414,15 @@ export function WeekPrep({
             {receipt.prompt
               ? preview
                 ? "Check-in drafted."
-                : receipt.recap
-                  ? "Check-in and SportsCenter posted together."
-                  : "Check-in posted."
+                : "Check-in posted in #advance-time."
               : "Check-in skipped."}{" "}
+            {receipt.reports > 0 && (
+              <>
+                {receipt.reports} text{" "}
+                {receipt.reports === 1 ? "post" : "posts"} in
+                #weekly-preview.{" "}
+              </>
+            )}
             {receipt.threads.length} PvP{" "}
             {receipt.threads.length === 1 ? "thread" : "threads"}{" "}
             {preview ? "drafted" : "posted"}.
@@ -462,6 +486,17 @@ export function WeekPrep({
               Approval ↓
             </button>
           </div>
+          {schedule && (
+            <AdvancePlanFields
+              key={review.revision}
+              input={options}
+              edit={edit}
+              error={schedule.error}
+              window={schedule.window}
+              dirty={!!dirty}
+              update={() => void run("prepare", options)}
+            />
+          )}
           {review.previous && <PriorWeek previous={review.previous} />}
           {linesOnly ? (
             <p>
@@ -498,7 +533,7 @@ export function WeekPrep({
               )}
             </>
           )}
-          {review.blockers.length > 0 && (
+          {!dirty && review.blockers.length > 0 && (
             <div className="wp-alert" role="alert">
               <strong>Review required</strong>
               {review.blockers.map((b, i) => (
@@ -506,20 +541,9 @@ export function WeekPrep({
               ))}
             </div>
           )}
-          {review.move && (
-            <label className="wp-deadline">
-              Next advance window (optional)
-              <input
-                value={options.deadline ?? ""}
-                placeholder="e.g. Tuesday, 9–10 PM ET"
-                maxLength={100}
-                onChange={(e) => edit({ deadline: e.target.value })}
-              />
-            </label>
-          )}
           {!linesOnly && (
             <div className="wp-check">
-              <div className="wp-tag">Discord · Weekly check-in</div>
+              <div className="wp-tag">#advance-time · RTA</div>
               {review.check.seen ? (
                 <p>
                   Already posted
@@ -537,49 +561,66 @@ export function WeekPrep({
                       type="checkbox"
                       checked={!!options.prompt}
                       onChange={(e) => edit({ prompt: e.target.checked })}
-                    />{" "}
-                    Include check-in with Ready and Extension buttons
-                    {!preview && " and weekly headlines"}
+                    />
+                    Post the advance plan with Ready and Extension buttons
                   </label>
-                  <p>
-                    No match in the last 25 messages. Verify the channel first.
-                    No @everyone ping.
-                  </p>
-                  {options.prompt && <pre>{review.check.text}</pre>}
-                  {options.prompt && review.check.recap && (
-                    <>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={!!options.recap}
-                          onChange={(e) => edit({ recap: e.target.checked })}
-                        />
-                        Attach {review.check.recap.title}
-                      </label>
-                      {options.recap && (
-                        <>
-                          <p>
-                            One message in the weekly check-in channel. The card
-                            appears above the RTA buttons.
-                          </p>
-                          <RecapPreview card={review.check.recap} />
-                        </>
-                      )}
-                    </>
-                  )}
+                  <p>Check the channel for earlier posts. No @everyone ping.</p>
                   {options.prompt &&
-                    !preview &&
-                    review.move &&
-                    review.from !== "Preseason" &&
-                    !review.check.recap && (
-                      <p>
-                        No verified recap available. This check-in will go out
-                        without the SportsCenter card.
-                      </p>
-                    )}
+                    (dirty ? (
+                      <p>Update the review to see the revised post.</p>
+                    ) : (
+                      <pre>{review.check.text}</pre>
+                    ))}
                 </>
               ) : (
                 <p>Check-in unavailable. Verify the Discord channel.</p>
+              )}
+            </div>
+          )}
+          {!preview && !linesOnly && options.prompt && (
+            <div className="wp-check">
+              <div className="wp-tag">#weekly-preview · League news</div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={options.coverage !== false}
+                  onChange={(e) => edit({ coverage: e.target.checked })}
+                />
+                Publish the weekly preview as separate text
+              </label>
+              {options.coverage !== false && (
+                <>
+                  {review.check.recap && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!options.recap}
+                        onChange={(e) => edit({ recap: e.target.checked })}
+                      />
+                      Include {review.check.recap.title}
+                    </label>
+                  )}
+                  {dirty ? (
+                    <p>Update the review to see the revised posts.</p>
+                  ) : (
+                    <>
+                      {review.move &&
+                        review.from !== "Preseason" &&
+                        !review.check.recap && (
+                          <p>No verified recap is available.</p>
+                        )}
+                      {review.check.posts.map((post, i) => (
+                        <details className="wp-digest" key={i} open={i === 0}>
+                          <summary>
+                            Post {i + 1} of {review.check.posts.length} ·{" "}
+                            {post.split("\n")[0].replace(/^#+ /, "")}
+                          </summary>
+                          <pre>{post}</pre>
+                        </details>
+                      ))}
+                    </>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -718,7 +759,20 @@ export function WeekPrep({
             </details>
           )}
           <div className="wp-foot" id="week-approval">
-            {dirty ? (
+            {schedule?.error ? (
+              <>
+                <p className="wp-required">{schedule.error}</p>
+                <button
+                  type="button"
+                  className="wp-main"
+                  onClick={() =>
+                    document.getElementById("advance-plan")?.scrollIntoView()
+                  }
+                >
+                  Set advance plan ↑
+                </button>
+              </>
+            ) : dirty ? (
               <>
                 <p>Update the review to recalculate your changes.</p>
                 <button
@@ -743,11 +797,14 @@ export function WeekPrep({
                   {!linesOnly && (
                     <>
                       {review.move ? "Open week" : "Keep week"} ·{" "}
-                      {review.check.withRecap
-                        ? "1 check-in with SportsCenter"
-                        : review.check.include
-                          ? "1 check-in"
-                          : "No check-in"}{" "}
+                      {review.check.include ? "1 RTA post" : "No check-in"}
+                      {!!review.check.posts.length &&
+                        " · " +
+                          review.check.posts.length +
+                          " news " +
+                          (review.check.posts.length === 1
+                            ? "post"
+                            : "posts")}{" "}
                       ·{" "}
                     </>
                   )}
@@ -760,6 +817,12 @@ export function WeekPrep({
                       ? "Each selected matchup creates one Discord thread with pick buttons and tags Genesis and both schools. No weekly check-in will be sent."
                       : "Approval updates live RTA and sends the selected Discord posts. Each game tags Genesis and both schools."}
                 </p>
+                {schedule?.window && (
+                  <p>
+                    Next advance ·{" "}
+                    <strong>{formatAdvanceWindow(schedule.window)}</strong>
+                  </p>
+                )}
                 <label>
                   <input
                     type="checkbox"

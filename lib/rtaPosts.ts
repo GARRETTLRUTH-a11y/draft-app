@@ -33,7 +33,9 @@ export function rtaPost(
     periodHeading(room.periodLabel, room.currentWeek, room.seasonYear),
   ).slice(0, 90);
   const advance = room.advanceWindow?.exactAt
-    ? when(room.advanceWindow.exactAt)
+    ? (room.advanceWindow.startsAt
+        ? when(room.advanceWindow.startsAt) + " – "
+        : "") + when(room.advanceWindow.exactAt)
     : clean(deadline(room)).slice(0, 300);
   const fields: { name: string; value: string }[] = [];
   const player = room.players.find((p) => p.id === r?.playerId);
@@ -112,19 +114,30 @@ export function rtaPost(
       description = "Advance unchanged · " + advance;
     }
   } else if (action === "change") title = "Advance time updated";
+  const announce = action === "change" || action === "repost";
   const key = r
     ? [r.id, r.status]
     : [action, Math.floor(now / 15000), description, fields];
   return {
-    embeds: [
-      {
-        title: week + " · " + title,
-        description,
-        fields,
-        color,
-        footer: { text: "Genesis Dynasty • Ready to advance" },
-      },
-    ],
+    content: announce
+      ? "# " +
+        week +
+        "\n## 🗓️ " +
+        (action === "change" ? "Updated advance" : "Planned advance") +
+        " · " +
+        advance
+      : undefined,
+    embeds: announce
+      ? []
+      : [
+          {
+            title: week + " · " + title,
+            description,
+            fields,
+            color,
+            footer: { text: "Genesis Dynasty • Ready to advance" },
+          },
+        ],
     allowed_mentions: { parse: [] },
     enforce_nonce: true,
     nonce: createHash("sha256")

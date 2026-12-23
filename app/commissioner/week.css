@@ -430,3 +430,39 @@
   padding: 6px 8px;
   text-decoration: underline;
 }
+
+.wp-panel .wp-plan {
+  scroll-margin-top: 100px;
+  border-color: #aa873b;
+  background: linear-gradient(120deg, #26231b, #101113 75%);
+}
+.wp-plan h3, .wp-digest, .wp-plan .wp-main { margin-top: 12px; }
+.wp-plan .wp-options, .wp-plan-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+.wp-plan .wp-options button {
+  border: 1px solid #696357;
+  border-radius: 8px;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.wp-plan .wp-options button[aria-pressed=true] {
+  color: #ffda7c;
+  border-color: #f6c759;
+  background: #382e1a;
+}
+.wp-panel .wp-plan label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.wp-panel .wp-plan input { color-scheme: dark; width: 100%; min-width: 0; min-height: 46px; }
+.wp-panel .wp-required { color: #ffcd94; font-weight: 700; }
+.wp-digest summary { cursor: pointer; color: #f6d47b; font-weight: 700; }
+.wp-panel .wp-digest pre { overflow-wrap:anywhere; line-height:1.55; }

@@ -1,3 +1,4 @@
+import { discoverWeekChannels } from "@/lib/discordWeekChannels";
 import { waitingForAdvance } from "@/lib/postAdvance";
 import { audit } from "@/lib/opsJournal";
 import { preAdvance } from "@/lib/preAdvance";
@@ -154,7 +155,20 @@ async function prepare(
   const stats = save
     ? await readStats(source, buildTeams(room, snap, league)).catch(() => null)
     : null;
+  // Resolve names afresh at review and approval. The channel ID participates
+  // in the revision, and never comes from the browser.
+  const routes =
+    save &&
+    bot?.guildId &&
+    input.purpose !== "lines" &&
+    (stage > room.currentWeek || input.options?.prompt)
+      ? await discoverWeekChannels(
+          bot.guildId,
+          process.env.DISCORD_BOT_TOKEN!,
+        ).catch(() => null)
+      : undefined;
   const plan = prepareWeek({
+    weeklyChannel: routes?.weekly ?? null,
     stats,
     purpose: input.purpose,
     room,
@@ -167,6 +181,14 @@ async function prepare(
     recruiting,
     awards,
   });
+  if (
+    save &&
+    plan.data.check.include &&
+    routes?.advance !== process.env.DISCORD_CHANNEL_ID?.trim()
+  )
+    plan.data.blockers.push(
+      "Could not verify #advance-time. Check the Discord channel and retry.",
+    );
   if (
     (input.purpose !== "lines" && pauses[0]) ||
     (plan.jobs.length && (pauses[1] || pauses[2]))
@@ -224,6 +246,7 @@ async function prepare(
     threads: plan.jobs.map((j) => j.title),
     prompt: plan.data.check.include,
     recap: plan.data.check.withRecap,
+    reports: plan.data.check.posts.length,
   });
 }
 

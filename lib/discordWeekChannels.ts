@@ -42,5 +42,9 @@ export async function discoverWeekChannels(
     },
   );
   if (!response.ok) throw Error("Cannot verify Discord channels");
-  return weekChannels(guild, await response.json());
+  const channels: Channel[] = await response.json();
+  return weekChannels(
+    guild,
+    channels.map((c) => ({ ...c, guild_id: c.guild_id ?? guild })),
+  );
 }

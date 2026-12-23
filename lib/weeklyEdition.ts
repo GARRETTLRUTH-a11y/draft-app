@@ -17,8 +17,7 @@ const clean = (text: string) =>
     .trim()
     .slice(0, 112);
 
-// Include the same short edition in the commissioner's review and the single
-// check-in post. The complete text participates in the week approval hash.
+// The reviewed edition is included in the week approval hash.
 export function weeklyEdition(
   news: News,
   center?: Center | null,
@@ -201,7 +200,7 @@ export function weeklyEdition(
     "/stats>) · [Rankings](<" +
     leagueOrigin +
     "/newsroom>)";
-  // Keep the check-in controls and links intact if a recap nears Discord's message limit.
+  // Keep the links intact if a recap nears Discord's message limit.
   const summary: string[] = [];
   let left = limit - links.length;
   for (const line of lines.flatMap((item) =>

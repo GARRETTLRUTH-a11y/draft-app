@@ -13,7 +13,7 @@ import {
   createGenesisPickMatchup,
 } from "./genesisPicks";
 import { createGenesisPvpThread } from "./discordPvpThreads";
-import { sendDiscordMessage } from "./discordSend";
+import { sendDiscordMessage, sendWeeklyText } from "./discordSend";
 import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { ReviewError } from "./dynasty";
 
@@ -58,7 +58,7 @@ export function previewWeek(
     version: patch.version + 1,
     ...(plan.data.purpose === "week" ? { botStage: stage } : {}),
   };
-  if (plan.data.move) next.window = plan.window;
+  if (plan.window) next.window = plan.window;
   if (check.include) {
     next.preparedPromptStage = stage;
     queue(next, {
@@ -94,6 +94,15 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
   if (!weeklyRelease() || plan.data.preview)
     throw new ReviewError("Publishing is disabled.");
   verifyApproval(plan, revision);
+  const { weeklyChannel } = plan;
+  const posts = plan.data.check.posts;
+  if (
+    posts.length &&
+    (!weeklyChannel ||
+      !/^[1-9]\d{15,20}$/.test(weeklyChannel) ||
+      weeklyChannel === process.env.DISCORD_CHANNEL_ID?.trim())
+  )
+    throw new ReviewError("Verify #weekly-preview before publishing.");
   let current = plan.target;
   async function record(
     key: string,
@@ -147,6 +156,30 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
       },
     });
   }
+  // The approved RTA post and matchups take priority over the newsletter.
+  if (weeklyChannel)
+    for (const [index, content] of posts.entries()) {
+      const key =
+        plan.data.year + "/" + plan.stage + "/weekly-preview/" + index;
+      await record(key, "reserved");
+      try {
+        const result = await sendWeeklyText(
+          weeklyChannel,
+          content,
+          fingerprint([genesisRoom, key]).slice(0, 24),
+        );
+        if (!result.ok) throw Error();
+        await record(key, "posted");
+      } catch {
+        throw new ReviewError(
+          "RTA and selected matchups were posted. Verify #weekly-preview part " +
+            (index + 1) +
+            " of " +
+            posts.length +
+            " before retrying. Do not advance again.",
+        );
+      }
+    }
   if (!plan.data.check.include && !plan.jobs.length && plan.data.move)
     await save(current);
 }

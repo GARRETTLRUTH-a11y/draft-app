@@ -1,3 +1,5 @@
+import { advancePlan, realMessage, type AdvancePlan } from "./advancePlan";
+import { weeklyText } from "./weeklyText";
 import { ungraded } from "./preAdvance";
 import { modelReport, reportSummary } from "./modelReport";
 import { preview as gamePreview, recordedSeries } from "./gameDay";
@@ -39,10 +41,10 @@ import type { promptStatus } from "./rtaPrompt";
 export type WeeklyRoom = SeasonData & {
   weekDeliveries?: Record<string, "reserved" | "posted">;
 };
-export type Options = {
+export type Options = AdvancePlan & {
   prompt?: boolean;
   recap?: boolean;
-  deadline?: string;
+  coverage?: boolean;
   lines?: {
     key: string;
     include: boolean;
@@ -52,6 +54,7 @@ export type Options = {
 };
 export type Purpose = "week" | "lines";
 type Input = {
+  weeklyChannel?: string | null;
   purpose?: Purpose;
   room: WeeklyRoom;
   patch?: Patch;
@@ -93,6 +96,10 @@ function choices(input: Options) {
     !input ||
     typeof input !== "object" ||
     Array.isArray(input) ||
+    (input.coverage !== undefined && typeof input.coverage !== "boolean") ||
+    [input.startAt, input.endAt].some(
+      (t) => t !== undefined && (typeof t !== "string" || t.length > 32),
+    ) ||
     (input.recap !== undefined && typeof input.recap !== "boolean") ||
     (input.prompt !== undefined && typeof input.prompt !== "boolean") ||
     (input.deadline !== undefined &&
@@ -123,6 +130,7 @@ function choices(input: Options) {
 // Read-only. Build the review and the private dispatch from the same verified slate.
 // A new request always regenerates both, including on approval.
 export function prepareWeek({
+  weeklyChannel,
   purpose = "week",
   room,
   patch,
@@ -140,7 +148,14 @@ export function prepareWeek({
   const { review, details: d } = buildWeeklyPreview(room, snap, league, now);
   const { stage, year, label, syncedAt } = review.week;
   const linesOnly = purpose === "lines";
-  if (linesOnly && (options.prompt || options.deadline))
+  if (
+    linesOnly &&
+    (options.prompt ||
+      options.deadline ||
+      options.startAt ||
+      options.endAt ||
+      options.coverage)
+  )
     throw new ReviewError(
       "PvP lines cannot include a check-in or change the advance window.",
     );
@@ -184,20 +199,7 @@ export function prepareWeek({
     blockers.push(
       "Confirm missing games or byes for " + missing.join(", ") + ".",
     );
-  const deadline = d.ahead ? options.deadline?.trim() || "" : "";
-  const window = deadline
-    ? { date: "", startHour: 0, endHour: 0, customText: deadline }
-    : null;
-  const target = d.ahead > 1 ? room : forStage(room, stage, window);
-  const preview = patch ? startWeek(patch, stage) : undefined;
-  const effective = preview ? overlay(room, preview) : target;
-  const rated = applyReview(effective, review, {
-    ready: [],
-    ratings: true,
-    schedule: false,
-  });
-  const book = buildBook(effective, snap, league, now);
-  const heading = periodHeading(target.periodLabel, stage, year);
+  const heading = periodHeading(d.ahead ? null : room.periodLabel, stage, year);
   const key = year + "/" + stage + "/";
   const checkKey = key + "checkin";
   const checked = !linesOnly && prompt?.checked && prompt.label === heading;
@@ -224,38 +226,70 @@ export function prepareWeek({
   const canPrompt =
     !!checked && !seen && !drafted && !room.weekDeliveries?.[checkKey];
   const sendPrompt = canPrompt && (options.prompt ?? !!d.ahead);
+  const needsPlan =
+    !!d.ahead ||
+    (sendPrompt && !realMessage(formatAdvanceWindow(room.advanceWindow)));
+  const deadline = needsPlan ? options.deadline?.trim() || "" : "";
+  const startAt = needsPlan ? options.startAt : undefined;
+  const endAt = needsPlan ? options.endAt : undefined;
+  const schedule = advancePlan({ deadline, startAt, endAt }, now);
+  if (needsPlan && schedule.error) blockers.push(schedule.error);
+  const window = needsPlan ? schedule.window : null;
+  const target =
+    d.ahead > 1
+      ? room
+      : !d.ahead && window
+        ? { ...room, advanceWindow: window }
+        : forStage(room, stage, window);
+  const preview = patch ? startWeek(patch, stage) : undefined;
+  const effective = preview ? overlay(room, preview) : target;
+  const rated = applyReview(effective, review, {
+    ready: [],
+    ratings: true,
+    schedule: false,
+  });
+  const book = buildBook(effective, snap, league, now);
   const message = buildDiscordMessage({
     type: "nudge",
     seasonId: genesisRoom,
     periodHeading: heading,
-    plannedAdvanceTime: formatAdvanceWindow(target.advanceWindow),
+    plannedAdvanceTime:
+      needsPlan && !window
+        ? "Choose an advance time or message above"
+        : formatAdvanceWindow(target.advanceWindow),
     pingEveryone: false,
   })!;
   let recap: RecapCard | null = null;
   const nextWeek = d.ahead === 1 && stage > 1;
-  if (!patch && !linesOnly && sendPrompt) {
+  const coverage = !patch && sendPrompt && options.coverage !== false;
+  let posts: string[] = [];
+  if (coverage) {
     try {
       const news = buildNews(target, snap, league, now);
       if (nextWeek && news.week === stage - 1)
         recap = sportsCenterCard(news, awards, recruiting);
-      if (recap && options.recap !== false) message.embeds.push(recap);
-      // Keep the opener focused on the new week. The gold card carries
-      // last week's scores, honors and commitments in the very same send.
+      const includeCard = !!recap && options.recap !== false;
       const edition = weeklyEdition(
         news,
         recruiting,
         nextWeek ? null : awards,
-        1948 - (message.content?.length ?? 0),
+        Number.MAX_SAFE_INTEGER,
         nextWeek,
-        !!recap &&
-          options.recap !== false &&
+        includeCard &&
           !!recruiting?.tables?.some((t) => t.week === news.week - 1),
       );
-      if (edition && (message.content?.length ?? 0) + edition.length < 1950)
-        message.content += "\n\n" + edition;
+      posts = weeklyText(label, year, edition, includeCard ? recap : null);
     } catch {
-      // An optional newsroom feed must not prevent a verified check-in.
+      // Keep the check-in available if the optional report is unavailable.
     }
+    if (!posts.length)
+      blockers.push(
+        "Weekly report unavailable. Retry or deselect #weekly-preview.",
+      );
+    if (weeklyChannel === null)
+      blockers.push(
+        "Check the #weekly-preview channel or deselect the report.",
+      );
   }
   if (linesOnly && !bot?.endpoint)
     blockers.push(
@@ -397,6 +431,9 @@ export function prepareWeek({
     move,
     changes,
     deadline,
+    startAt,
+    endAt,
+    needsPlan,
     preview: !!patch,
     blockers,
     verified: d.matched,
@@ -415,6 +452,8 @@ export function prepareWeek({
       drafted,
       canPrompt,
       include: sendPrompt,
+      coverage,
+      posts,
       recap,
       withRecap: !!recap && options.recap !== false,
       text: message.content!,
@@ -426,6 +465,7 @@ export function prepareWeek({
     patch?.version,
     snap.league.data_version,
     jobs,
+    coverage ? weeklyChannel : null,
     process.env.DISCORD_CHANNEL_ID,
     process.env.DISCORD_APPLICATION_ID,
   ]);
@@ -433,6 +473,7 @@ export function prepareWeek({
     data: { ...view, revision },
     jobs,
     message,
+    weeklyChannel,
     checkKey,
     target: patch ? target : { ...target, players: rated.players },
     stage,
@@ -448,6 +489,8 @@ export function verifyApproval(plan: Plan, revision: unknown) {
         plan.data.check.include ||
         !plan.jobs.length ||
         plan.stage !== plan.target.currentWeek)) ||
+    ((plan.data.move || plan.data.check.include) &&
+      !realMessage(formatAdvanceWindow(plan.target.advanceWindow))) ||
     !plan.data.changes ||
     plan.data.blockers.length ||
     plan.data.revision !== revision

@@ -2804,13 +2804,13 @@ import { leaders } from "../lib/leagueStats";
 import type { Center } from "../lib/recruiting";
 import { weeklyEdition } from "../lib/weeklyEdition";
 
-test("Approved check-in includes verified headlines and binds their text to approval", () => {
+test("Separate weekly preview includes verified headlines and binds their text to approval", () => {
   const f = opener();
   const base = {
     ...f,
     patch: undefined,
     prompt: { ...f.prompt, postedAt: null },
-    options: { prompt: true },
+    options: { prompt: true, deadline:"After the Baylor game" },
   };
   const c = {
     season: 2029,
@@ -2827,11 +2827,12 @@ test("Approved check-in includes verified headlines and binds their text to appr
   } as unknown as Center;
   const a = prepareWeek({ ...base, recruiting: c });
   assert.equal(a.message.content, a.data.check.text);
-  assert.match(a.data.check.text, /commits to Baylor/);
-  assert.match(a.data.check.text, /newsroom/);
+  assert.doesNotMatch(a.data.check.text,/commits to Baylor|newsroom/);
+  assert.match(a.data.check.posts.join(" "), /commits to Baylor/);
+  assert.match(a.data.check.posts.join(" "), /newsroom/);
   assert.doesNotMatch(a.data.check.text, /@everyone/);
   const b = prepareWeek({ ...base, recruiting: { ...c, version: 8 } });
-  assert.doesNotMatch(b.data.check.text, /commits to Baylor/);
+  assert.doesNotMatch(b.data.check.posts.join(" "), /commits to Baylor/);
   assert.throws(() => verifyApproval(b, a.data.revision));
   assert.equal(
     prepareWeek({ ...base, recruiting: c, options: { prompt: false } }).data
@@ -3444,13 +3445,18 @@ function weekOneOpener() {
     prompt: { label: "Week 1 2029", checked: true, postedAt: null },
   };
 }
-test("One RTA message carries the reviewed card only on a verified week change", () => {
-  const f = weekOneOpener();
+test("The RTA prompt stays separate from the reviewed SportsCenter text", () => {
+  const f = {...weekOneOpener(), options:{deadline:"After the last game"}};
   const p = prepareWeek(f);
   assert.deepEqual(p.data.blockers, []);
   assert.ok(p.data.move);
   assert.ok(p.data.check.withRecap);
-  assert.deepEqual(p.message.embeds, [p.data.check.recap]);
+  assert.deepEqual(p.message.embeds, []);
+  assert.match(p.data.check.posts[0],/^# Week 1 preview/);
+  assert.match(p.data.check.posts[1],/^# Genesis SportsCenter • Week 0 recap/);
+  assert.match(p.message.content!,/After the last game/);
+  assert.doesNotMatch(p.message.content!, /SportsCenter|newsroom|Not set/);
+  assert.equal(prepareWeek({...f,options:{...f.options,coverage:false}}).data.check.posts.length,0);
   assert.ok(p.message.components?.length);
   assert.deepEqual(p.message.allowed_mentions.parse, []);
   assert.match(p.data.check.recap!.title, /Week 0 recap/);
@@ -3460,7 +3466,8 @@ test("One RTA message carries the reviewed card only on a verified week change",
     prepareWeek({ ...f, options: { prompt: false } }).message.embeds.length,
     0,
   );
-  const optedOut = prepareWeek({ ...f, options: { recap: false } });
+  const optedOut = prepareWeek({ ...f, options: { ...f.options, recap: false } });
+  assert.equal(optedOut.data.check.posts.length,1);
   assert.equal(optedOut.message.embeds.length, 0);
   assert.ok(optedOut.data.check.include);
   assert.throws(() => verifyApproval(optedOut, p.data.revision));
@@ -3470,7 +3477,7 @@ test("One RTA message carries the reviewed card only on a verified week change",
     0,
   );
   assert.equal(
-    prepareWeek({ ...f, room: p.target, purpose: "lines" }).message.embeds
+    prepareWeek({ ...f, room: p.target, purpose: "lines", options:{} }).message.embeds
       .length,
     0,
   );
@@ -3928,4 +3935,92 @@ test("Operations points to post-advance approval when Dynasty is ahead without a
   assert.equal(status.valid, false);
   assert.deepEqual(status.gameReady, []);
   assert.match(status.issues.join(" "), /Post Advance Check/);
+});
+
+import { weekChannels } from "../lib/discordWeekChannels";
+import { weeklyText } from "../lib/weeklyText";
+test("Resolve one permanent channel per destination only in the live guild", () => {
+  const guild="123456789012345678";
+  const a={type:5,guild_id:guild,id:"123456789012345679",name:"📢┃advance-time"};
+  const w={...a,type:0,id:"123456789012345680",name:"weekly-preview"};
+  assert.deepEqual(weekChannels(guild,[a,w,{...w,guild_id:"another"}]),{advance:a.id,weekly:w.id});
+  assert.equal(weekChannels(guild,[a,w,{...w,id:"123456789012345681"}]).weekly,null);
+  assert.equal(weekChannels(guild,[a,{...w,type:11}]).weekly,null);
+  assert.throws(()=>weekChannels("1584385921405554800",[a,w]));
+});
+test("The server blocks missing deadlines even if RTA is deselected and preserves real window times",()=>{
+  const f=weekOneOpener();
+  const startAt="2029-10-03T23:00:00.000Z", endAt="2029-10-04T02:00:00.000Z";
+  for(const options of [{},{prompt:false},{deadline:"  "},{deadline:"Not set"},{deadline:"TBD"},{deadline:"—"},{startAt:stamp},{startAt,endAt:startAt},{startAt,endAt:""},{startAt:endAt,endAt:startAt}]){
+    const p=prepareWeek({...f,options});
+    assert.ok(p.data.blockers.length);
+    assert.throws(()=>verifyApproval(p,p.data.revision));
+  }
+  const p=prepareWeek({...f,options:{startAt,endAt}});
+  assert.equal(p.target.advanceWindow?.exactAt,endAt);
+  assert.equal(p.target.advanceWindow?.startsAt,startAt);
+  assert.match(p.message.content!,/7:00.*10:00/);
+  verifyApproval(p,p.data.revision);
+  const single=prepareWeek({...f,options:{startAt}});
+  verifyApproval(single,single.data.revision);
+  assert.throws(()=>verifyApproval(single,p.data.revision));
+  const custom=prepareWeek({...f,options:{deadline:"After the last PvP finishes"}});
+  assert.equal(custom.target.advanceWindow?.customText,"After the last PvP finishes");
+  verifyApproval(custom,custom.data.revision);
+  const missing=prepareWeek({...f,options:{startAt},weeklyChannel:null});
+  assert.throws(()=>verifyApproval(missing,missing.data.revision));
+});
+test("Long SportsCenter recaps break between sections with all text preserved",()=>{
+  const recap=prepareWeek(weekOneOpener()).data.check.recap!;
+  const fields=Array.from({length:6},(_,i)=>({name:"Award "+i,value:"season ".repeat(135)+i}));
+  const posts=weeklyText("Week 1",2029,"",{...recap,fields});
+  assert.ok(posts.length>1 && posts.every(p=>p.length<=2000));
+  for(const f of fields) assert.ok(posts.some(p=>p.includes("### "+f.name+"\n"+f.value)));
+});
+test("Simulated release sends only buttons and timing to RTA and reviewed plain posts to the weekly channel",async t=>{
+  const old={...process.env};
+  const advance="123456789012345678",weekly="123456789012345679";
+  Object.assign(process.env,{
+    VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",GENESIS_RELEASE_MODE:"members",GENESIS_WEEK_PUBLISH:"enabled",
+    GENESIS_ROOM_ID:genesisRoom,GENESIS_LEAGUE_ID:"4242",DYNASTY_API_KEY:"mock",SUPABASE_SERVICE_ROLE_KEY:"mock",
+    NEXT_PUBLIC_SUPABASE_URL:"https://fixture.invalid",NEXT_PUBLIC_SUPABASE_ANON_KEY:"mock",DISCORD_CHANNEL_ID:advance,
+    DISCORD_BOT_TOKEN:"mock",DISCORD_APPLICATION_ID:"mock",DISCORD_PUBLIC_KEY:"mock",CRON_SECRET:"mock"
+  });
+  t.after(()=>{process.env=old});
+  const sent:{path:string;body:import("../lib/discordMessages").DiscordMessage}[]=[];
+  t.mock.method(globalThis,"fetch",async (url:string,init:RequestInit)=>{
+    sent.push({path:String(url),body:JSON.parse(String(init.body))});
+    return Response.json({id:"fixture"});
+  });
+  const f={...weekOneOpener(),weeklyChannel:weekly};
+  const draft=prepareWeek(f);
+  const options={deadline:"After the last PvP",lines:draft.jobs.map(job=>({key:job.key,include:false,neutral:false}))};
+  const plan=prepareWeek({...f,options});
+  assert.equal(plan.jobs.length,0);
+  const saved:WeeklyRoom[]=[];
+  const save=async(r:WeeklyRoom)=>{saved.push(r)};
+  await assert.rejects(publishWeek(draft,draft.data.revision,save));
+  assert.equal(saved.length,0);
+  const other=prepareWeek({...f,options,weeklyChannel:"123456789012345680"});
+  await assert.rejects(publishWeek(other,plan.data.revision,save));
+  assert.equal(sent.length,0);
+  await publishWeek(plan,plan.data.revision,save);
+  assert.ok(sent[0].path.endsWith(advance+"/messages"));
+  assert.ok(sent[0].body.components?.length);
+  assert.deepEqual(sent[0].body.embeds,[]);
+  assert.match(sent[0].body.content!,/After the last PvP/);
+  assert.ok(sent.length>=3);
+  assert.deepEqual(sent.slice(1).map(x=>x.body.content),plan.data.check.posts);
+  for(const post of sent.slice(1)){
+    assert.ok(post.path.endsWith(weekly+"/messages"));
+    assert.deepEqual(post.body.embeds,[]);
+    assert.deepEqual(post.body.allowed_mentions.parse,[]);
+    assert.equal(post.body.components,undefined);
+    assert.equal(post.body.enforce_nonce,true);
+  }
+  const after=saved.at(-1)!;
+  assert.ok(Object.values(after.weekDeliveries!).every(x=>x==="posted"));
+  const replay=prepareWeek({...f,room:after,options:{prompt:true}});
+  assert.equal(replay.data.check.posts.length,0);
+  assert.equal(replay.data.check.include,false);
 });

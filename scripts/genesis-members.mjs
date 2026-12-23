@@ -87,7 +87,7 @@ export async function verifyMembers(env) {
     }),
   ]);
   if (bot?.guildId) {
-    const routes=await discoverWeekChannels(bot.guildId,env.DISCORD_BOT_TOKEN);
+    const routes=await discoverWeekChannels(bot.guildId,env.DISCORD_BOT_TOKEN).catch(()=>({advance:null,weekly:null}));
     console.log("Genesis Discord routes", JSON.stringify({
       advance:!!routes.advance,weekly:!!routes.weekly,
       configured:routes.advance===env.DISCORD_CHANNEL_ID.trim()?"advance-time":routes.weekly===env.DISCORD_CHANNEL_ID.trim()?"weekly-preview":"other"

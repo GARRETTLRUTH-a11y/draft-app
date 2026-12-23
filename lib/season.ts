@@ -176,6 +176,7 @@ export type ExtensionRequest = {
 };
 
 export type AdvanceWindow = {
+  startsAt?: string; // Optional opening of a timed window. exactAt is the deadline.
   exactAt?: string; // Absolute deadline when set from Commissioner RTA
   date: string; // YYYY-MM-DD
   startHour: number; // 0-23
@@ -365,6 +366,7 @@ export function formatHourLabel(hour: number): string {
 
 export function advanceWindowStart(window: AdvanceWindow | null | undefined): Date | null {
   if (!window || window.customText?.trim()) return null;
+  if (window.startsAt && Number.isFinite(Date.parse(window.startsAt))) return new Date(window.startsAt);
   if (window.exactAt && Number.isFinite(Date.parse(window.exactAt))) return new Date(window.exactAt);
   const [year, month, day] = window.date.split("-").map(Number);
   if (!year || !month || !day) return null;
@@ -385,6 +387,13 @@ export function formatAdvanceWindow(window: AdvanceWindow | null | undefined): s
 
   const start = advanceWindowStart(window);
   if (!window || !start) return "Not set";
+  if (window.startsAt && window.exactAt) {
+    const end = advanceWindowEnd(window);
+    if (end && end > start) return new Intl.DateTimeFormat("en-US", {
+      timeZone: REMINDER_TIMEZONE, weekday:"long", month:"short", day:"numeric",
+      hour:"numeric", minute:"2-digit", timeZoneName:"short"
+    }).formatRange(start,end);
+  }
   if (window.exactAt) return start.toLocaleString("en-US", {
     timeZone: REMINDER_TIMEZONE, weekday:"short", month:"short", day:"numeric",
     hour:"numeric",minute:"2-digit",timeZoneName:"short"

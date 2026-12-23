@@ -1,5 +1,6 @@
 "use client";
 
+import { realMessage } from "@/lib/advancePlan";
 import { cpuAt } from "@/lib/autopilot";
 import { leagueOrigin } from "@/lib/leagueShare";
 import Link from "next/link";
@@ -2985,11 +2986,11 @@ export default function SeasonRoomPage() {
     setShowAdvanceTimeModal(true);
   }
 
-  // Step 2: actually advances the week, using whatever estimated advance
-  // time (or none, if skipped) came out of the popup.
-  async function confirmAdvanceWeek(nextAdvanceWindow: AdvanceWindow | null) {
+  // Require an advance plan before changing the stage or posting.
+  async function confirmAdvanceWeek(nextAdvanceWindow: AdvanceWindow) {
     if (!seasonData || !season) return;
 
+    if (!realMessage(formatAdvanceWindow(nextAdvanceWindow))) return;
     setShowAdvanceTimeModal(false);
 
     const updated = await updateSeasonData((fresh) => {
@@ -6350,7 +6351,7 @@ export default function SeasonRoomPage() {
           <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
             <h3 className="text-lg font-black">Estimated Advance Time</h3>
             <p className="mt-2 text-sm text-slate-400">
-              Optional — set the anticipated advance window for{" "}
+              Enter a time or custom message for{" "}
               {formatWeekLabel(currentWeek + 1)} so it&apos;s included in the
               Discord post announcing the new week.
             </p>
@@ -6417,14 +6418,6 @@ export default function SeasonRoomPage() {
                 Cancel
               </button>
               <button
-                onClick={() => confirmAdvanceWeek(null)}
-                disabled={isSaving}
-                title="Advance without setting an estimated time"
-                className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 font-bold text-slate-300 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Skip
-              </button>
-              <button
                 onClick={() =>
                   confirmAdvanceWeek({
                     date: advanceModalDate,
@@ -6433,7 +6426,7 @@ export default function SeasonRoomPage() {
                     customText: advanceModalCustomText.trim() || null,
                   })
                 }
-                disabled={isSaving || (!advanceModalDate && !advanceModalCustomText.trim())}
+                disabled={isSaving || (advanceModalCustomText.trim() ? !realMessage(advanceModalCustomText) : !advanceModalDate)}
                 className="rounded-2xl bg-green-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-green-300 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Set &amp; Advance

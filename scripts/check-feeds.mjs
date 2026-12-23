@@ -1,3 +1,5 @@
+import {weeklyText} from "../lib/weeklyText.ts";
+import {weeklyEdition} from "../lib/weeklyEdition.ts";
 import { readInsights } from "../lib/readInsights.ts";
 import { preAdvance } from "../lib/preAdvance.ts";
 import { modelReport, reportSummary } from "../lib/modelReport.ts";
@@ -238,6 +240,13 @@ export async function checkFeeds(room, env) {
       );
       if (!edition) return ["pending"];
       const { card, stories } = edition;
+      const news=buildNews(room,snap,league);
+      const report=weeklyEdition(news,center,null,Number.MAX_SAFE_INTEGER,true,
+        !!center?.tables?.some(t=>t.week===news.week-1));
+      const texts=weeklyText("Week "+news.week, news.season, report,card);
+      console.log("Genesis advance probe plain text",JSON.stringify({
+        sizes:texts.map(t=>t.length),weekly:!!report,recap:!!card
+      }));
       return [
         a.week,
         stories.games.length,

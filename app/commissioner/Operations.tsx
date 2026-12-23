@@ -149,7 +149,7 @@ export function Operations() {
             ))}
             <p>
               Run Pre-Advance Check before moving the league on your console.
-              After the game syncs, run Post Advance Check.
+              Then run Post Advance Check to watch for the new schedule.
             </p>
             <div className="go-actions">
               <a href="#weekly">Weekly tools →</a>

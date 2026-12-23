@@ -31,6 +31,7 @@ export function buildWeeklyPreview(
   snapshot: Snapshot,
   expected: number,
   now = Date.now(),
+  includeNext = false,
 ) {
   const { league, members, schedule, standings } = snapshot;
   const year = room.seasonYear;
@@ -414,6 +415,7 @@ export function buildWeeklyPreview(
       finals: games.length - active,
     },
     details,
+    ...(includeNext && !ahead && ea < 15 ? { lookahead: gamesFor(ea + 1) } : {}),
   };
 }
 function validScore(g: Game) {

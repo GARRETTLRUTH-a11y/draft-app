@@ -111,7 +111,7 @@ export function DynastyPanel({
         {!sample && weekTools && (
           <Link
             className="rounded-xl bg-amber-300 px-4 py-3 text-sm font-black text-slate-950"
-            href="/commissioner"
+            href="/commissioner#weekly"
           >
             Prepare week and review PvPs →
           </Link>

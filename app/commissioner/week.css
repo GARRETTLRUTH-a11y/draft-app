@@ -407,3 +407,26 @@
  .genesis .cc .gd-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  .genesis .cc .gd-modes button{padding:4px;font-size:13px;min-height:44px}
 }
+
+.wp-panel :is(#week-result, #week-games, #week-approval) {
+  scroll-margin-top: 100px;
+}
+.wp-panel .wp-waiting {
+  border-color: #927436;
+}
+.wp-waiting h3, .wp-waiting h4, .wp-waiting details, .wp-panel .wp-controls {
+  margin-block: 14px;
+}
+.wp-waiting .wp-row {
+  border-top: 1px solid var(--wp-border);
+  padding-block: 10px;
+}
+.wp-waiting .wp-row span { color: #94edb5; }
+.wp-panel #week-result .wp-controls button:not(.wp-main) {
+  color: var(--gold);
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-decoration: underline;
+}

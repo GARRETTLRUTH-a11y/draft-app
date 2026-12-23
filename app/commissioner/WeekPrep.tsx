@@ -10,7 +10,8 @@ import {
 } from "@/components/School";
 import Link from "next/link";
 import { RecapPreview } from "@/components/hub/RecapPreview";
-import { useState } from "react";
+import type { Waiting } from "@/lib/postAdvance";
+import { useEffect, useEffectEvent, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import type { WeekReview, Options, Purpose } from "@/lib/weekPrep";
 
@@ -54,6 +55,8 @@ export function WeekPrep({
   preview: boolean;
   onSaved?: () => Promise<unknown>;
 }) {
+  const [waiting, setWaiting] = useState<Waiting>();
+  const [publishing, setPublishing] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [runCount, advanceCount] = useState(0);
   const [purpose, setPurpose] = useState<Purpose>("week");
@@ -68,10 +71,20 @@ export function WeekPrep({
   const dirty =
     review && JSON.stringify(options) !== JSON.stringify(defaults(review));
   const mode = preview ? "Preview" : "Live";
+  const recheck = useEffectEvent(() => {
+    if (waiting && !document.hidden) void run("postAdvance", {}, "week", true);
+  });
+  useEffect(() => {
+    if (!waiting || busy || syncing) return;
+    const timer = window.setInterval(() => recheck(), 60000);
+    return () => window.clearInterval(timer);
+  }, [waiting, busy, syncing]);
+
   async function run(
-    action: "prepare" | "approve",
+    action: "prepare" | "approve" | "postAdvance",
     edits: Options = {},
     nextPurpose: Purpose = purpose,
+    automatic = false,
   ) {
     if (
       syncing ||
@@ -79,8 +92,16 @@ export function WeekPrep({
       (action === "approve" && (!verified || dirty || !review))
     )
       return;
-    if (action === "prepare" && purpose !== nextPurpose) show(undefined);
-    if (action === "prepare" && nextPurpose === "week" && !preview)
+    let focusResult = !automatic;
+    if (action !== "postAdvance") setWaiting(undefined);
+    if (action === "postAdvance" || purpose !== nextPurpose) show(undefined);
+    setPublishing(action === "approve");
+    if (
+      action !== "approve" &&
+      nextPurpose === "week" &&
+      !preview &&
+      !automatic
+    )
       advanceCount((n) => n + 1);
     setPurpose(nextPurpose);
     wait(true);
@@ -98,6 +119,7 @@ export function WeekPrep({
       }
       const response = await fetch("/api/genesis/week", {
         method: "PUT",
+        signal: AbortSignal.timeout(125000),
         cache: "no-store",
         headers: {
           "content-type": "application/json",
@@ -110,10 +132,21 @@ export function WeekPrep({
           revision: action === "approve" ? review?.revision : undefined,
         }),
       });
-      const result = await response.json();
+      const result = await response
+        .json()
+        .catch(() => ({
+          error:
+            "Couldn’t read the server response. Recheck the week before retrying.",
+        }));
       if (response.status === 401) signIn(true);
       if (!response.ok)
         throw Error(result.error || "Check the room and try again.");
+      if (action === "postAdvance" && result.waiting && !preview) {
+        setWaiting(result);
+        return;
+      }
+      focusResult = true;
+      setWaiting(undefined);
       if (
         result.preview !== preview ||
         (result.purpose ?? "week") !== nextPurpose
@@ -131,14 +164,25 @@ export function WeekPrep({
       show(result);
       change(defaults(result));
     } catch (e) {
+      focusResult = true;
+      setWaiting(undefined);
       show(undefined);
       warn(
-        e instanceof Error && !(e instanceof TypeError)
-          ? e.message
-          : "Connection interrupted. Prepare again to confirm the current state.",
+        e instanceof Error && e.name === "TimeoutError"
+          ? "Check timed out. Refresh the week to verify what was saved before retrying."
+          : e instanceof Error && !(e instanceof TypeError)
+            ? e.message
+            : "Connection interrupted. Prepare again to confirm the current state.",
       );
     } finally {
       wait(false);
+      setPublishing(false);
+      if (focusResult)
+        requestAnimationFrame(() =>
+          document
+            .getElementById("week-result")
+            ?.scrollIntoView({ block: "start" }),
+        );
     }
   }
   function edit(next: Options) {
@@ -169,6 +213,7 @@ export function WeekPrep({
           onBusy={(v) => {
             setSyncing(v);
             if (v) {
+              setWaiting(undefined);
               show(undefined);
               done(undefined);
               verify(false);
@@ -183,23 +228,24 @@ export function WeekPrep({
           </div>
           <h2>Week opener</h2>
           <p>
-            Wait for Dynasty to show the new week, then review the RTA check-in
-            post, SportsCenter recap and PvP lines together.
+            {preview
+              ? "Review the synced week in preview."
+              : "Run this as soon as you advance on the console. We’ll watch for the new week and prepare the RTA post, recap and PvP lines. You approve before anything posts."}
           </p>
           <button
+            id="post-advance"
             className="wp-main wp-check"
             type="button"
             disabled={busy || syncing}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Run Post Advance Check? Confirm that you’ve advanced on the console and Dynasty shows the new week. You’ll review the matchups and posts before publishing.",
-                )
-              )
-                void run("prepare", {}, "week");
-            }}
+            onClick={() =>
+              void run(preview ? "prepare" : "postAdvance", {}, "week")
+            }
           >
-            {busy && !linesOnly ? "Checking week…" : "Post Advance Check"}
+            {publishing && !linesOnly
+              ? "Publishing…"
+              : busy && !linesOnly
+                ? "Checking week…"
+                : "Post Advance Check"}
           </button>
         </div>
         <div className="wp-task">
@@ -217,18 +263,101 @@ export function WeekPrep({
           >
             {busy && linesOnly
               ? "Checking matchups…"
-              : "Generate & Post PvP Lines"}
+              : "Review current PvP lines"}
           </button>
         </div>
       </div>
+      {waiting && (
+        <div id="week-result" className="wp-check wp-waiting">
+          <div className="wp-tag" role="status">
+            {busy ? "Checking Dynasty…" : "Waiting for Dynasty sync"} · No
+            changes or Discord posts
+          </div>
+          <h3>
+            {waiting.next
+              ? "Waiting for " + waiting.next
+              : "End of regular season"}{" "}
+            · Dynasty still shows {waiting.from}
+          </h3>
+          <p>
+            Last Dynasty sync {stamp(waiting.syncedAt)} · Checked{" "}
+            {stamp(waiting.checkedAt)}
+          </p>
+          <p>
+            Keep this tab open and visible. We’ll check every minute and show
+            the review when the week changes. Don’t advance the console again.
+          </p>
+          {waiting.missing.length > 0 && (
+            <p>
+              {waiting.from} games without a Dynasty final ·{" "}
+              {waiting.missing.join(", ")}
+            </p>
+          )}
+          {waiting.next && (
+            <>
+              <h4>{waiting.next} · Projected PvP lines</h4>
+              <p>
+                From the season schedule. Matchups and lines will be rechecked
+                before approval.
+              </p>
+              {waiting.issues > 0 && (
+                <p>Some matchups need verification. Projections are on hold.</p>
+              )}
+              {!waiting.matchups.length && (
+                <p>No upcoming PvP games identified yet.</p>
+              )}
+              {waiting.matchups.map((g) => (
+                <div key={g.away + "-" + g.home} className="wp-row">
+                  <b>
+                    {g.away} at {g.home}
+                  </b>
+                  <span>{g.line || "Line pending"}</span>
+                </div>
+              ))}
+              {waiting.cpu.length > 0 && (
+                <details>
+                  <summary>View {waiting.cpu.length} CPU matchups</summary>
+                  {waiting.cpu.map((g) => (
+                    <p key={g}>{g}</p>
+                  ))}
+                </details>
+              )}
+            </>
+          )}
+          <div className="wp-controls">
+            <button
+              type="button"
+              disabled={busy || syncing}
+              className="wp-main"
+              onClick={() => void run("postAdvance", {}, "week")}
+            >
+              Check now
+            </button>
+            <button
+              type="button"
+              disabled={busy || syncing}
+              onClick={() => setWaiting(undefined)}
+            >
+              Stop watching
+            </button>
+            <button
+              type="button"
+              disabled={busy || syncing}
+              onClick={() => void run("prepare", {}, "week")}
+            >
+              Review current {waiting.from}
+            </button>
+          </div>
+        </div>
+      )}
       {error && (
-        <p className="wp-alert" role="alert">
+        <p id="week-result" className="wp-alert" role="alert">
           {error}{" "}
           {login && <Link href="/login?redirect=/commissioner">Sign in →</Link>}
         </p>
       )}
       {receipt && (
-        <div className="wp-receipt" role="status">
+        <div id="week-result" className="wp-receipt" role="status">
           <strong>
             {receipt.label} ·{" "}
             {preview ? "Saved to preview" : "Approved changes applied"}
@@ -261,7 +390,11 @@ export function WeekPrep({
         </div>
       )}
       {review && (
-        <fieldset disabled={busy || syncing} className="wp-body">
+        <fieldset
+          id="week-result"
+          disabled={busy || syncing}
+          className="wp-body"
+        >
           <div className="wp-row">
             <h3>
               {linesOnly ? (
@@ -275,6 +408,31 @@ export function WeekPrep({
             <small>
               {review.year} · Synced {stamp(review.syncedAt)}
             </small>
+          </div>
+          <div className="wp-controls">
+            <b role="status">
+              {review.label} · {review.count} new{" "}
+              {review.count === 1 ? "line" : "lines"} ·{" "}
+              {review.check.include
+                ? "RTA post selected"
+                : "No RTA post selected"}
+            </b>
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("week-games")?.scrollIntoView()
+              }
+            >
+              Review lines ↓
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("week-approval")?.scrollIntoView()
+              }
+            >
+              Approval ↓
+            </button>
           </div>
           {review.previous && <PriorWeek previous={review.previous} />}
           {linesOnly ? (
@@ -398,7 +556,7 @@ export function WeekPrep({
             </div>
           )}
           <div className="wp-row">
-            <h3>Head-to-head</h3>
+            <h3 id="week-games">Head-to-head</h3>
             <small>Play credits · Away team first</small>
           </div>
           {review.games.length === 0 && <p>No confirmed PvPs this week.</p>}
@@ -531,7 +689,7 @@ export function WeekPrep({
               ))}
             </details>
           )}
-          <div className="wp-foot">
+          <div className="wp-foot" id="week-approval">
             {dirty ? (
               <>
                 <p>Update the review to recalculate your changes.</p>
@@ -582,18 +740,22 @@ export function WeekPrep({
                   />{" "}
                   {linesOnly
                     ? "I verified the selected lines and Discord threads."
-                    : "I verified the week, matchups and selected posts."}
+                    : review.move && !preview
+                      ? "I advanced on the console and verified the week, matchups and posts."
+                      : "I verified the week, matchups and selected posts."}
                 </label>
                 <button
-                  className="wp-main"
+                  className="wp-main wp-check"
                   disabled={!verified}
                   onClick={() => run("approve", options)}
                 >
-                  {preview
-                    ? "Approve preview"
-                    : linesOnly
-                      ? "Confirm & Post to Discord"
-                      : "Approve and publish"}
+                  {publishing
+                    ? "Publishing…"
+                    : preview
+                      ? "Approve preview"
+                      : linesOnly
+                        ? "Confirm & Post to Discord"
+                        : "Approve and publish"}
                 </button>
               </>
             )}

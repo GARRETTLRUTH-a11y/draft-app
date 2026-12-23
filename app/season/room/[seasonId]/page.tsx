@@ -4666,6 +4666,11 @@ export default function SeasonRoomPage() {
                 <span className="text-sm font-semibold text-slate-400">
                   {effectiveReadyCount}/{players.length} accounted for
                 </span>
+                {genesis && weekTools && currentWeek >= 0 && currentWeek < 16 ? (
+                  <Link href="/commissioner#weekly" className="rounded-2xl bg-green-400 px-5 py-3 font-bold text-slate-950 hover:bg-green-300">
+                    Post Advance Check →
+                  </Link>
+                ) : (
                 <button
                   onClick={beginAdvanceWeek}
                   disabled={isSaving || players.length === 0}
@@ -4673,6 +4678,7 @@ export default function SeasonRoomPage() {
                 >
                   Advance to {formatWeekLabel(currentWeek + 1)}
                 </button>
+                )}
 
                 <div className="flex max-w-full flex-wrap items-center gap-2">
                   <select

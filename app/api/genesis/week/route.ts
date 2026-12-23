@@ -1,3 +1,4 @@
+import { waitingForAdvance } from "@/lib/postAdvance";
 import { audit } from "@/lib/opsJournal";
 import { preAdvance } from "@/lib/preAdvance";
 import { buildNews } from "@/lib/newsroom";
@@ -26,7 +27,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "prepare" | "approve" | "syncCurrent";
+  action: "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -95,8 +96,14 @@ async function prepare(
     }
     return reply(data);
   }
+  const opening =
+    input.action === "postAdvance" ? await snapshotFrom(source, true) : null;
+  if (opening) {
+    const waiting = waitingForAdvance(room, opening, league);
+    if (waiting) return reply(waiting);
+  }
   const [snap, bot, state, pauses, recruiting] = await Promise.all([
-    snapshotFrom(source, true),
+    opening ?? snapshotFrom(source, true),
     checkBot(),
     save ? null : readOperations(scope),
     save
@@ -167,7 +174,7 @@ async function prepare(
     plan.data.blockers.push(
       "Resume paused weekly, picks or sportsbook controls before approving.",
     );
-  if (input.action === "prepare") return reply(plan.data);
+  if (input.action !== "approve") return reply(plan.data);
   if (input.revision !== plan.data.revision)
     return reply(
       {
@@ -295,7 +302,14 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["prepare", "approve", "syncCurrent"].includes(input.action) ||
+    !["prepare", "approve", "postAdvance", "syncCurrent"].includes(
+      input.action,
+    ) ||
+    (input.action === "postAdvance" &&
+      (isGenesisPreview() ||
+        input.purpose !== "week" ||
+        input.revision !== undefined ||
+        Object.keys(input.options ?? {}).length > 0)) ||
     (input.purpose !== undefined &&
       input.purpose !== "week" &&
       input.purpose !== "lines")

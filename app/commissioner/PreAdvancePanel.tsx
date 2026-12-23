@@ -237,8 +237,7 @@ export function PreAdvancePanel({
           <Breakdown s={data} />
           <Lines week={data.stage - 1} lines={data.lines} />
           <p>
-            Once you’ve reviewed the results, advance on the console. Wait for
-            Dynasty to show the next week, then choose <b>Post Advance Check</b>{" "}
+            Once you’ve reviewed the results, advance on the console. Then choose <b>Post Advance Check</b>{" "}
             below.
           </p>
         </div>

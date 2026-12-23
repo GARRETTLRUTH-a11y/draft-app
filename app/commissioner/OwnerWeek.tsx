@@ -168,7 +168,7 @@ export function OwnerWeek() {
                 <a href="/history#coach-graveyard">Coach Graveyard</a>
                 <a href="#rulings">Disconnect / Commissioner ruling</a>
                 <a href="#rta">Extensions &amp; Discord</a>
-                <a href={room + "#matchup-form"}>Lines & threads</a>
+                <a href="#post-advance">Week opener &amp; lines</a>
               </div>
             </div>
             <a

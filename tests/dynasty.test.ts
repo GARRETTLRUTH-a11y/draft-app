@@ -3878,3 +3878,43 @@ test("Week 3 metadata migration is exact, idempotent, orientation independent an
     );
   }
 });
+
+import { waitingForAdvance } from "../lib/postAdvance";
+test("Post Advance Check shows Colorado as a projection while the active period is Cincinnati", () => {
+  const f = indexedCalendar();
+  const c = seasonCalendar(f.league, f.members, f.schedule);
+  const snap = {
+    schedule: f.schedule,
+    league: c.league,
+    members: c.members,
+    standings: { ...f.standings, period: c.period(f.standings.period) },
+  };
+  const before = structuredClone(snap);
+  const pending = waitingForAdvance(f.room, snap, 4242, Date.parse(stamp));
+  assert.equal(pending?.from, "Week 3");
+  assert.equal(pending?.next, "Week 4");
+  assert.deepEqual(pending?.cpu, ["Baylor at Colorado"]);
+  assert.ok(pending && !("revision" in pending) && !("jobs" in pending));
+  assert.deepEqual(snap, before);
+  f.league.data.season_text = f.league.data.current_period!.season_text =
+    f.members.period.season_text = "2029 Wk 5";
+  f.members.data[0].opponent = "Colorado";
+  const updated = seasonCalendar(f.league, f.members, f.schedule);
+  assert.equal(waitingForAdvance(f.room, { ...snap, league:updated.league, members:updated.members }, 4242, Date.parse(stamp)), null);
+});
+test("Post Advance Check projects only next week's PvPs and never changes existing picks", () => {
+  const { room, snap, league, now } = opener();
+  snap.schedule.data.push({
+    ...snap.schedule.data[0],
+    key: 999,
+    week: 1,
+    displayed_week: "Week 1",
+  });
+  const before = structuredClone(room);
+  const pending = waitingForAdvance(room, snap, league, now);
+  assert.equal(pending?.matchups.length, 1);
+  assert.ok(pending?.matchups[0].line);
+  assert.deepEqual(room, before);
+  room.currentWeek = 0;
+  assert.equal(waitingForAdvance(room, snap, league, now), null);
+});

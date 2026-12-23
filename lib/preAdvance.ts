@@ -32,6 +32,20 @@ export function ungraded(room: SeasonData) {
     )
     .map((g) => g.awayTeam + " at " + g.homeTeam);
 }
+export class AdvancedPeriod extends ReviewError {
+  constructor(
+    readonly label: string,
+    readonly distance: number,
+  ) {
+    super(
+      "Dynasty is already on " +
+        label +
+        (distance === 1
+          ? ". Use Post Advance Check. The previous RTA and ratings have been left alone."
+          : ". Reconcile the missing weeks before opening a new one."),
+    );
+  }
+}
 export function preAdvance(
   room: SeasonData,
   snap: Snapshot,
@@ -40,12 +54,7 @@ export function preAdvance(
   now = Date.now(),
 ) {
   const { review, details: d } = buildWeeklyPreview(room, snap, league, now);
-  if (d.ahead)
-    throw new ReviewError(
-      "Dynasty is already on " +
-        review.week.label +
-        ". Use Post Advance Check. The previous RTA and ratings have been left alone.",
-    );
+  if (d.ahead) throw new AdvancedPeriod(review.week.label, d.ahead);
   const { year, stage, label, syncedAt } = review.week;
   const week = stage - 1;
   const age = now - Date.parse(syncedAt);

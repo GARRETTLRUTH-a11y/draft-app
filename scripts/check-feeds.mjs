@@ -27,14 +27,9 @@ export async function checkFeeds(room, env) {
   const source = await connectDynasty(league, env.DYNASTY_API_KEY.trim());
   const snap = await snapshotFrom(source, true);
 
-  const baylor = snap.members.data.find(m=>m.team_name==="Baylor");
   console.log("Genesis advance probe calendar", JSON.stringify({
-    raw:source.league.data.season_text,display:snap.league.data.season_text,
-    syncedAt:snap.league.data.last_sync_at,
-    coloradoCurrent:/colorado/i.test(baylor?.opponent || ""),
-    baylor:snap.schedule.data.filter(g=>[g.home.team,g.away.team].includes("Baylor") &&
-      [room.currentWeek-1,room.currentWeek].includes(weekNumber(g.displayed_week,room.seasonYear))
-    ).map(g=>[g.displayed_week,g.away.team,g.home.team,g.played])
+    raw: source.league.data.season_text, display: snap.league.data.season_text,
+    syncedAt: snap.league.data.last_sync_at
   }));
   const check = async (name, fn) => {
     try {

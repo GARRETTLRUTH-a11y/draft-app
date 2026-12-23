@@ -3918,3 +3918,14 @@ test("Post Advance Check projects only next week's PvPs and never changes existi
   room.currentWeek = 0;
   assert.equal(waitingForAdvance(room, snap, league, now), null);
 });
+import { statusCheck } from "../lib/leagueOps";
+test("Operations points to post-advance approval when Dynasty is ahead without arming ready alerts", () => {
+  const {room, snap, league, now} = opener();
+  room.currentWeek = 0;
+  const status = statusCheck(room, snap, league, now);
+  assert.equal(status.advancedTo, "Week 0");
+  assert.equal(status.ready, false);
+  assert.equal(status.valid, false);
+  assert.deepEqual(status.gameReady, []);
+  assert.match(status.issues.join(" "), /Post Advance Check/);
+});

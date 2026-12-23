@@ -261,6 +261,7 @@ async function handle(request: Request, write: boolean) {
       canArchive,
       archives: files.data?.map((f) => f.name) ?? null,
       valid: status.valid,
+      advancedTo: status.advancedTo,
       ready: status.ready,
       summary: status.summary,
       issues: status.issues,

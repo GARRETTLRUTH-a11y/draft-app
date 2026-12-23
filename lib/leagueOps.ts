@@ -1,6 +1,6 @@
 import { cpuAt, cpuMatch } from "./autopilot";
 import { teamKey, weekNumber } from "./dynasty";
-import { preAdvance } from "./preAdvance";
+import { AdvancedPeriod, preAdvance } from "./preAdvance";
 import { groups } from "./rtaActions";
 import { pendingRuling } from "./rulings";
 import { lineWeek } from "./modelReport";
@@ -142,6 +142,7 @@ export function statusCheck(
       !issues.length;
     return {
       valid,
+      advancedTo: null,
       ready,
       issues: [...new Set([...issues, ...d.alerts])],
       summary: {
@@ -155,12 +156,18 @@ export function statusCheck(
       gameReady: valid ? gameReady : [],
       autoIds,
     };
-  } catch {
+  } catch (error) {
     return {
+      advancedTo:
+        error instanceof AdvancedPeriod && error.distance === 1
+          ? error.label
+          : null,
       valid: false,
       ready: false,
       issues: [
-        "Cannot verify the current Dynasty week. Check sync and Post Advance Check.",
+        error instanceof AdvancedPeriod
+          ? error.message
+          : "Cannot verify the current Dynasty week. Check sync and Post Advance Check.",
         ...issues,
       ],
       summary: null,

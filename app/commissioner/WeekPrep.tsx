@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { RecapPreview } from "@/components/hub/RecapPreview";
 import type { Waiting } from "@/lib/postAdvance";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import type { WeekReview, Options, Purpose } from "@/lib/weekPrep";
 
@@ -27,6 +27,7 @@ const stamp = (s: string) =>
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "America/New_York",
     timeZoneName: "short",
   });
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
@@ -55,6 +56,7 @@ export function WeekPrep({
   preview: boolean;
   onSaved?: () => Promise<unknown>;
 }) {
+  const [retry, setRetry] = useState(false);
   const [waiting, setWaiting] = useState<Waiting>();
   const [publishing, setPublishing] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -65,6 +67,7 @@ export function WeekPrep({
   const [options, change] = useState<Options>({});
   const [verified, verify] = useState(false);
   const [receipt, done] = useState<Receipt>();
+  const inFlight = useRef(false);
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const [login, signIn] = useState(false);
@@ -87,11 +90,14 @@ export function WeekPrep({
     automatic = false,
   ) {
     if (
+      inFlight.current ||
       syncing ||
       busy ||
       (action === "approve" && (!verified || dirty || !review))
     )
       return;
+    inFlight.current = true;
+    setRetry(false);
     let focusResult = !automatic;
     if (action !== "postAdvance") setWaiting(undefined);
     if (action === "postAdvance" || purpose !== nextPurpose) show(undefined);
@@ -132,12 +138,18 @@ export function WeekPrep({
           revision: action === "approve" ? review?.revision : undefined,
         }),
       });
-      const result = await response
-        .json()
-        .catch(() => ({
-          error:
-            "Couldn’t read the server response. Recheck the week before retrying.",
-        }));
+      const result = await response.json().catch(() => ({
+        error:
+          "Couldn’t read the server response. Recheck the week before retrying.",
+      }));
+      if (
+        action === "postAdvance" &&
+        waiting &&
+        (response.status >= 500 || response.status === 429)
+      ) {
+        setRetry(true);
+        return;
+      }
       if (response.status === 401) signIn(true);
       if (!response.ok)
         throw Error(result.error || "Check the room and try again.");
@@ -164,6 +176,15 @@ export function WeekPrep({
       show(result);
       change(defaults(result));
     } catch (e) {
+      if (
+        action === "postAdvance" &&
+        waiting &&
+        (e instanceof TypeError ||
+          (e instanceof Error && e.name === "TimeoutError"))
+      ) {
+        setRetry(true);
+        return;
+      }
       focusResult = true;
       setWaiting(undefined);
       show(undefined);
@@ -175,6 +196,7 @@ export function WeekPrep({
             : "Connection interrupted. Prepare again to confirm the current state.",
       );
     } finally {
+      inFlight.current = false;
       wait(false);
       setPublishing(false);
       if (focusResult)
@@ -273,6 +295,12 @@ export function WeekPrep({
             {busy ? "Checking Dynasty…" : "Waiting for Dynasty sync"} · No
             changes or Discord posts
           </div>
+          {retry && (
+            <p role="alert">
+              Couldn’t reach Dynasty. Showing the last successful check.
+              Retrying in one minute.
+            </p>
+          )}
           <h3>
             {waiting.next
               ? "Waiting for " + waiting.next

@@ -127,7 +127,7 @@ export async function verifyMembers(env) {
         periodLabel:stage===room.currentWeek?room.periodLabel:null
       },bot);
       const pending = waitingForAdvance(room,snap,Number(env.GENESIS_LEAGUE_ID));
-      if (pending) console.log("Genesis advance probe next",JSON.stringify({games:pending.matchups,missing:pending.missing,issues:pending.issues}));
+      if (pending) console.log("Genesis advance probe next",JSON.stringify({pvp:pending.matchups.length,missing:pending.missing.length,issues:pending.issues}));
       const {data,stage:planned}=prepareWeek({room,league:Number(env.GENESIS_LEAGUE_ID),snap,bot,prompt});
       transitionVerified=week.nextWeek && data.move && planned===room.currentWeek+1 &&
         data.label===week.dynasty && data.year===room.seasonYear && week.syncedAt===data.syncedAt;

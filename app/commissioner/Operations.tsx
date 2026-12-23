@@ -121,14 +121,17 @@ export function Operations() {
         <>
           <article className={"go-brief " + (d.ready ? "go-ok" : "")}>
             <small>
-              Advance assistant · {summary?.label || "Sync required"}
+              Advance assistant ·{" "}
+              {d.advancedTo || summary?.label || "Sync required"}
             </small>
             <h3>
-              {d.ready
-                ? "Ready for your review"
-                : d.valid
-                  ? "Before you advance"
-                  : "Verify Dynasty sync"}
+              {d.advancedTo
+                ? "Console week detected"
+                : d.ready
+                  ? "Ready for your review"
+                  : d.valid
+                    ? "Before you advance"
+                    : "Verify Dynasty sync"}
             </h3>
             {summary && (
               <div className="go-counts">
@@ -147,12 +150,18 @@ export function Operations() {
             {d.issues.map((x) => (
               <p key={x}>{x}</p>
             ))}
-            <p>
-              Run Pre-Advance Check before moving the league on your console.
-              Then run Post Advance Check to watch for the new schedule.
-            </p>
+            {!d.advancedTo && (
+              <p>
+                Run Pre-Advance Check before moving the league on your console.
+                Then run Post Advance Check to watch for the new schedule.
+              </p>
+            )}
             <div className="go-actions">
-              <a href="#weekly">Weekly tools →</a>
+              <a href="#weekly">
+                {d.advancedTo
+                  ? "Review " + d.advancedTo + " opener & lines →"
+                  : "Weekly tools →"}
+              </a>
               <a href="#rta">RTA</a>
               <a href="#rulings">Rulings</a>
             </div>

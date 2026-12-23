@@ -341,3 +341,13 @@ test("Only the existing owner can open week tools. Members cannot approve, and n
     process.env = env;
   }
 });
+
+import { rosterLinkStatus } from "../lib/coachAccess";
+test("The full account audit distinguishes website claims, Discord OAuth and bot pairing without returning IDs", () => {
+  assert.deepEqual(rosterLinkStatus(room, links), [
+    {team:"Baylor",coach:"C",source:"Discord sign-in"},
+    {team:"LSU",coach:"A",source:"Bot link"},
+    {team:"SMU",coach:"B",source:"Season only"},
+  ]);
+  assert.equal(rosterLinkStatus(room, links.slice(1))[1].source, "Check website claim");
+});

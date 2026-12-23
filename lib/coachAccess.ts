@@ -209,3 +209,23 @@ export async function discordAudit(
     };
   });
 }
+
+// For the commissioner's full roster. A website claim, Supabase Discord
+// sign-in and an explicit bot pairing are three different checks.
+export function rosterLinkStatus(
+  room: SeasonData,
+  links: Awaited<ReturnType<typeof rosterLinks>>,
+) {
+  return room.players
+    .map((p) => {
+      const matches = links.filter((l) => l.player === p.id);
+      const link = matches.length === 1 ? matches[0] : undefined;
+      const source = !link
+        ? "Check website claim"
+        : link.discord && links.filter((l) => l.code === link.code).length !== 1
+          ? "Check account"
+          : link.source;
+      return { team: p.team || "Unassigned", coach: p.name, source };
+    })
+    .sort((a, b) => a.team.localeCompare(b.team));
+}

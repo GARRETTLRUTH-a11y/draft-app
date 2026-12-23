@@ -20,6 +20,9 @@ type Desk = Omit<ReturnType<typeof statusCheck>, "gameReady" | "autoIds"> & {
   canArchive: boolean;
   archives: string[] | null;
   bot: null | { events: boolean; endpoint: boolean };
+  accounts: ReturnType<
+    typeof import("@/lib/coachAccess").rosterLinkStatus
+  > | null;
   lookup: boolean;
   linked: boolean;
   alarm: string;
@@ -165,6 +168,62 @@ export function Operations() {
               <a href="#rta">RTA</a>
               <a href="#rulings">Rulings</a>
             </div>
+          </article>
+          <article className="go-brief">
+            <small>All coaches · Independent of RTA status</small>
+            <h3>Website &amp; Discord links</h3>
+            {!d.accounts ? (
+              <p>Couldn’t verify accounts. Refresh to try again.</p>
+            ) : (
+              <>
+                <div className="go-counts">
+                  <b>
+                    {
+                      d.accounts.filter(
+                        (r) => r.source !== "Check website claim",
+                      ).length
+                    }
+                    /{d.accounts.length} website claims
+                  </b>
+                  <b>
+                    {d.accounts.filter((r) => r.source === "Bot link").length}{" "}
+                    bot links
+                  </b>
+                  <b>
+                    {
+                      d.accounts.filter((r) => r.source === "Discord sign-in")
+                        .length
+                    }{" "}
+                    Discord sign-ins only
+                  </b>
+                </div>
+                {d.accounts.every((r) => r.source === "Bot link") ? (
+                  <p>All coaches have linked the bot.</p>
+                ) : (
+                  <>
+                    <p>
+                      Coaches without a bot link can run <strong>/link</strong>{" "}
+                      in Discord while signed into their existing team account.
+                    </p>
+                    {d.accounts
+                      .filter((r) => r.source !== "Bot link")
+                      .map((r) => (
+                        <p key={r.team}>
+                          <strong>
+                            {r.team} · {r.coach}
+                          </strong>{" "}
+                          —{" "}
+                          {r.source === "Season only"
+                            ? "Website only"
+                            : r.source === "Discord sign-in"
+                              ? "Discord sign-in only"
+                              : r.source}
+                        </p>
+                      ))}
+                  </>
+                )}
+              </>
+            )}
           </article>
           <div className="go-grid">
             <article>

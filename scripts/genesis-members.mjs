@@ -23,7 +23,7 @@ import {
   memberRosterChecks,
 } from "../lib/launchRoster.ts";
 import { compareWeek } from "../lib/launchReview.ts";
-import { rosterLinks } from "../lib/coachAccess.ts";
+import { rosterLinkStatus, rosterLinks } from "../lib/coachAccess.ts";
 import { loadBoard } from "../lib/roomDraft.ts";
 import { thisWeek } from "../lib/playerWeek.ts";
 import { blank } from "../lib/roomPreview.ts";
@@ -103,6 +103,13 @@ export async function verifyMembers(env) {
   if (!bot?.endpoint || rows.some((r) => r.mapping !== "Original room"))
     errors.push("Check the existing Discord app, endpoint and team roles");
   const roster = memberRosterChecks(rows);
+  const audit = rosterLinkStatus(room,links);
+  console.log("Genesis member account coverage", JSON.stringify({
+    total:audit.length,bot:roster.direct,
+    discordSignIn:audit.filter(r=>r.source==="Discord sign-in").map(r=>r.team),
+    websiteOnly:audit.filter(r=>r.source==="Season only").map(r=>r.team),
+    needsReview:audit.filter(r=>r.source.startsWith("Check")).map(r=>r.team)
+  }));
   if (roster.invalid || links.length !== room.players.length)
     errors.push(
       "Check original season memberships and unique account mappings",

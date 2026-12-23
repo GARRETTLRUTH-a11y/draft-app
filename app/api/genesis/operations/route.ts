@@ -1,3 +1,4 @@
+import { rosterLinks, rosterLinkStatus } from "@/lib/coachAccess";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { connectDynasty, snapshotFrom } from "@/lib/readDynasty";
@@ -229,7 +230,7 @@ async function handle(request: Request, write: boolean) {
       }
       return changed();
     }
-    const [activity, history, bot, files] = await Promise.all([
+    const [activity, history, bot, files, accounts] = await Promise.all([
       latest<Entry[]>(db, "journal-" + year),
       latest<Observations>(db, "observations-" + year),
       checkBot().catch(() => null),
@@ -237,6 +238,9 @@ async function handle(request: Request, write: boolean) {
         sortBy: { column: "name", order: "desc" },
         limit: 100,
       }),
+      rosterLinks(db, genesisRoom, room)
+        .then((links) => rosterLinkStatus(room, links))
+        .catch(() => null),
     ]);
     const events = (room.coachEvents || [])
       .filter((c) => c.year === year)
@@ -267,6 +271,7 @@ async function handle(request: Request, write: boolean) {
       issues: status.issues,
       at: snap?.league.data.last_sync_at,
       bot: bot ? { events: bot.messageContent, endpoint: bot.endpoint } : null,
+      accounts,
       lookup: !!links,
       linked: !!links?.owner,
       alarm: alarm.value?.state || "off",

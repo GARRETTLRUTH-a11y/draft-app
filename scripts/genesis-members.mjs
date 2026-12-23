@@ -1,3 +1,6 @@
+import {prepareWeek} from "../lib/weekPrep.ts";
+import {promptStatus} from "../lib/rtaPrompt.ts";
+import {weekNumber,ReviewError} from "../lib/dynasty.ts";
 import {prepareVault} from "../lib/genesisStore.ts";
 import { importHistory,preserveFiles } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
@@ -112,6 +115,29 @@ export async function verifyMembers(env) {
       draft: board.source,
     }),
   );
+  // A console advance legitimately puts Dynasty one stage ahead of the room.
+  // Run the actual planner without a save or send callback before release.
+  let transitionVerified = false;
+  if (snap) {
+    try {
+      const stage = weekNumber(snap.league.data.season_text, room.seasonYear) + 1;
+      const prompt = await promptStatus(genesisRoom,{
+        seasonYear:room.seasonYear,currentWeek:stage,
+        periodLabel:stage===room.currentWeek?room.periodLabel:null
+      },bot);
+      const {data,stage:planned}=prepareWeek({room,league:Number(env.GENESIS_LEAGUE_ID),snap,bot,prompt});
+      transitionVerified=week.nextWeek && data.move && planned===room.currentWeek+1 &&
+        data.label===week.dynasty && data.year===room.seasonYear && week.syncedAt===data.syncedAt;
+      console.log("Genesis advance probe", JSON.stringify({
+        from:data.from,to:data.label,move:data.move,checkIn:data.check.include,
+        alreadyPosted:data.check.seen,canPrompt:data.check.canPrompt,
+        lines:data.count,pvp:data.games.length,finals:data.games.filter(g=>g.state?.startsWith("Final")).length,
+        blockers:data.blockers.map(b=>b.split(" · ")[1]||b.split(" for ")[0]),previousPending:data.previous?.pending.length
+      }));
+    } catch (e) {
+      console.warn("Genesis advance probe failed",e instanceof ReviewError?e.message:e.name);
+    }
+  }
   const games = (room.genesisPicks?.matchups || []).filter((m) =>
     thisWeek(room, m),
   );
@@ -139,7 +165,7 @@ export async function verifyMembers(env) {
   );
   if (board.source !== "Original draft")
     errors.push("Review the original draft");
-  if (!week.verified || !week.aligned || !week.fresh)
+  if (!week.verified || (!week.aligned && !transitionVerified) || !week.fresh)
     errors.push("Refresh Dynasty and align the original room");
   if (errors.length) throw Error(errors.join(". "));
   console.log(

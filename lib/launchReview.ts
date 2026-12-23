@@ -34,6 +34,7 @@ export async function compareWeek(
     changed: details.changed,
     matched: details.matched,
     aligned: details.ahead === 0,
+    nextWeek: details.ahead === 1,
     verified: details.verified,
     syncedAt: review.week.syncedAt,
     fresh: age >= -60000 && age <= 3600000,

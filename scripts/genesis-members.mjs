@@ -1,3 +1,4 @@
+import {discoverWeekChannels} from "../lib/discordWeekChannels.ts";
 import {waitingForAdvance} from "../lib/postAdvance.ts";
 import {prepareWeek} from "../lib/weekPrep.ts";
 import {promptStatus} from "../lib/rtaPrompt.ts";
@@ -85,6 +86,13 @@ export async function verifyMembers(env) {
       apiKey: env.DYNASTY_API_KEY.trim(),
     }),
   ]);
+  if (bot?.guildId) {
+    const routes=await discoverWeekChannels(bot.guildId,env.DISCORD_BOT_TOKEN);
+    console.log("Genesis Discord routes", JSON.stringify({
+      advance:!!routes.advance,weekly:!!routes.weekly,
+      configured:routes.advance===env.DISCORD_CHANNEL_ID.trim()?"advance-time":routes.weekly===env.DISCORD_CHANNEL_ID.trim()?"weekly-preview":"other"
+    }));
+  }
   const { rows } = launchRoster(
     room,
     blank(room.seasonYear, room.currentWeek),

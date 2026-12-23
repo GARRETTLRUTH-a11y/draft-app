@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "test": "node --import tsx --test tests/*.test.ts",
-    "prebuild": "node --import tsx scripts/genesis-check.mjs",
+    "predev": "node scripts/ocr-assets.mjs",
+    "prebuild": "node scripts/ocr-assets.mjs && node --import tsx scripts/genesis-check.mjs",
     "build": "next build",
     "postbuild": "node --import tsx scripts/genesis-command.mjs",
     "start": "next start",

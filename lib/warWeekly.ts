@@ -14,6 +14,25 @@ export function privatePath(league: number, owner: string, year: number) {
 // Reports are siblings of the numbered note log, never part of the shared season.
 export const reportPath = (path: string, week: number) =>
   path + "-plans/" + week;
+import { updateLog, recordClass, freshmen } from "./scoutLog";
+import { evaluate } from "./scoutModel";
+import type { WarData } from "./warRoom";
+export async function syncClass(
+  db: ReturnType<typeof adminDB>,
+  league: number,
+  owner: string,
+  d: WarData,
+  rows = assess(d),
+) {
+  if (d.stale) return;
+  const path = (year: number) => privatePath(league, owner, year);
+  const sc = evaluate(rows, d);
+  d.archive = await recordClass(db, path(d.year), (old) =>
+    updateLog(old, sc, d),
+  );
+  if (d.freshmen?.length)
+    await recordClass(db, path(d.year - 1), (old) => freshmen(old, d.freshmen));
+}
 export async function generateWarWeek() {
   if (!weeklyRelease()) return;
   const db = adminDB();
@@ -33,7 +52,10 @@ export async function generateWarWeek() {
   const league = Number(process.env.GENESIS_LEAGUE_ID);
   const path = privatePath(league, row.user_id, room.seasonYear);
   const plans = reportPath(path, room.currentWeek);
-  if ((await latest<SnapshotPlan>(db, plans)).value) return { saved: true };
+  const planned = (await latest<SnapshotPlan>(db, plans)).value;
+  // One class sync per period, including the first signing window.
+  const marker = plans + "-scout";
+  if ((await latest(db, marker)).value) return { saved: true };
   const saved = await latest<Notes>(db, path);
   const data = await readWar(
     await connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
@@ -49,8 +71,17 @@ export async function generateWarWeek() {
         (room.periodLabel || formatWeekLabel(room.currentWeek))
           .trim()
           .toLowerCase();
-  if (data.stale || !data.rows.length || !aligned) return;
+  if (data.stale || !aligned) return;
   const rated = assess(data);
+  await syncClass(db, league, row.user_id, data, rated);
+  if (planned || !rated.length) {
+    await append(db, marker, 0, { period: data.period });
+    return {
+      saved: true,
+      rows: rated.length,
+      three: rated.filter((r) => r.stars === 3).length,
+    };
+  }
   const plan: SnapshotPlan = {
     period: data.period,
     label: data.label,
@@ -62,6 +93,7 @@ export async function generateWarWeek() {
   const stored = (await latest<SnapshotPlan>(db, plans)).value;
   if (stored?.period !== data.period || !Array.isArray(stored.actions))
     throw Error("Private report delayed");
+  await append(db, marker, 0, { period: data.period });
   return {
     saved: true,
     week: data.label,

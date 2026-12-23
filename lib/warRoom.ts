@@ -1,3 +1,4 @@
+import { validCard, type Card } from "./scoutCard";
 import type { Intel, SnapshotPlan } from "./warIntel";
 import type { Recruit, RecruitsResponse, LeagueResponse } from "cfb27-dynasty";
 import { teamKey } from "./dynasty";
@@ -17,6 +18,7 @@ export const regions = [
   ["South Georgia", "GA", 1],
 ] as const;
 export type Notes = {
+  cards?: Record<number, Card>;
   pins: number[];
   offers: Record<
     number,
@@ -32,6 +34,7 @@ export const blankNotes = (): Notes => ({
   tiers: {},
 });
 export type Change =
+  | { kind: "scout"; id: number; value: Card }
   | { kind: "pin"; id: number; value: boolean }
   | {
       kind: "offer";
@@ -78,6 +81,8 @@ export function changeNotes(
     return { ...notes, towns };
   }
   if (!Number.isSafeInteger(edit.id) || edit.id < 0) return null;
+  if (edit.kind === "scout" && validCard(edit.value))
+    return { ...notes, cards: { ...notes.cards, [edit.id]: edit.value } };
   if (edit.kind === "pin" && typeof edit.value === "boolean") {
     const pins = notes.pins.filter((id) => id !== edit.id);
     if (edit.value) pins.push(edit.id);
@@ -128,6 +133,9 @@ function prospect(r: Recruit) {
     name: r.name || [r.first_name, r.last_name].join(" "),
     pos: r.position,
     stars: r.stars,
+    height: r.height,
+    weight: r.weight,
+    yearType: r.class,
     rank: r.national_rank > 0 ? r.national_rank : null,
     positionRank: r.position_rank,
     home,
@@ -149,6 +157,7 @@ export function nationalBoard(
   league: LeagueResponse,
   board: RecruitsResponse,
   year: number,
+  includeThree = false,
 ) {
   const current = league.data.current_period;
   if (
@@ -168,12 +177,17 @@ export function nationalBoard(
         !r.signed &&
         !r.school &&
         !/^(verbal|committed|signed)$/i.test(r.stage?.trim()) &&
-        [4, 5].includes(r.stars),
+        ([4, 5].includes(r.stars) || (includeThree && r.stars === 3)),
     )
     .map(prospect);
 }
 export type WarData = {
   intel?: Intel;
+  schoolGrades?: Record<string, string>;
+  signedResults?: Record<number, { name: string; school: string; dev: string }>;
+  freshmen?: { name: string; pos: string; ovr: number; dev: string }[];
+  archive?: import("./scoutLog").Log;
+
   snapshot?: SnapshotPlan;
   rows: ReturnType<typeof nationalBoard>;
   year: number;

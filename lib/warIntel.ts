@@ -191,6 +191,13 @@ const limit = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 export function assess(d: WarData) {
   const rows = d.rows.map((r) => target(r, d));
+  const pools = new Map<string, Target[]>();
+  const key = (r: Target) => r.stars + ":" + group(r.pos);
+  for (const r of rows) {
+    const k = key(r);
+    if (!pools.has(k)) pools.set(k, []);
+    pools.get(k)!.push(r);
+  }
   const intel = d.intel;
   const users = new Set(intel?.users || []);
   return rows
@@ -213,7 +220,7 @@ export function assess(d: WarData) {
         .filter((x) => x >= 0);
       const edge =
         ours >= 0 && others.length ? ours - Math.max(...others) : null;
-      const value = nilValue(r, rows);
+      const value = nilValue(r, pools.get(key(r))!);
       const favorable = !!pitch && ours >= 7 && (edge === null || edge >= 0);
       const reachable = !!r.baylor || r.open === true;
       const slipping =

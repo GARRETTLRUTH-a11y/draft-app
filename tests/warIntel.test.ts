@@ -274,3 +274,136 @@ test("Feed joins honor the calendar and exclude autopilot opponents, late roster
     true,
   );
 });
+
+import { evaluate, visit, suggest, nilEstimate, sell } from "../lib/scoutModel";
+import { parseCard, validCard, emptyCard } from "../lib/scoutCard";
+import { updateLog, freshmen } from "../lib/scoutLog";
+function three(): WarData {
+  const d: WarData = board();
+  d.rows = nationalBoard(
+    league,
+    feed(
+      ...Array.from({ length: 10 }, (_, i) => ({
+        stars: 3,
+        class: "HS",
+        position: "CB",
+        archetype: "Boundary",
+        height: i === 0 ? 79 : 72,
+        national_rank: 550 + i * 20,
+        top_schools: [school("Baylor", 90, 6), school("Texas", 65, 0)],
+      })),
+      { stars: 4, class: "HS", national_rank: 33 },
+      { stars: 3, transfer: true },
+    ),
+    2029,
+    true,
+  );
+  return d;
+}
+test("Scout rankings separate player signals from race, costs and national rank", () => {
+  const d = three();
+  const before = evaluate(assess(d), d);
+  assert.equal(before.length, 11);
+  assert.equal(before.filter((r) => r.watch).length, 1);
+  const first = before.find((r) => r.id === 1)!;
+  assert.ok(first.overlooked && first.instant && !first.ready);
+  assert.ok(first.flags.includes("Top 10% height"));
+  assert.equal(
+    new Set(before.filter((r) => r.stars === 3).map((r) => r.talent)).size,
+    1,
+  );
+  d.notes.cards = {
+    1: {
+      ...emptyCard(),
+      pt: "A",
+      tag: "Gem",
+      ratings: { SPD: 90 },
+      offer: "First offer available",
+      bid: 50,
+    },
+    2: { ...emptyCard(), pt: "C" },
+    3: { ...emptyCard(), hours: 90 },
+  };
+  const after = evaluate(assess(d), d);
+  const improved = after.find((r) => r.id === 1)!;
+  assert.ok(
+    improved.ready &&
+      improved.talent > first.talent &&
+      improved.comparison === 10,
+  );
+  assert.ok(improved.flags.some((v) => v.includes("exceeds base")));
+  assert.equal(improved.acquisition, first.acquisition);
+  const expensive = after.find((r) => r.id === 3)!;
+  assert.equal(expensive.talent, first.talent);
+  assert.ok(expensive.valueScore < first.valueScore);
+  assert.equal(
+    evaluate(assess(d), { ...d, stale: true }).some((r) => r.instant),
+    false,
+  );
+});
+test("Stage cutoff uses the moving third rival and visit costs respect the position threshold", () => {
+  const d = board(
+    {
+      stage: "Top 5",
+      top_schools: [
+        school("Texas", 150, 7),
+        school("LSU", 120, 5),
+        school("Baylor", 100, 5),
+        school("Auburn", 95, 20),
+      ],
+    },
+    { stage: "Top 5", position: "WR" },
+    { stage: "Top 5", position: "CB" },
+  );
+  const rows = evaluate(assess(d), d);
+  const qb = rows.find((x) => x.id === 1)!;
+  assert.ok(qb.alert?.risk);
+  assert.match(qb.alert!.text, /5 → -10/);
+  assert.deepEqual(
+    suggest(qb, rows).map((x) => x.pos),
+    ["QB", "WR"],
+  );
+  assert.deepEqual(visit(["QB", "WR", "WR", "WR"]), [15, 5, 5, 5]);
+  assert.deepEqual(visit(["CB", "CB", "CB"]), [-5, -5, -5]);
+  assert.deepEqual(visit(["QB", "QB"]), [-5, -5]);
+});
+test("NIL and pitch comparisons include low asks, pipeline and mismatch penalties", () => {
+  assert.equal(nilEstimate(100, 140), 25);
+  assert.equal(nilEstimate(10, 12), 9);
+  assert.equal(nilEstimate(100, 90), -10);
+  assert.equal(nilEstimate(100, 40), null);
+  assert.equal(sell(emptyCard(), 0), null);
+  const c = {
+    ...emptyCard(),
+    grades: ["A+", "A+", "A+"],
+    interests: ["A", "B", "C"],
+  };
+  assert.equal(sell(c, 5), 106);
+  assert.equal(sell({ ...c, red: 1 }, 5), 66);
+});
+test("Scanner requires reviewable structured input and excludes raw images", () => {
+  const c = {
+    ...emptyCard(),
+    ...parseCard("Speed 96\nACC 91\nPlaying Time B+\nGem\nAbilities: Takeoff"),
+  };
+  assert.deepEqual(c.ratings, { SPD: 96, ACC: 91 });
+  assert.equal(c.abilities, "Takeoff");
+  assert.equal(c.tag, "Gem");
+  assert.equal(c.pt, "B+");
+  assert.ok(validCard(c));
+  assert.ok(!validCard({ ...c, ratings: { SPD: 102 } }));
+  assert.ok(!validCard({ ...c, ratings: { unknown: 50 } }));
+  assert.ok(!validCard(Object.assign(c, { image: "private" })));
+});
+test("Private forecasts freeze at signing and only unambiguous freshmen get OVR", () => {
+  const d = three(),
+    rows = evaluate(assess(d), d);
+  const log = updateLog({}, rows, d);
+  d.signedResults = { 1: { name: "Test", dev: "Star", school: "Baylor" } };
+  const signed = updateLog(log, [], d);
+  assert.equal(signed[1].dev, "Star");
+  const p = { name: "Test", pos: "CB", ovr: 77, dev: "Star" };
+  assert.equal(freshmen(signed, [p, p])[1].ovr, undefined);
+  assert.equal(freshmen(signed, [p])[1].ovr, 77);
+  assert.equal(updateLog(log, [], { ...d, stale: true })[1].dev, undefined);
+});

@@ -69,7 +69,7 @@ export async function readWar(
     api.listRecruits({ type: "overall" }),
     source.calendar(false),
   ]);
-  const rows = nationalBoard(league, feed, year);
+  const rows = nationalBoard(league, feed, year, true);
   const current = cal.league.data.current_period!;
   const label = cal.label(feed.period.season_text);
   const weekIndex = weekNumber(label, year);
@@ -98,6 +98,14 @@ export async function readWar(
   };
   d.intel = intel;
   if (stale) return d;
+  d.signedResults = Object.fromEntries(
+    feed.data
+      .filter((p) => !p.transfer && p.signed && p.school && p.stars >= 3)
+      .map((p) => [
+        p.prospect_key,
+        { name: p.name, school: p.school!.name, dev: p.dev_trait || "" },
+      ]),
+  );
   const verified = valid(cal.members) && cal.members.period?.id === current.id;
   if (verified) intel.users = userTeams(room, cal);
   else intel.warnings.push("User teams unavailable");
@@ -119,11 +127,11 @@ export async function readWar(
     const b = await api.listRecruits({
       period: String(prev[0].id),
       type: "recruits",
-      stars: "4,5",
+      stars: "3,4,5",
       committed: false,
     });
     if (b.period.id !== prev[0].id || !valid(b)) return null;
-    return nationalBoard(league, b, year);
+    return nationalBoard(league, b, year, true);
   }
   const [roster, events, grades, styles, pro, previous] = await Promise.all([
     team != null
@@ -142,6 +150,14 @@ export async function readWar(
     const commits = feed.data.filter(
       (p) => baylor(p.school?.name) && (p.committed || p.signed),
     );
+    d.freshmen = players
+      .filter((p) => p.class_year === "FR" && p.redshirt !== "PR")
+      .map((p) => ({
+        name: p.name,
+        pos: p.position,
+        ovr: p.overall,
+        dev: p.dev_trait,
+      }));
     intel.depth = rosterNeeds(players, commits);
   }
   if (!intel.depth.length) intel.warnings.push("Roster forecast unavailable");
@@ -186,6 +202,7 @@ export async function readWar(
     for (const g of pro.data)
       register("Pro Potential · " + g.position_group, g.rows);
   else intel.warnings.push("Pro potential unavailable");
+  d.schoolGrades = Object.fromEntries(families.map((g) => [g.name, g.letter]));
   for (const r of rows) {
     const grade = fit(
       { position: r.pos, dealbreaker: r.deal, archetype: r.archetype },

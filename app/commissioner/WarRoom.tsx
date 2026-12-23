@@ -11,6 +11,8 @@ import {
   type WarData,
 } from "@/lib/warRoom";
 import "./warRoom.css";
+import ScoutDesk from "./ScoutDesk";
+import { evaluate } from "@/lib/scoutModel";
 import { Brief, Forecast, Metrics, lenses, type Lens } from "./WarBrief";
 import { assess, group, signed, type Rated as Target } from "@/lib/warIntel";
 
@@ -46,7 +48,10 @@ export default function WarRoom({ account }: { account: string }) {
     error,
     login,
   } = useCommissionerFeed<WarData>(endpoint);
-  const [tab, switchTab] = useState<"report" | "board" | "depth">("report");
+  const [scoutId, selectScout] = useState<number | null>(null);
+  const [tab, switchTab] = useState<"report" | "board" | "depth" | "scout">(
+    "report",
+  );
   const [saving, setSaving] = useState(false);
   const [issue, setIssue] = useState("");
   const [f, filter] = useState(initial);
@@ -82,13 +87,14 @@ export default function WarRoom({ account }: { account: string }) {
         return;
       }
       replace({ ...d, notes: out.notes, revision: out.revision });
+      if (edit.kind === "scout" || edit.kind === "pin") void refresh();
     } catch {
       setIssue("Could not confirm the save. Refresh before trying again.");
     } finally {
       setSaving(false);
     }
   }
-  const rows = useMemo(() => (d ? assess(d) : []), [d]);
+  const rows = useMemo(() => (d ? evaluate(assess(d), d) : []), [d]);
   const board = (patch: Partial<typeof initial>) => {
     switchTab("board");
     change({ ...initial, view: "all", ...patch });
@@ -142,25 +148,31 @@ export default function WarRoom({ account }: { account: string }) {
             .includes(query)),
     )
     .sort(
-      f.order === "score"
-        ? (a, b) => b.score - a.score
-        : f.order === "pace"
-          ? (a, b) => (b.pace ?? -Infinity) - (a.pace ?? -Infinity)
-          : f.order === "loss"
-            ? (a, b) => (a.pace ?? Infinity) - (b.pace ?? Infinity)
-            : f.order === "eta"
-              ? (a, b) => (a.eta ?? Infinity) - (b.eta ?? Infinity)
-              : f.order === "saving"
-                ? (a, b) =>
-                    (b.value?.saving ?? -Infinity) -
-                    (a.value?.saving ?? -Infinity)
-                : f.order === "need"
-                  ? (a, b) => (b.depth?.need ?? 0) - (a.depth?.need ?? 0)
-                  : f.order === "rank"
-                    ? byRank
-                    : f.order === "tier"
-                      ? (a, b) => b.tier - a.tier || byRank(a, b)
-                      : priority,
+      f.order === "talent"
+        ? (a, b) => b.talent - a.talent
+        : f.order === "acquisition"
+          ? (a, b) => b.acquisition - a.acquisition
+          : f.order === "valueScore"
+            ? (a, b) => b.valueScore - a.valueScore
+            : f.order === "score"
+              ? (a, b) => b.score - a.score
+              : f.order === "pace"
+                ? (a, b) => (b.pace ?? -Infinity) - (a.pace ?? -Infinity)
+                : f.order === "loss"
+                  ? (a, b) => (a.pace ?? Infinity) - (b.pace ?? Infinity)
+                  : f.order === "eta"
+                    ? (a, b) => (a.eta ?? Infinity) - (b.eta ?? Infinity)
+                    : f.order === "saving"
+                      ? (a, b) =>
+                          (b.value?.saving ?? -Infinity) -
+                          (a.value?.saving ?? -Infinity)
+                      : f.order === "need"
+                        ? (a, b) => (b.depth?.need ?? 0) - (a.depth?.need ?? 0)
+                        : f.order === "rank"
+                          ? byRank
+                          : f.order === "tier"
+                            ? (a, b) => b.tier - a.tier || byRank(a, b)
+                            : priority,
     );
   return (
     <section className="wr" aria-label="Recruiting War Room">
@@ -170,7 +182,7 @@ export default function WarRoom({ account }: { account: string }) {
           <h2>Recruiting War Room</h2>
           {d && (
             <p>
-              {d.year} · {d.label} · 4★ &amp; 5★ uncommitted
+              {d.year} · {d.label} · 3★ – 5★ uncommitted
             </p>
           )}
         </div>
@@ -199,12 +211,13 @@ export default function WarRoom({ account }: { account: string }) {
             <p role="status">{d.intel.warnings.join(" · ")}</p>
           ) : null}
           <div id="wi-tabs" className="wi-tabs">
-            {(["report", "board", "depth"] as const).map((k) => (
+            {(["report", "board", "scout", "depth"] as const).map((k) => (
               <button
                 key={k}
                 aria-pressed={tab === k}
                 onClick={() => {
                   switchTab(k);
+                  if (k === "scout") selectScout(null);
                   if (k === "board") change(initial);
                 }}
               >
@@ -212,10 +225,27 @@ export default function WarRoom({ account }: { account: string }) {
                   ? "Weekly plan"
                   : k === "board"
                     ? "Recruits"
-                    : "Roster"}
+                    : k === "scout"
+                      ? "Scouting"
+                      : "Roster"}
               </button>
             ))}
           </div>
+          {tab === "scout" &&
+            (d.stale ? (
+              <p>Scouting paused until the weeks align.</p>
+            ) : (
+              <ScoutDesk
+                key={d.period}
+                d={d}
+                rows={rows}
+                initial={scoutId}
+                account={account}
+                board={(id) => board({ id })}
+                locked={locked}
+                save={save}
+              />
+            ))}
           {tab === "report" && !d.stale && (
             <Brief
               rows={rows}
@@ -360,7 +390,10 @@ export default function WarRoom({ account }: { account: string }) {
                   value={f.order}
                   onChange={(e) => change({ order: e.target.value })}
                 >
-                  <option value="score">Score</option>
+                  <option value="score">Opportunity</option>
+                  <option value="talent">Talent</option>
+                  <option value="acquisition">Acquisition</option>
+                  <option value="valueScore">Value</option>
                   <option value="pace">Gaining</option>
                   <option value="loss">Losing</option>
                   <option value="eta">Catch-up</option>
@@ -487,7 +520,23 @@ export default function WarRoom({ account }: { account: string }) {
                       </span>
                     </summary>
                     <div className="wr-detail">
-                      {!d.stale && <Metrics r={r} />}
+                      {!d.stale && (
+                        <>
+                          <button
+                            onClick={() => {
+                              selectScout(r.id);
+                              switchTab("scout");
+                              document
+                                .getElementById("wi-tabs")
+                                ?.scrollIntoView();
+                            }}
+                          >
+                            Scout · Talent {r.talent} / Acquisition{" "}
+                            {r.acquisition} / Value {r.valueScore} →
+                          </button>
+                          <Metrics r={r} />
+                        </>
+                      )}
                       <p>
                         {[
                           r.archetype,

@@ -270,6 +270,13 @@ test("War Room verifies the actual season owner before reading Dynasty or privat
   assert.equal((await desk()).warRoom, false);
   assert.equal((await GET(req())).status, 403);
   assert.equal((await PUT(req(true, true))).status, 403);
+  const history = () =>
+    GET(
+      new Request("https://fixture.invalid/api/genesis/war-room?class=2028", {
+        headers: { authorization: "Bearer fixture" },
+      }),
+    );
+  assert.equal((await history()).status, 403);
   assert.equal(upload, "");
   host = "owner";
   user = "owner";
@@ -278,6 +285,15 @@ test("War Room verifies the actual season owner before reading Dynasty or privat
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).rows[0].id, 12);
   assert.match(ok.headers.get("cache-control")!, /private, no-store/);
+  assert.ok(
+    upload.endsWith(
+      "/war-room/" +
+        genesisRoom +
+        "/1234/owner/2029-scouting/000000000001.json",
+    ),
+  );
+  upload = "";
+  assert.equal((await history()).status, 200);
   assert.equal((await PUT(req(true, true, 3))).status, 409);
   assert.equal(upload, "");
   const saved = await PUT(req(true, true));

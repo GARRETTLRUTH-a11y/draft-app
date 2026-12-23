@@ -1,5 +1,5 @@
 import { readWar } from "@/lib/readWar";
-import { privatePath, reportPath } from "@/lib/warWeekly";
+import { privatePath, reportPath, syncClass } from "@/lib/warWeekly";
 import type { SnapshotPlan } from "@/lib/warIntel";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -32,6 +32,17 @@ async function handle(request: Request, write: boolean) {
     const db = adminDB();
     if (!(await matchesWarOwner(db, access.userId)))
       return reply({ error: "Room owner access required." }, 403);
+    const archive = new URL(request.url).searchParams.get("class");
+    if (!write && archive !== null) {
+      const season = Number(archive);
+      if (!Number.isInteger(season) || season < 2026 || season > year)
+        return reply({}, 400);
+      const log = await latest(
+        db,
+        privatePath(leagueId, access.userId, season) + "-scouting",
+      );
+      return reply({ archive: log.value || {} });
+    }
     const saved = await latest<Notes>(db, path);
     const notes = saved.value ?? blankNotes();
     if (write) {
@@ -68,6 +79,9 @@ async function handle(request: Request, write: boolean) {
     ]);
     if (savedPlan?.value?.period === data.period && !data.stale)
       data.snapshot = savedPlan.value;
+    await syncClass(db, leagueId, access.userId, data).catch(() =>
+      data.intel?.warnings.push("History sync delayed"),
+    );
     return reply(data);
   } catch {
     return reply(

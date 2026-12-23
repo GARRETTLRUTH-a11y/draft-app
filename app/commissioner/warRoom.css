@@ -1,0 +1,353 @@
+.wr {
+  --line: #363a3d;
+  --accent: #f3c967;
+  color: #f3f5f4;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.wr header,
+.wr-checks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.wr header {
+  background:
+    linear-gradient(105deg, #063b2ce8, #101415ed 79%),
+    url(/genesis-field.webp) center/cover;
+  border: 1px solid #345446;
+  border-radius: 15px;
+  padding: clamp(16px, 3vw, 32px);
+}
+.wr header small {
+  font-weight: 750;
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.genesis .wr h2 {
+  font:
+    400 clamp(32px, 5vw, 54px)/1.14 "Genesis Block",
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 6px 0;
+}
+.wr p,
+.wr .wr-sub {
+  font-size: 14px;
+  color: #c3cad0;
+  margin: 6px 0;
+  display: block;
+}
+.wr button,
+.wr select,
+.wr input[type="search"] {
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 9px;
+  background: #1c2024;
+  color: #f4f5f6;
+  border: 1px solid #40464a;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 15px;
+}
+.wr button {
+  font-weight: 700;
+}
+.wr button:disabled,
+.wr select:disabled {
+  opacity: 0.65;
+}
+.wr button[aria-pressed="true"],
+.wr button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #302a1e;
+}
+.wr summary {
+  cursor: pointer;
+}
+.wr-settings {
+  padding: 14px 4px;
+  font-size: 15px;
+}
+.wr-settings summary,
+.wr a,
+.wr [role="alert"] {
+  color: var(--accent);
+}
+.wr a {
+  text-decoration: underline;
+}
+.wr .wr-grid,
+.wr-views,
+.wr-controls {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 10px 0;
+}
+.wr-grid label {
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-weight: 650;
+  color: #d3dbdc;
+}
+.wr-views {
+  grid-template-columns: repeat(6, 1fr);
+  margin: 0 0 14px;
+}
+.wr-views button {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wr-views b {
+  font-size: 18px;
+}
+.wr-controls {
+  grid-template-columns: 2fr repeat(3, 1fr);
+}
+.wr input[type="search"] {
+  cursor: text;
+}
+.wr-checks {
+  justify-content: flex-start;
+  gap: 15px;
+  font-size: 14px;
+}
+.wr-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.wr-checks input {
+  accent-color: var(--accent);
+  height: 18px;
+  width: 18px;
+}
+.wr-checks b {
+  margin-left: auto;
+}
+.wr .wr-help {
+  margin: 0 0 16px;
+}
+.wr article,
+.wr-empty {
+  position: relative;
+  background: #14171a;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.wr article summary {
+  display: grid;
+  grid-template-columns: 48px minmax(190px, 1fr) 1.5fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 82px;
+  padding: 14px 98px 14px 16px;
+}
+.wr article summary::-webkit-details-marker {
+  display: none;
+}
+.wr article summary strong {
+  font-size: 17px;
+}
+.wr article summary strong:after {
+  content: " ＋";
+  font-size: 13px;
+  color: var(--accent);
+}
+.wr article details[open] strong:after {
+  content: " −";
+}
+.wr-rank {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 16px;
+}
+.wr-rank b {
+  font-size: 13px;
+  color: #bcc6ca;
+}
+.wr .wr-sub {
+  margin: 2px 0;
+}
+.wr-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wr-tags:empty {
+  display: none;
+}
+.wr-tags em {
+  font-style: normal;
+  background: #12372b;
+  color: #92eac3;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.wr-tags .wr-possible {
+  color: #f4d38a;
+  background: #362c1a;
+}
+.wr .wr-pin {
+  position: absolute;
+  right: 12px;
+  top: 17px;
+  min-width: 69px;
+  font-size: 14px;
+}
+.wr-detail,
+.wr-empty {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.wr table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.wr td,
+.wr th {
+  text-align: right;
+  padding: 7px 2px;
+  border-top: 1px solid var(--line);
+}
+.wr td:first-child,
+.wr th:first-child {
+  text-align: left;
+}
+.wr-us {
+  color: #95ebc6;
+  font-weight: 700;
+}
+.wr-more {
+  width: 100%;
+}
+@media (max-width: 1040px) {
+  .wr-views {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .wr-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wr-controls input {
+    grid-column: 1/-1;
+  }
+  .wr article summary {
+    grid-template-columns: 39px 1fr;
+    gap: 6px 10px;
+    padding: 12px 9px;
+  }
+  .wr article summary > span:nth-child(2) {
+    padding-right: 78px;
+  }
+  .wr-tags {
+    grid-column: 1/-1;
+  }
+  .wr .wr-pin {
+    right: 8px;
+    top: 12px;
+    min-width: 62px;
+    padding: 5px;
+  }
+  .wr select,
+  .wr input[type="search"] {
+    font-size: 16px;
+    padding: 6px;
+  }
+  .wr-views {
+    gap: 5px;
+  }
+  .wr-views button {
+    display: grid;
+    justify-content: center;
+    padding: 6px 2px;
+    gap: 0;
+    font-size: 13px;
+  }
+  .wr-checks {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .wr-detail {
+    padding: 10px;
+  }
+  .wr header {
+    gap: 6px;
+  }
+  .wr .wr-grid {
+    grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .gw section.wr {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .wr header {
+    position: relative;
+    padding: 12px;
+  }
+  .wr header button {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    font-size: 22px;
+    line-height: 1;
+    padding: 8px;
+    min-width: 44px;
+  }
+  .wr header button span {
+    display: none;
+  }
+  .wr header small {
+    font-size: 10px;
+  }
+  .genesis .wr h2 {
+    font-size: clamp(20px, 6vw, 32px);
+    margin-right: 51px;
+  }
+  .wr header p {
+    font-size: 13px;
+    margin-bottom: 0;
+  }
+  .wr-checks label {
+    min-height: 42px;
+  }
+  .wr .wr-help {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .wr-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wr-controls input {
+    grid-column: auto;
+  }
+}

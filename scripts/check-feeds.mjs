@@ -1,3 +1,4 @@
+import {nationalBoard} from "../lib/warRoom.ts";
 import {weeklyText} from "../lib/weeklyText.ts";
 import {weeklyEdition} from "../lib/weeklyEdition.ts";
 import { readInsights } from "../lib/readInsights.ts";
@@ -43,6 +44,19 @@ export async function checkFeeds(room, env) {
       );
     }
   };
+  await check("recruiting coverage", async () => {
+    const feed = await source.api.listRecruits({type:"recruits", committed:false, stars:"4,5"});
+    const rows = nationalBoard(source.league, feed, room.seasonYear);
+    return {
+      current: feed.period.id === source.league.data.current_period.id,
+      total: rows.length,
+      rankedSchools: rows.filter(r=>r.schools.some(s=>s.name)).length,
+      influence: rows.filter(r=>r.schools.some(s=>s.influence !== null)).length,
+      weeklyGains: rows.filter(r=>r.schools.some(s=>s.gain !== null)).length,
+      hometowns: rows.filter(r=>r.home && r.state).length,
+      unsignedOfferFields: [...new Set(feed.data.flatMap(r=>Object.keys(r).filter(k=>/offer|pipeline/i.test(k))))],
+    };
+  });
   await check("insights",async()=>{
     const team=room.players.find(p=>p.team==="Baylor")?.team||room.players.find(p=>p.team)?.team
     const d=await readInsights(source,team,room.seasonYear)

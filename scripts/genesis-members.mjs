@@ -3,6 +3,7 @@ import {waitingForAdvance} from "../lib/postAdvance.ts";
 import {prepareWeek} from "../lib/weekPrep.ts";
 import {promptStatus} from "../lib/rtaPrompt.ts";
 import {weekNumber,ReviewError} from "../lib/dynasty.ts";
+import {bindWarOwner} from "../lib/warOwner.ts";
 import {prepareVault} from "../lib/genesisStore.ts";
 import { importHistory,preserveFiles } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
@@ -186,6 +187,8 @@ export async function verifyMembers(env) {
   if (!week.verified || (!week.aligned && !transitionVerified) || !week.fresh)
     errors.push("Refresh Dynasty and align the original room");
   if (errors.length) throw Error(errors.join(". "));
+  await bindWarOwner(admin, row.user_id);
+  console.log("Genesis private board owner verified");
   console.log(
     "Genesis member checks passed",
     week.room,

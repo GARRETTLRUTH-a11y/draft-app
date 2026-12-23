@@ -18,6 +18,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/programs"
     | "/api/genesis/insights"
     | "/api/genesis/operations"
+    | "/api/genesis/war-room"
     | "/api/genesis/contacts"
     | "/api/genesis/rules"
     | "/api/genesis/markets"

@@ -1,5 +1,6 @@
 "use client";
 import { Operations } from "./Operations";
+import dynamic from "next/dynamic";
 import { Rulings } from "./Rulings";
 import { useInbox, Inbox } from "../history/Archive";
 import { remember, remembered, modeTab } from "@/lib/dashboardMode";
@@ -13,6 +14,8 @@ import Link from "next/link";
 import { browserSession, supabase } from "@/lib/supabaseClient";
 import { DashboardBar } from "@/components/hub/DashboardBar";
 import { WeekPrep } from "./WeekPrep";
+
+const WarRoom = dynamic(() => import("./WarRoom"), { ssr: false });
 
 export function OwnerWeek() {
   const [mode, setMode] = useState("weekly");
@@ -41,6 +44,7 @@ export function OwnerWeek() {
       window.removeEventListener("hashchange", sync);
     };
   }, [account]);
+  const [personal, setPersonal] = useState(false);
   const [room, setRoom] = useState("");
   const [access, setAccess] = useState<
     "checking" | "owner" | "login" | "denied" | "error"
@@ -56,13 +60,14 @@ export function OwnerWeek() {
       if (!active || latest !== revision) return;
       user = session?.user.id;
       if (!session) return setAccess("login");
-      const response = await fetch("/api/genesis/home", {
+      const response = await fetch("/api/genesis/home?desk=1", {
         headers: { Authorization: "Bearer " + session.access_token },
         cache: "no-store",
       });
       const data = response.ok ? await response.json() : null;
       if (!active || latest !== revision) return;
       if (active && data?.commissioner && data.id) {
+        setPersonal(data.warRoom === true);
         identify(session.user.id);
         setRoom(
           "/season/room/" + encodeURIComponent(data.id) + "?view=commissioner",
@@ -122,6 +127,7 @@ export function OwnerWeek() {
           {[
             "Weekly tools",
             "Operations",
+            "War Room",
             "Inbox",
             "Rulings",
             "RTA",
@@ -132,6 +138,7 @@ export function OwnerWeek() {
             const key = [
               "weekly",
               "operations",
+              "war-room",
               "inbox",
               "rulings",
               "rta",
@@ -139,6 +146,7 @@ export function OwnerWeek() {
               "rules",
               "draft",
             ][i];
+            if (key === "war-room" && !personal) return null;
             return (
               <button
                 type="button"
@@ -160,6 +168,9 @@ export function OwnerWeek() {
           })}
         </div>
         {mode === "operations" && <Operations />}
+        {mode === "war-room" && personal && (
+          <WarRoom key={account} account={account} />
+        )}
         {mode === "inbox" && <Inbox desk={desk} />}
         {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
         {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
@@ -169,7 +180,7 @@ export function OwnerWeek() {
           </div>
         )}
         {mode === "coaches" && <RosterPanel room={room} />}
-        {mode === "weekly" && (
+        {(mode === "weekly" || (mode === "war-room" && !personal)) && (
           <div>
             <a className="gd-alerts" href="#inbox">
               <strong>Notification center →</strong>

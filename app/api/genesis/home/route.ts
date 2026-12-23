@@ -6,6 +6,8 @@ import { leagueServer } from "@/lib/leagueGuild";
 
 import { readSnapshot } from "@/lib/readDynasty";
 import { weeklyRelease } from "@/lib/genesisRelease";
+import { adminDB } from "@/lib/genesisStore";
+import { matchesWarOwner } from "@/lib/warOwner";
 import { memberAccess } from "@/lib/memberAccess";
 
 export async function GET(request: Request) {
@@ -16,7 +18,21 @@ export async function GET(request: Request) {
   const { id, data, playerName, owner } = access;
   const commissioner = weeklyRelease() && owner;
   if (!weekly || !("season_data" in data) || !data.season_data)
-    return Response.json({ id, commissioner }, { headers });
+    return Response.json(
+      {
+        id,
+        commissioner,
+        ...(commissioner &&
+        new URL(request.url).searchParams.get("desk") === "1"
+          ? {
+              warRoom: await matchesWarOwner(adminDB(), access.userId).catch(
+                () => false,
+              ),
+            }
+          : {}),
+      },
+      { headers },
+    );
   const league = Number(process.env.GENESIS_LEAGUE_ID);
   const server = leagueServer();
   const key = ["genesis-week-v3", id, league, data.updated_at].join("/");

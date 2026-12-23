@@ -15,7 +15,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
 import { saveSeason } from "@/lib/saveSeason";
-import { supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase } from "@/lib/supabaseClient";
 import {
   CFB_TEAMS,
   CONFERENCE_ORDER,
@@ -224,7 +224,7 @@ export default function SeasonRoomPage() {
   const [season, setSeason] = useState<RoomSeason | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authOffline, setAuthOffline] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -358,8 +358,9 @@ export default function SeasonRoomPage() {
     setIsLoading(true);
     setMessage("");
 
-    const { data: userData } = await supabase.auth.getUser();
-    setUserEmail(userData.user?.email ?? null);
+    const session = await browserSession().catch(() => undefined);
+    setAuthOffline(session === undefined);
+    const userData = { user: session?.user.is_anonymous ? null : session?.user };
     setCurrentUserId(userData.user?.id ?? null);
 
     if (!userData.user) {
@@ -405,13 +406,13 @@ export default function SeasonRoomPage() {
   }, [seasonId, loadRoomSeason]);
 
   useEffect(() => {
-    if (!isLoading && !userEmail && seasonId) {
+    if (!isLoading && !currentUserId && !authOffline && seasonId) {
       const hash = window.location.hash;
       const section = hash === "#extension" || (hash === "#matchup-form" || hash === "#rta") ? hash : "";
       const returnTo = "/season/room/" + seasonId + (genesis ? "?view=" + adminView + section : "");
       router.replace("/login?redirect=" + encodeURIComponent(returnTo));
     }
-  }, [isLoading, userEmail, seasonId, router, genesis, adminView]);
+  }, [isLoading, currentUserId, authOffline, seasonId, router, genesis, adminView]);
 
   const isOwner = Boolean(
     season && currentUserId && season.user_id === currentUserId
@@ -3309,13 +3310,14 @@ export default function SeasonRoomPage() {
     setIsSaving(false);
   }
 
-  if (genesis && (isLoading || !userEmail || !season || !seasonData)) {
+  if (authOffline && !isLoading) return <main className="genesis pl-entry"><div role="alert"><p>Couldn’t reconnect to Genesis. Check your connection.</p><button className="pl-go" onClick={()=>location.reload()}>Retry connection</button></div></main>;
+  if (genesis && (isLoading || !currentUserId || !season || !seasonData)) {
     return (
       <main className="genesis pl-entry">
         <div role="status">
           <span className="genesis-logo mx-auto mb-8" />
-          <h1>{isLoading ? "Loading check-ins…" : !userEmail ? "Opening sign-in…" : "Room unavailable"}</h1>
-          {!isLoading && userEmail && (
+          <h1>{isLoading ? "Loading check-ins…" : !currentUserId ? "Opening sign-in…" : "Room unavailable"}</h1>
+          {!isLoading && currentUserId && (
             <>
               <p>{message || "The season could not be loaded."}</p>
               <div className="mt-6 flex justify-center">
@@ -3340,7 +3342,7 @@ export default function SeasonRoomPage() {
     );
   }
 
-  if (!userEmail) {
+  if (!currentUserId) {
     return (
       <main className="min-h-screen bg-slate-950 px-6 py-8 text-white">
         <section className="mx-auto max-w-5xl rounded-3xl border border-white/10 bg-white/5 p-8">

@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { advancePlan, type AdvancePlan } from "@/lib/advancePlan";
+import { AdvancePlanFields } from "./AdvancePlanFields";
 import type { MemberWeek } from "@/lib/memberWeek";
 import {
   deadline,
@@ -17,15 +19,104 @@ import {
 } from "@/lib/season";
 import "./advanceDesk.css";
 type Run = (
-  action: Pick<RtaInput, "action" | "time" | "id">,
+  action: Pick<RtaInput, "action" | "time" | "id" | "plan">,
 ) => Promise<boolean>;
-function TimeControl({
+function ChangePlan({
+  room,
+  busy,
+  run,
+}: {
+  room: SeasonData;
+  busy: boolean;
+  run: Run;
+}) {
+  const [editing, show] = useState(false);
+  const [plan, edit] = useState<AdvancePlan>({});
+  const [now, check] = useState(() => Date.now());
+  const [confirmed, confirm] = useState(false);
+  const result = advancePlan(plan, now);
+  if (!editing)
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          const existing = room.advanceWindow;
+          const stamp = Date.now();
+          const valid =
+            existing?.exactAt && Date.parse(existing.exactAt) > stamp;
+          edit(
+            valid
+              ? {
+                  startAt: existing.startsAt || existing.exactAt,
+                  endAt: existing.startsAt ? existing.exactAt : undefined,
+                }
+              : { deadline: existing?.customText || "" },
+          );
+          check(stamp);
+          confirm(false);
+          show(true);
+        }}
+      >
+        Change advance time
+      </button>
+    );
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const stamp = Date.now();
+        check(stamp);
+        if (busy || !confirmed || !advancePlan(plan, stamp).window) return;
+        if (await run({ action: "change", plan })) show(false);
+      }}
+    >
+      <fieldset disabled={busy}>
+        <AdvancePlanFields
+          input={plan}
+          changing
+          edit={(next) => {
+            edit({ ...plan, ...next });
+            check(Date.now());
+            confirm(false);
+          }}
+          dirty={false}
+          update={() => {}}
+          window={result.window}
+          error={result.error}
+        />
+        <label className="ad-confirm">
+          <input
+            type="checkbox"
+            disabled={!result.window}
+            checked={confirmed}
+            onChange={(e) => confirm(e.target.checked)}
+          />
+          Confirm this plan for #advance-time
+        </label>
+      </fieldset>
+      <div className="ad-actions">
+        <button
+          type="submit"
+          className="ad-approve"
+          disabled={busy || !confirmed || !result.window}
+        >
+          Save &amp; post to Discord
+        </button>
+        <button type="button" disabled={busy} onClick={() => show(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+function ExtensionControl({
   request,
   busy,
   run,
   room,
 }: {
-  request?: ExtensionRequest;
+  request: ExtensionRequest;
   busy: boolean;
   run: Run;
   room: SeasonData;
@@ -34,19 +125,13 @@ function TimeControl({
   const [value, setValue] = useState("");
   const [error, warn] = useState("");
   const current = room.advanceWindow?.exactAt;
-  const label = request ? "Approve extension" : "Change advance time";
+  const label = "Approve extension";
   function edit() {
-    const start = request?.expectedPlayAt
+    const start = request.expectedPlayAt
       ? Date.parse(request.expectedPlayAt)
       : 0;
     const end = current ? Date.parse(current) : 0;
-    setValue(
-      request
-        ? localInput(Math.max(Date.now(), start, end) + 3600000)
-        : end > Date.now()
-          ? localInput(end)
-          : "",
-    );
+    setValue(localInput(Math.max(Date.now(), start, end) + 3600000));
     warn("");
     show(true);
   }
@@ -54,7 +139,7 @@ function TimeControl({
     return (
       <button
         type="button"
-        className={request ? "ad-approve" : ""}
+        className="ad-approve"
         disabled={busy}
         onClick={edit}
       >
@@ -71,7 +156,7 @@ function TimeControl({
             throw Error("Choose a time in the future.");
           if (
             !window.confirm(
-              (request ? "Approve this request and move" : "Move") +
+              "Approve this request and move" +
                 " the entire league’s advance to " +
                 localLabel(time) +
                 "? This will post to Discord.",
@@ -80,9 +165,9 @@ function TimeControl({
             return;
           if (
             await run({
-              action: request ? "grant" : "change",
+              action: "grant",
               time,
-              id: request?.id,
+              id: request.id,
             })
           )
             show(false);
@@ -109,12 +194,12 @@ function TimeControl({
         {value && Number.isFinite(Date.parse(value))
           ? localLabel(new Date(value).toISOString())
           : "Choose the date and time."}
-        {request ? " · Allow time to finish the game." : ""}
+        · Allow time to finish the game.
       </small>
       {error && <p role="alert">{error}</p>}
       <div className="ad-actions">
         <button type="submit" className="ad-approve" disabled={busy || !value}>
-          {request ? "Approve & notify Discord" : "Save & post to Discord"}
+          Approve &amp; notify Discord
         </button>
         <button type="button" disabled={busy} onClick={() => show(false)}>
           Cancel
@@ -171,7 +256,7 @@ export function AdvanceDesk({
         <div className="ad-actions">
           {r.status === "pending" && (
             <>
-              <TimeControl room={room} request={r} busy={busy} run={run} />
+              <ExtensionControl room={room} request={r} busy={busy} run={run} />
               <button
                 className="ad-deny"
                 disabled={busy}
@@ -219,7 +304,10 @@ export function AdvanceDesk({
         {room.periodLabel || formatWeekLabel(room.currentWeek)}
       </div>
       <h2>Advance &amp; Discord</h2>
-      <p>Check-ins and timing updates go to #advance-time. Changing the time here also posts the update.</p>
+      <p>
+        Check-ins and timing updates go to #advance-time. Changing the time here
+        also posts the update.
+      </p>
       <div className="ad-grid">
         <article>
           <h3>{summary.waiting.length} left to RTA</h3>
@@ -265,7 +353,7 @@ export function AdvanceDesk({
             >
               Repost advance time
             </button>
-            <TimeControl
+            <ChangePlan
               key={JSON.stringify(room.advanceWindow)}
               room={room}
               busy={busy}

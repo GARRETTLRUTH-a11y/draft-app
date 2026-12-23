@@ -10,7 +10,7 @@ import { CheckIns } from "./CheckIns";
 import { RosterPanel } from "./RosterPanel";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase } from "@/lib/supabaseClient";
 import { DashboardBar } from "@/components/hub/DashboardBar";
 import { WeekPrep } from "./WeekPrep";
 
@@ -47,17 +47,21 @@ export function OwnerWeek() {
   >("checking");
   useEffect(() => {
     let active = true;
+    let revision = 0;
+    let user: string | undefined;
+    let timer: number | undefined;
     async function check() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!active) return;
+      const latest = ++revision;
+      const session = await browserSession();
+      if (!active || latest !== revision) return;
+      user = session?.user.id;
       if (!session) return setAccess("login");
       const response = await fetch("/api/genesis/home", {
         headers: { Authorization: "Bearer " + session.access_token },
         cache: "no-store",
       });
       const data = response.ok ? await response.json() : null;
+      if (!active || latest !== revision) return;
       if (active && data?.commissioner && data.id) {
         identify(session.user.id);
         setRoom(
@@ -74,18 +78,38 @@ export function OwnerWeek() {
         );
     }
     void check().catch(() => {
-      if (active) setAccess("error");
+      if (active && revision === 1) setAccess("error");
     });
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "SIGNED_IN" && session && session.user.id !== user) {
+        revision++;
+        setAccess("checking");
+        identify("");
+        setRoom("");
+        window.clearTimeout(timer);
+        timer = window.setTimeout(
+          () =>
+            void check().catch(() => {
+              if (active) setAccess("error");
+            }),
+          0,
+        );
+      }
       if (event === "SIGNED_OUT") {
-        active = false;
+        revision++;
+        user = undefined;
+        identify("");
+        setRoom("");
+        window.clearTimeout(timer);
         setAccess("login");
       }
     });
     return () => {
       active = false;
+      window.clearTimeout(timer);
       subscription.unsubscribe();
     };
   }, []);

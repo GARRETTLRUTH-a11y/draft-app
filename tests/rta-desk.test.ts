@@ -257,3 +257,47 @@ test("Authenticated RTA requests, reviews, retry, repost and offline consent use
     JSON.parse(JSON.stringify(initial.genesisPicks)),
   );
 });
+
+import { easternRange, type AdvancePlan } from "../lib/advancePlan";
+test("Commissioner can change the active week to an Eastern range, instant or message", () => {
+  const change = (plan: AdvancePlan, who: { owner: boolean } = owner) =>
+    applyRta(
+      initial,
+      {
+        action: "change",
+        plan,
+        year: initial.seasonYear,
+        stage: initial.currentWeek,
+      },
+      who,
+      now,
+    ).next!;
+  const plan = easternRange("2030-12-24", "19:00", "22:00");
+  const room = change(plan);
+  assert.equal(room.advanceWindow?.startsAt, "2030-12-25T00:00:00.000Z");
+  assert.equal(room.advanceWindow?.exactAt, "2030-12-25T03:00:00.000Z");
+  for (const action of ["change", "repost"] as const) {
+    const post = rtaPost(room, action);
+    for (const instant of [plan.startAt!, plan.endAt!])
+      assert.ok(
+        post.content?.includes("<t:" + Date.parse(instant) / 1000 + ":F>"),
+      );
+  }
+  const summer = change(easternRange("2031-07-21", "19:00", "22:00"));
+  assert.equal(summer.advanceWindow?.startsAt, "2031-07-21T23:00:00.000Z");
+  assert.equal(summer.advanceWindow?.exactAt, "2031-07-22T02:00:00.000Z");
+  assert.equal(change({ startAt: play }).advanceWindow?.exactAt, play);
+  assert.equal(
+    change({ deadline: "After the last PvP" }).advanceWindow?.customText,
+    "After the last PvP",
+  );
+  assert.throws(() => change(plan, actor), /Commissioner/);
+  for (const invalid of [
+    { deadline: "Not set" },
+    { ...plan, deadline: "Tomorrow" },
+    easternRange("2031-03-09", "02:30", "03:30"),
+    easternRange("2030-12-24", "22:00", "19:00"),
+    easternRange("2030-12-24", "19:00", ""),
+  ])
+    assert.throws(() => change(invalid));
+});

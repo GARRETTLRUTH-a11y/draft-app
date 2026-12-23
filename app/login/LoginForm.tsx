@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { leagueReturnUrl } from "@/lib/leagueNavigation";
-import { supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase } from "@/lib/supabaseClient";
 
 type Props = { preview: boolean; genesis?: boolean };
 export default function LoginForm({ preview, genesis }: Props) {
@@ -45,24 +45,50 @@ function LoginPageContent({ preview, genesis }: Props) {
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
-    async function loadUser() {
-      const { data } = await supabase.auth.getUser();
-      setUserEmail(data.user?.email ?? null);
-    }
-
-    loadUser();
-
+    let active = true;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserEmail(session?.user?.email ?? null);
+      if (active)
+        setUserEmail(
+          session?.user && !session.user.is_anonymous
+            ? session.user.email || "League account"
+            : null,
+        );
     });
-
+    void browserSession()
+      .then((session) => {
+        if (!active) return;
+        // Only resume passive page navigation. Account linking, sign-out
+        // and manual account switching still require explicit user action.
+        if (
+          genesis &&
+          !preview &&
+          session &&
+          !session.user.is_anonymous &&
+          local &&
+          !/^\/(?:login|link-discord|auth|api)(?:[/?#]|$)/i.test(local) &&
+          new URL(local, window.location.origin).origin ===
+            window.location.origin
+        ) {
+          router.replace(local);
+          return;
+        }
+        setChecking(false);
+      })
+      .catch(() => {
+        if (active) {
+          setMessage("Couldn’t reconnect. Check your connection and refresh.");
+          setChecking(false);
+        }
+      });
     return () => {
+      active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [genesis, preview, local, router]);
 
   async function signUp() {
     if (!email.trim() || !password) {
@@ -160,7 +186,7 @@ function LoginPageContent({ preview, genesis }: Props) {
     setMessage("");
 
     const { error } = await supabase.auth.signOut(
-      preview ? { scope: "local" } : undefined,
+      preview || genesis ? { scope: "local" } : undefined,
     );
 
     if (error) {
@@ -200,12 +226,14 @@ function LoginPageContent({ preview, genesis }: Props) {
               {preview
                 ? "Use the same account you used for the league. If Discord opens the old site, sign in here with your season email and password."
                 : genesis
-                  ? "Use the account you used to claim your team."
+                  ? "Use your team account. This browser keeps you signed in until you sign out or your session expires."
                   : "This is the first step toward saving drafts to your account."}
             </p>
           </div>
 
-          {userEmail ? (
+          {checking ? (
+            <p role="status">Checking saved sign-in…</p>
+          ) : userEmail ? (
             <div className="rounded-3xl border border-green-400/30 bg-green-400/10 p-5">
               <p className="text-sm font-semibold text-green-200">
                 Signed in as

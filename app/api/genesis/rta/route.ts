@@ -109,7 +109,7 @@ export async function POST(req: Request) {
     return reply({
       saved: !!next,
       posted: sent.ok,
-      summary: post.embeds[0]?.title,
+      summary: post.embeds[0]?.title ?? "Next advance · " + deadline(next || room),
       roomOnly: input.action === "status" && !ready,
     });
   } catch (e) {

@@ -71,7 +71,7 @@ export function CheckIns({ refreshInbox }: { refreshInbox: () => unknown }) {
     room?.currentWeek,
     refresh,
   );
-  async function run(input: Pick<RtaInput, "action" | "time" | "id">) {
+  async function run(input: Pick<RtaInput, "action" | "time" | "id" | "plan">) {
     if (writing.current || !room || !board) return false;
     writing.current = true;
     generation.current++;

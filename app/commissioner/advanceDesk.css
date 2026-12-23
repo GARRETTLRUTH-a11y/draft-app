@@ -152,3 +152,55 @@
 .ad-desk p[role="alert"] {
   color: #ffabb2;
 }
+
+.ad-desk fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.ad-desk .wp-plan {
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 0;
+}
+.ad-desk .wp-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+.genesis .ad-desk .wp-options button[aria-pressed="true"] {
+  color: #ffd87a;
+  border-color: #ebbe5d;
+  background: #302818;
+}
+.ad-desk .wp-plan-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.ad-desk .wp-plan-times label:first-child {
+  grid-column: 1/-1;
+}
+.ad-desk form .ad-confirm {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 12px;
+}
+.ad-desk form .ad-confirm input {
+  width: 19px;
+  height: 19px;
+  min-height: 19px;
+  flex: none;
+  accent-color: #93eaae;
+}
+.ad-desk .wp-plan [aria-live] p {
+  color: #93eaae;
+  margin-top: 10px;
+}
+.ad-desk .wp-plan [aria-live] .wp-required {
+  color: #ffce90;
+}

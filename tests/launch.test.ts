@@ -345,9 +345,41 @@ test("Only the existing owner can open week tools. Members cannot approve, and n
 import { rosterLinkStatus } from "../lib/coachAccess";
 test("The full account audit distinguishes website claims, Discord OAuth and bot pairing without returning IDs", () => {
   assert.deepEqual(rosterLinkStatus(room, links), [
-    {team:"Baylor",coach:"C",source:"Discord sign-in"},
-    {team:"LSU",coach:"A",source:"Bot link"},
-    {team:"SMU",coach:"B",source:"Season only"},
+    { team: "Baylor", coach: "C", source: "Discord sign-in" },
+    { team: "LSU", coach: "A", source: "Bot link" },
+    { team: "SMU", coach: "B", source: "Season only" },
   ]);
-  assert.equal(rosterLinkStatus(room, links.slice(1))[1].source, "Check website claim");
+  assert.equal(
+    rosterLinkStatus(room, links.slice(1))[1].source,
+    "Check website claim",
+  );
+});
+
+test("Old league links use the saved Genesis origin without moving Discord or auth callbacks", (t) => {
+  const env = process.env;
+  process.env = {
+    ...env,
+    VERCEL_ENV: "production",
+    GENESIS_RELEASE_MODE: "members",
+  };
+  t.after(() => {
+    process.env = env;
+  });
+  const go = (path: string) =>
+    proxy(
+      new NextRequest("https://cfb-draft.vercel.app" + path, {
+        headers: { accept: "text/html" },
+      }),
+    ).headers.get("location");
+  assert.equal(
+    go("/commissioner?leagueSection=rta"),
+    "https://genesiscfb.vercel.app/commissioner?leagueSection=rta",
+  );
+  for (const path of [
+    "/api/discord/interactions",
+    "/login/callback",
+    "/link-discord",
+    "/?code=example",
+  ])
+    assert.equal(go(path), null);
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { remembered } from "@/lib/dashboardMode";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
-import { supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase } from "@/lib/supabaseClient";
 import type { SeasonData } from "@/lib/season";
 import { Hub } from "./Hub";
 import type { MemberWeek } from "@/lib/memberWeek";
@@ -39,6 +39,9 @@ export function MemberHub({
     let loading = false;
     let last = 0;
     let queued = false;
+    let generation = 0;
+    let account: string | undefined;
+    let timerId: number | undefined;
     let observed: { id: string; version: string } | undefined;
     function forceRefresh() {
       if (loading) {
@@ -57,9 +60,11 @@ export function MemberHub({
         return;
       loading = true;
       last = Date.now();
-      load()
+      const run = generation;
+      load(run)
         .catch(() => {
-          if (active) setError("Unable to load the league. Try again.");
+          if (active && run === generation)
+            setError("Unable to reconnect. Check your connection and retry.");
         })
         .finally(() => {
           loading = false;
@@ -69,11 +74,11 @@ export function MemberHub({
           }
         });
     }
-    async function load() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!active) return;
+    async function load(run: number) {
+      const session = await browserSession();
+      if (!active || run !== generation) return;
+      const user = session?.user;
+      account = user?.id;
       if (!user || user.is_anonymous) {
         setError("Sign in to open your league.");
         return;
@@ -83,10 +88,6 @@ export function MemberHub({
       let commissioner = false;
       let token = "";
       if (genesis || !id) {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (!active) return;
         if (!session) return setError("Sign in again to open Genesis.");
         token = session.access_token;
         const response = await fetch("/api/genesis/home", {
@@ -94,7 +95,9 @@ export function MemberHub({
           cache: "no-store",
         });
         const result = response.ok ? await response.json() : null;
-        if (!active) return;
+        if (!active || run !== generation) return;
+        if (response.status >= 500)
+          throw Error("League temporarily unavailable");
         commissioner = !!result?.commissioner;
         id = result?.id;
         if (!id || (seasonId && id !== seasonId)) {
@@ -127,7 +130,8 @@ export function MemberHub({
               .maybeSingle()
           : null,
       ]);
-      if (!active) return;
+      if (!active || run !== generation) return;
+      if (season.error) throw season.error;
       if (!season.data?.season_data) {
         setError("This room is unavailable for your account.");
         return;
@@ -164,7 +168,7 @@ export function MemberHub({
       })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-      if (!active || weekly?.id !== id) return;
+      if (!active || run !== generation || weekly?.id !== id) return;
       const aligned =
         weekly.updatedAt === season.data.updated_at &&
         weekly.week?.year === season.data.season_data.seasonYear &&
@@ -196,15 +200,29 @@ export function MemberHub({
       : undefined;
     if (genesis) {
       window.addEventListener("genesis:refresh", forceRefresh);
+      window.addEventListener("online", forceRefresh);
       window.addEventListener("focus", refresh);
       window.addEventListener("pageshow", refresh);
       document.addEventListener("visibilitychange", refresh);
     }
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "SIGNED_IN" && session && session.user.id !== account) {
+        generation++;
+        account = session.user.id;
+        observed = undefined;
+        setState(null);
+        setError("");
+        window.clearTimeout(timerId);
+        timerId = window.setTimeout(forceRefresh, 0);
+      }
       if (event === "SIGNED_OUT") {
-        active = false;
+        generation++;
+        account = undefined;
+        observed = undefined;
+        window.clearTimeout(timerId);
         setState(null);
         setError("Sign in to open your league.");
       }
@@ -212,14 +230,16 @@ export function MemberHub({
     return () => {
       active = false;
       subscription.unsubscribe();
+      window.clearTimeout(timerId);
       window.clearInterval(timer);
       window.removeEventListener("genesis:refresh", forceRefresh);
+      window.removeEventListener("online", forceRefresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [seasonId, genesis]);
-  if(genesis&&!state&&!error)return <Splash/>;
+  if (genesis && !state && !error) return <Splash />;
   if (state && !error)
     return (
       <Hub
@@ -284,10 +304,17 @@ export function MemberHub({
               : "Loading league…"
             : error || "Loading league…"}
         </h1>
-        {genesis && error && (
-          <p>{error} Use the account that claimed your team.</p>
+        {genesis && error && <p>{error}</p>}
+        {error.startsWith("Unable to reconnect") && (
+          <button
+            type="button"
+            className="pl-go"
+            onClick={() => location.reload()}
+          >
+            Retry connection
+          </button>
         )}
-        {error && (
+        {error && !error.startsWith("Unable to reconnect") && (
           <div className="mt-6 flex justify-center gap-6 text-amber-300">
             <Link
               className={genesis ? "pl-go" : undefined}

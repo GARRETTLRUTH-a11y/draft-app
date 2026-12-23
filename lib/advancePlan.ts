@@ -1,13 +1,22 @@
-import { exactWindow } from "./rtaActions";
-import type { AdvanceWindow } from "./season";
-
+import { REMINDER_TIMEZONE, type AdvanceWindow } from "./season";
+import { localKickoff } from "./kickoffTime";
+export function exactWindow(value: string): AdvanceWindow {
+  const { day, time } = easternFields(value)!;
+  const hour = Number(time.slice(0, 2));
+  return {
+    date: day,
+    startHour: hour,
+    endHour: hour,
+    exactAt: new Date(value).toISOString(),
+  };
+}
 export type AdvancePlan = {
   deadline?: string;
   startAt?: string;
   endAt?: string;
 };
 export const requiredPlan =
-  "Set the next advance time or enter a custom message before publishing.";
+  "Choose a time, a window or a custom message before publishing.";
 export function realMessage(text: string) {
   const plain = text
     .normalize("NFKC")
@@ -24,6 +33,12 @@ export function advancePlan(
   input: AdvancePlan,
   now: number,
 ): { window: AdvanceWindow | null; error: string } {
+  if (
+    [input.deadline, input.startAt, input.endAt].some(
+      (v) => v !== undefined && typeof v !== "string",
+    )
+  )
+    return { window: null, error: requiredPlan };
   const text = input.deadline?.trim() || "";
   const { startAt, endAt } = input;
   const fail = (error: string) => ({ window: null, error });
@@ -59,4 +74,34 @@ export function advancePlan(
     window.startHour = exactWindow(startAt).startHour;
   }
   return { window, error: "" };
+}
+
+export function easternFields(instant?: string) {
+  if (!instant || !Number.isFinite(Date.parse(instant))) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: REMINDER_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(instant));
+  const part = (name: string) => parts.find((p) => p.type === name)!.value;
+  return {
+    day: [part("year"), part("month"), part("day")].join("-"),
+    time: part("hour") + ":" + part("minute"),
+  };
+}
+export function easternRange(
+  day: string,
+  from: string,
+  to: string,
+  endDay = day,
+): AdvancePlan {
+  return {
+    startAt: localKickoff(day, from, REMINDER_TIMEZONE)?.at,
+    endAt: localKickoff(endDay, to, REMINDER_TIMEZONE)?.at ?? "",
+    deadline: "",
+  };
 }

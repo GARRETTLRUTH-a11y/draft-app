@@ -1,11 +1,11 @@
+import { advancePlan, exactWindow, type AdvancePlan } from "./advancePlan";
+export { exactWindow } from "./advancePlan";
 import { cpuAt } from "./autopilot";
 import {
   formatAdvanceWindow,
   formatReminderDate,
   readyPlayerIdsForWeek,
-  REMINDER_TIMEZONE,
   type SeasonData,
-  type AdvanceWindow,
   type ExtensionRequest,
 } from "./season";
 
@@ -20,6 +20,7 @@ export type RtaInput = {
   team?: string;
   id?: string;
   time?: string;
+  plan?: AdvancePlan;
   reason?: string;
   roomOnly?: boolean;
 };
@@ -48,24 +49,6 @@ export function timeValue(value: string) {
   if (!Number.isFinite(t) || localInput(t) !== value)
     throw new RtaError("Choose a valid local date and time.");
   return new Date(t).toISOString();
-}
-export function exactWindow(value: string): AdvanceWindow {
-  const at = new Date(value);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: REMINDER_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const part = (name: string) => parts.find((p) => p.type === name)!.value;
-  return {
-    date: [part("year"), part("month"), part("day")].join("-"),
-    startHour: Number(part("hour")),
-    endHour: Number(part("hour")),
-    exactAt: at.toISOString(),
-  };
 }
 export function deadline(room: SeasonData) {
   return room.advanceWindow
@@ -181,8 +164,22 @@ export function applyRta(
       throw new RtaError("Set the advance time first.");
     return {};
   }
-  if (action === "change")
-    return { next: { ...room, advanceWindow: exactWindow(time(input, now)) } };
+  if (action === "change") {
+    // Accept the prior single timestamp from already open tabs.
+    if (input.plan === undefined)
+      return {
+        next: { ...room, advanceWindow: exactWindow(time(input, now)) },
+      };
+    if (
+      !input.plan ||
+      typeof input.plan !== "object" ||
+      input.time !== undefined
+    )
+      throw new RtaError("Choose one advance plan.");
+    const result = advancePlan(input.plan, now);
+    if (!result.window) throw new RtaError(result.error);
+    return { next: { ...room, advanceWindow: result.window } };
+  }
   const matches = room.extensionRequests.filter(
     (r) => r.id === input.id && r.week === room.currentWeek,
   );

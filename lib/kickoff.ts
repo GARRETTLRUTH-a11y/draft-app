@@ -8,10 +8,10 @@ export type Proposal = KickoffTime & {
   id: string;
   last: string;
   author?: string;
-  proposer?: Side;
+  proposer?: Side | null; // null when an older proposal has no verifiable sender
   messageId?: string;
   openedAt?: number;
-  respondedAt?: Partial<Record<Side,number>>;
+  respondedAt?: Partial<Record<Side, number>>;
   votes: Partial<Record<Side, string>>;
   status: "pending" | "confirmed" | "declined" | "expired";
   dirty: boolean;
@@ -25,6 +25,19 @@ export function schedulable(room: SeasonData, g: Game, now: number) {
     !g.watch?.delayed &&
     (!g.scheduledKickoffAt || Date.parse(g.scheduledKickoffAt) > now)
   );
+}
+export function senderConfirmation(
+  id: string,
+  time: KickoffTime,
+  source?: { user: string; side: Side },
+) {
+  const author = source && actor(id, source.user);
+  return {
+    author,
+    proposer: source?.side ?? null,
+    // Only the other coach's click is a response for timing statistics.
+    votes: source && author && !time.choices ? { [source.side]: author } : {},
+  };
 }
 export function suggest(
   g: Game,
@@ -53,15 +66,12 @@ export function suggest(
     ...g,
     kickoffProposal: {
       ...time,
-      ...(time.choices && source
-        ? { author: actor(id, source.user), proposer: source.side }
-        : {}),
+      ...senderConfirmation(id, time, source),
       id,
       openedAt: now,
       last: id,
       messageId: p?.messageId ?? g.kickoffScheduleMessageId,
       status: "pending",
-      votes: {},
       dirty: true,
     },
   };
@@ -95,6 +105,7 @@ export function chooseZone(
     event,
     now,
     true,
+    { user, side },
   );
 }
 export function vote(
@@ -136,7 +147,7 @@ export function vote(
     ...p,
     last,
     votes,
-    respondedAt: {...p.respondedAt,[side]:now},
+    respondedAt: { ...p.respondedAt, [side]: now },
     dirty: true,
     status: confirmed ? "confirmed" : "pending",
   };
@@ -226,7 +237,7 @@ export function kickoffCard(g: Game) {
           ", choose the zone you meant for **" +
           p.wallLabel +
           "**.",
-        "Both coaches will confirm the exact kickoff next.",
+        "Choosing a time zone confirms your side. Your opponent confirms next.",
         previous,
       ]
         .filter(Boolean)
@@ -262,7 +273,10 @@ export function kickoffCard(g: Game) {
       : "",
     previous,
     pending
-      ? "Both coaches must confirm. A different time resets both votes."
+      ? p.votes.away || p.votes.home
+        ? clean(p.votes.away ? g.homeTeam : g.awayTeam) +
+          ", tap **Confirm kickoff** or suggest another time."
+        : "Both coaches must confirm this time."
       : confirmed
         ? g.autoLockAtKickoff === false
           ? "Kickoff auto-lock is off."

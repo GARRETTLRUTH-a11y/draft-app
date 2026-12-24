@@ -4,6 +4,7 @@ import type { GenesisPickMatchup as Game, SeasonData } from "./season";
 import { genesisRoom } from "./genesisRelease";
 import { teamKey } from "./dynasty";
 import {
+  eligibleMessage,
   readDiscord,
   snowflake,
   verifyThread,
@@ -16,6 +17,7 @@ import {
   expire,
   kickoffCard,
   schedulable,
+  senderConfirmation,
   suggest,
   vote,
   type Side,
@@ -151,10 +153,79 @@ async function publish(db: SupabaseClient, thread: string, gameId: string) {
       kickoffProposal: { ...p, messageId: body.id, dirty: false },
     };
     if (p.status === "confirmed") saved.kickoffScheduleMessageId = body.id;
-    if (await replace(db, row, patchMatch(room, saved))) return true;
+    if (await replace(db, row, patchMatch(room, saved))) {
+      if (p.status === "pending" && p.proposer && p.votes[p.proposer])
+        console.info(
+          "Genesis kickoff sender confirmed",
+          g.awayTeam,
+          "at",
+          g.homeTeam,
+          p.proposer,
+        );
+      return true;
+    }
     repair = true;
   }
   return false;
+}
+
+// Older chat proposals kept the message ID but not the sender. Recover just
+// the proposer's side on untouched cards, never finalize an old game here.
+export async function recoverSender(
+  db: SupabaseClient,
+  room: SeasonData,
+  g: Game,
+  guild: string,
+  messages: Message[],
+  now: number,
+) {
+  const p = g.kickoffProposal;
+  const since = g.watch?.kickoffSince;
+  if (
+    !p ||
+    p.status !== "pending" ||
+    p.choices ||
+    p.proposer !== undefined ||
+    p.last !== p.id ||
+    Object.keys(p.votes).length ||
+    !snowflake(p.id) ||
+    !snowflake(g.threadId) ||
+    !p.messageId ||
+    since == null ||
+    !(Date.parse(p.at) > now) ||
+    !schedulable(room, g, now)
+  )
+    return g;
+  const msg: Message | undefined =
+    messages.find((m) => m.id === p.id) ??
+    (
+      await readDiscord(
+        "/channels/" + g.threadId + "/messages?around=" + p.id + "&limit=1",
+      )
+    )[0];
+  if (
+    msg?.id === p.id &&
+    !msg.edited_timestamp &&
+    eligibleMessage(msg, g, since)
+  ) {
+    const time = parseKickoffChat(msg.content ?? "", Date.parse(msg.timestamp));
+    if (time && !time.choices && time.at === p.at && time.zone === p.zone) {
+      const user = msg.author!.id;
+      const side = await coachSide(db, room, g, guild, user);
+      if (side)
+        return {
+          ...g,
+          kickoffProposal: {
+            ...p,
+            ...senderConfirmation(p.id, time, { user, side }),
+            dirty: true,
+          },
+        };
+    }
+  }
+  // A command or modal interaction ID is not a chat message. Leave those
+  // cards on manual confirmation without probing Discord on every poll.
+  return { ...g, kickoffProposal: { ...p, proposer: null } };
 }
 
 export async function pollKickoff(
@@ -195,6 +266,8 @@ export async function pollKickoff(
       next = suggest(next, time, msg.id, now, false, { user: id, side });
       break;
     }
+    if (next === g)
+      next = await recoverSender(db, room, g, guild, messages, now);
   }
   if (next !== g) {
     const row = await readWagerRoom(db);
@@ -296,11 +369,11 @@ export async function handleKickoff(db: SupabaseClient, input: Input) {
       next.kickoffProposal!.status === "confirmed"
         ? "Both coaches confirmed. Kickoff is scheduled."
         : action === "zone"
-          ? "Zone selected. Both teams still need to confirm."
+          ? "Time zone selected. Your team is confirmed. Waiting for your opponent."
           : next.kickoffProposal!.choices && action === "propose"
             ? "Choose your time zone on the kickoff card."
             : action === "propose"
-              ? "Time proposed. Both coaches must confirm."
+              ? "Time proposed. Your team is confirmed. Waiting for your opponent."
               : action === "decline"
                 ? "Proposal declined. Use /schedule to offer a new time."
                 : "Your team confirmed. Waiting for the other coach.";

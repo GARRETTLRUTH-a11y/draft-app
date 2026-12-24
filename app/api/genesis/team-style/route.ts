@@ -4,6 +4,7 @@ import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { loadDirectory } from "@/lib/roleSync";
 import { lookup, type Role, roleSchool } from "@/lib/teamRoles";
 import {
+  botGaps,
   inspectStyle,
   patchStyle,
   techTeams,
@@ -53,7 +54,13 @@ export async function POST(req: Request) {
     const state = value ?? { until: 0, receipts: {} };
     const rows = d.roles
       .flatMap((r) => {
-        const row = inspectStyle(r, d, body.all, state.receipts[r.id]);
+        const row = inspectStyle(
+          r,
+          d,
+          body.all,
+          state.receipts[r.id],
+          body.staff === true,
+        );
         return row ? [row] : [];
       })
       .sort(
@@ -69,7 +76,12 @@ export async function POST(req: Request) {
       school,
       ...lookup(room, school, d),
     }));
+    const artwork = ready.filter((r) => !r.iconOk || !r.displayOk);
     const report = {
+      gaps: botGaps(d),
+      staff: rows
+        .filter((r) => r.staffFlags.length && !r.blocked.length)
+        .map((r) => r.school + " (" + r.staffFlags.join(", ") + ")"),
       total: rows.length,
       schools: checks.length,
       verified: rows.filter((r) => r.done).length,
@@ -96,7 +108,7 @@ export async function POST(req: Request) {
     if (body.action === "review" || !ready.length) return reply(report);
     if (state.until > Date.now())
       return reply({ ...report, wait: state.until - Date.now() });
-    const batch = ready.slice(0, 10);
+    const batch = (artwork.length ? artwork : ready).slice(0, 10);
     if (!(await iconSupport(d.guild)))
       return reply({ error: "Discord role icons are unavailable." }, 409);
     // Reserve one batch and retain its original Discord fields before any write.
@@ -128,7 +140,21 @@ export async function POST(req: Request) {
       try {
         const result = await patchStyle(d.guild, row, icons[i]);
         if (result.receipt) state.receipts[row.role.id] = result.receipt;
-        if (result.error) fail(result.error);
+        if (result.error) {
+          fail(result.error);
+          if (result.error.includes("403") && !artwork.length) {
+            for (const other of ready)
+              if (
+                (BigInt(row.missingBits) & BigInt(other.missingBits)) !==
+                  BigInt(0) &&
+                other.role.id !== row.role.id &&
+                other.patch.permissions !== undefined &&
+                !failed.some((f) => f.id === other.role.id)
+              )
+                failed.push({ id: other.role.id, message: "" });
+            break;
+          }
+        }
         if (result.delay) {
           wait = result.delay;
           break;

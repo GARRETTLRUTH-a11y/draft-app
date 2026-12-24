@@ -31,6 +31,7 @@ export type Directory = {
   roles: Role[];
   top: number;
   manage: boolean;
+  botPermissions?: string;
 };
 export const validId = (v: unknown): v is string =>
   typeof v === "string" && /^[1-9]\d{15,20}$/.test(v);
@@ -61,10 +62,13 @@ export function directory(
     guild,
     roles,
     top: Math.max(...grants.map((r) => r.position)),
+    botPermissions: String(
+      grants.reduce((bits, r) => bits | BigInt(r.permissions), BigInt(0)),
+    ),
     manage: grants.some((r) => has(r.permissions, [3, 28])),
   };
 }
-const elevated: Record<number, string> = {
+export const elevated: Record<number, string> = {
   1: "Kick Members",
   2: "Ban Members",
   3: "Administrator",

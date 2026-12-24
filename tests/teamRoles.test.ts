@@ -411,3 +411,41 @@ test("patch is limited to approved fields and pauses on rate limit", async (t) =
   await assert.rejects(patchStyle(guild, row));
   assert.ok((await patchStyle(guild, row, "test")).delay >= 2000);
 });
+test("artwork, ordinary cleanup and legacy staff cleanup are independent", async (t) => {
+  const r = { ...role("Colorado State", 2, String(1024 + 2 ** 17 + 2 ** 28)) };
+  const basic = inspectStyle(r, d, true)!;
+  assert.equal(basic.patch.permissions, String(1024 + 2 ** 28));
+  assert.ok(basic.staffFlags.length);
+  assert.equal(
+    lookup({}, "Colorado State", { ...d, roles: [r] }).issue,
+    "protected",
+  );
+  const remove = inspectStyle(r, d, true, undefined, true)!;
+  assert.equal(remove.patch.permissions, "1024");
+  assert.ok(
+    inspectStyle({ ...r, name: "Texas" }, d, true, undefined, true)?.blocked
+      .length,
+  );
+  const saved = {
+    ...r,
+    colors: basic.patch.colors,
+    mentionable: true,
+    hoist: false,
+    icon: "school",
+  };
+  let n = 0;
+  t.mock.method(globalThis, "fetch", async (_: string, o: RequestInit) => {
+    const payload = JSON.parse(String(o.body));
+    if (n++ === 0) {
+      assert.ok(!("permissions" in payload));
+      return Response.json(saved);
+    }
+    assert.deepEqual(payload, { permissions: "1024" });
+    return Response.json({ ...saved, permissions: "1024" });
+  });
+  const first = await patchStyle(guild, remove, "test");
+  assert.ok(first.receipt);
+  const second = inspectStyle(saved, d, true, first.receipt, true)!;
+  assert.ok((await patchStyle(guild, second)).receipt);
+  assert.equal(n, 2);
+});

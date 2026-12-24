@@ -1,5 +1,6 @@
 import { GENESIS_ROLE_ID } from "./discordPvpThreads";
 import {
+  elevated,
   roleSchool,
   roleWarnings,
   validId,
@@ -9,16 +10,27 @@ import {
 import { schoolRole } from "./schoolRoles";
 
 export const techTeams = ["Georgia Tech", "Virginia Tech"];
-const extras = [17, 43, 44].reduce(
-  (mask, n) => mask | (BigInt(1) << BigInt(n)),
-  BigInt(0),
-);
+const mask = (bits: number[]) =>
+  bits.reduce((mask, n) => mask | (BigInt(1) << BigInt(n)), BigInt(0));
+const extras = mask([17, 43, 44]);
+const legacyStaff = mask([
+  1, 2, 4, 5, 7, 13, 22, 23, 24, 27, 28, 29, 30, 34, 40,
+]);
+export function botGaps(d: Directory) {
+  const grants = BigInt(d.botPermissions ?? "0");
+  return (grants & mask([3])) !== BigInt(0)
+    ? []
+    : [17, 43, 44]
+        .filter((p) => (grants & mask([p])) === BigInt(0))
+        .map((p) => elevated[p]);
+}
 export type Receipt = { school: string; icon: string };
 export function inspectStyle(
   role: Role,
   d: Directory,
   all: boolean,
   prior?: Receipt,
+  staff = false,
 ) {
   const school = roleSchool(role.name);
   if (
@@ -29,15 +41,44 @@ export function inspectStyle(
   )
     return;
   const clean = all || techTeams.includes(school);
+  const legacy =
+    school === "Colorado State" || school === "South Florida"
+      ? legacyStaff
+      : school === "Fresno State"
+        ? mask([22])
+        : BigInt(0);
+  const remove = extras | (staff && all ? legacy : BigInt(0));
   const safePermissions = /^\d+$/.test(role.permissions)
-    ? String(BigInt(role.permissions) & ~extras)
+    ? String(BigInt(role.permissions) & ~remove)
     : role.permissions;
-  const blocked = roleWarnings({ ...role, permissions: safePermissions }, d);
+  const staffFlags = roleWarnings(
+    {
+      ...role,
+      permissions: /^\d+$/.test(role.permissions)
+        ? String(BigInt(role.permissions) & ~extras)
+        : role.permissions,
+    },
+    d,
+  );
+  const blocked = roleWarnings(
+    {
+      ...role,
+      permissions: /^\d+$/.test(role.permissions)
+        ? String(BigInt(role.permissions) & ~(extras | legacy))
+        : role.permissions,
+    },
+    d,
+  );
   if (!d.manage || !(role.position < d.top))
     blocked.push("Bot hierarchy or permissions");
   const { colors, hoist, mentionable } = schoolRole(school);
   const permissions =
     clean && safePermissions !== role.permissions ? safePermissions : undefined;
+  const bot = BigInt(d.botPermissions ?? "0");
+  const missingBits =
+    permissions === undefined || (bot & mask([3])) !== BigInt(0)
+      ? "0"
+      : String((BigInt(role.permissions) ^ BigInt(permissions)) & ~bot);
   const patch = {
     colors,
     hoist,
@@ -55,11 +96,15 @@ export function inspectStyle(
   return {
     school,
     role,
+    missingBits,
     blocked,
+    staffFlags,
     patch,
     iconOk,
     displayOk,
-    extras: safePermissions !== role.permissions,
+    extras:
+      /^\d+$/.test(role.permissions) &&
+      (BigInt(role.permissions) & extras) !== BigInt(0),
     done: iconOk && displayOk && permissions === undefined,
   };
 }
@@ -73,6 +118,10 @@ export async function patchStyle(guild: string, row: StyleRow, icon?: string) {
     (!icon && !row.iconOk)
   )
     throw Error();
+  // Cosmetic writes never submit permission bits. Confirm the icon against
+  // a fresh guild read before making a separate, scoped permissions change.
+  const cleanup = row.iconOk && row.displayOk;
+  const { colors, mentionable, hoist } = row.patch;
   const r = await fetch(
     "https://discord.com/api/v10/guilds/" + guild + "/roles/" + row.role.id,
     {
@@ -88,7 +137,9 @@ export async function patchStyle(guild: string, row: StyleRow, icon?: string) {
         ),
       },
       body: JSON.stringify({
-        ...row.patch,
+        ...(cleanup
+          ? { permissions: row.patch.permissions }
+          : { colors, mentionable, hoist }),
         ...(icon
           ? { icon, ...(row.role.unicode_emoji ? { unicode_emoji: null } : {}) }
           : {}),
@@ -112,13 +163,15 @@ export async function patchStyle(guild: string, row: StyleRow, icon?: string) {
     result?.id !== row.role.id ||
     result.name !== row.role.name ||
     !result.icon ||
-    result.permissions !== (row.patch.permissions ?? row.role.permissions)
+    result.permissions !==
+      (cleanup ? row.patch.permissions : row.role.permissions)
   )
     return {
       delay,
       error:
         "Discord " +
         r.status +
+        (result?.code ? " (" + result.code + ")" : "") +
         " " +
         Object.keys(result?.errors ?? {}).join(", "),
     };

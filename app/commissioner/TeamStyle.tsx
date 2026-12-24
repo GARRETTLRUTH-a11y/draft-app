@@ -3,6 +3,8 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 type Failure = { id: string; message: string };
 type Review = {
+  gaps: string[];
+  staff: string[];
   total: number;
   schools: number;
   verified: number;
@@ -21,10 +23,10 @@ type Review = {
 export function TeamStyle() {
   const [data, set] = useState<Review>(),
     [busy, work] = useState(false),
-    [all, scope] = useState(false),
+    [mode, scope] = useState("tech"),
     [status, tell] = useState(""),
     [errors, warn] = useState<string[]>([]);
-  async function run(apply: boolean, broad = all) {
+  async function run(apply: boolean, choice = mode) {
     work(true);
     warn([]);
     tell("Checking Discord roles…");
@@ -43,7 +45,8 @@ export function TeamStyle() {
           },
           body: JSON.stringify({
             action: apply ? "apply" : "review",
-            all: broad,
+            all: choice !== "tech",
+            staff: choice === "staff",
             skip: failed.map((f) => f.id),
           }),
           cache: "no-store",
@@ -53,14 +56,14 @@ export function TeamStyle() {
         const next: Review = result;
         set(next);
         failed.push(...(next.failed ?? []));
-        warn(failed.map((f) => f.message));
+        warn(failed.map((f) => f.message).filter(Boolean));
         if (!apply || !next.remaining) {
           tell(
             !apply
               ? "Review complete. No changes made."
               : next.verified === next.total
                 ? "All team roles verified in Discord."
-                : "Update finished. Review remaining roles below.",
+                : "Update finished. Review remaining roles below. Permission changes pause on a Discord refusal.",
           );
           return;
         }
@@ -92,7 +95,7 @@ export function TeamStyle() {
       {data && (
         <>
           <strong>
-            {data.branded} of {data.total} team roles verified across{" "}
+            {data.branded} of {data.total} team styles verified across{" "}
             {data.schools} schools
           </strong>
           <p>
@@ -104,10 +107,26 @@ export function TeamStyle() {
             reassignment. {data.tech.join(" · ")}
           </p>
           <p>
-            {data.extras} roles have extra permissions. Remove only Mention
-            Everyone, Create Expressions and Create Events for the selected
-            teams.
+            {data.extras} roles have extra permissions. Remove Mention Everyone,
+            Create Expressions and Create Events for the selected teams.
           </p>
+          {!!data.gaps.length && !!data.extras && (
+            <p>
+              RTA Tool lacks {data.gaps.join(", ")}. Discord may require a
+              server admin to clear these permissions. Artwork is applied
+              separately.
+            </p>
+          )}
+          {!!data.staff.length && (
+            <p>Extra staff permissions · {data.staff.join(" • ")}</p>
+          )}
+          {mode === "staff" && (
+            <p>
+              Also remove the legacy moderation and management permissions from
+              Colorado State and USF, and Mute Members from Fresno State. All
+              other permissions stay unchanged.
+            </p>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -116,10 +135,10 @@ export function TeamStyle() {
           >
             <select
               aria-label="Permission cleanup"
-              value={all ? "all" : "tech"}
+              value={mode}
               disabled={busy}
               onChange={(e) => {
-                const broad = e.target.value === "all";
+                const broad = e.target.value;
                 scope(broad);
                 set(undefined);
                 void run(false, broad);
@@ -127,6 +146,9 @@ export function TeamStyle() {
             >
               <option value="tech">Georgia Tech And Virginia Tech Only</option>
               <option value="all">All College Team Roles</option>
+              <option value="staff">
+                All Colleges Plus Three Staff Cleanups
+              </option>
             </select>
             <button
               className="wp-main"

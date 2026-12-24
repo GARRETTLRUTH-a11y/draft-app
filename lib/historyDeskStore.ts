@@ -82,11 +82,38 @@ export async function signPhotos(db: SupabaseClient, view: DeskView) {
 }
 
 // Only sign files from entries the current viewer can already read.
+export async function signFilms(db: SupabaseClient, view: DeskView) {
+  const ids = [
+    ...new Set(
+      [...view.stories, ...view.queue].flatMap((s) =>
+        s.kind === "graveyard" && s.film && /^\d{15,21}$/.test(s.film)
+          ? [s.film]
+          : [],
+      ),
+    ),
+  ];
+  if (!ids.length) return;
+  const storage = db.storage.from("genesis-history-media");
+  const paths = ids.flatMap((id) => [
+    "graveyard/" + id + ".mp4",
+    "graveyard/" + id + ".jpg",
+  ]);
+  const { data } = await storage.createSignedUrls(paths, 3600);
+  const urls = new Map((data ?? []).map((item) => [item.path, item.signedUrl]));
+  for (const id of ids) {
+    const key = "graveyard/" + id;
+    const url = urls.get(key + ".mp4");
+    if (url) {
+      view.films ??= {};
+      view.films[id] = { url, poster: urls.get(key + ".jpg") || undefined };
+    }
+  }
+}
 export async function signFiles(db: SupabaseClient, view: DeskView) {
   const allowed = new Set(
     [...view.stories, ...view.queue]
-      .filter((s) => s.kind === "graveyard" && s.missing)
-      .map((s) => s.source?.split("/").at(-1))
+      .filter((s) => s.kind === "graveyard" && (s.missing || s.film))
+      .map((s) => s.film || s.source?.split("/").at(-1))
       .filter(Boolean),
   );
   if (!allowed.size) return;

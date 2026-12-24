@@ -1,3 +1,4 @@
+import { publishCoaches } from "@/lib/coachArchiveImport";
 import { audit } from "@/lib/opsJournal";
 import { pendingRuling } from "@/lib/rulings";
 import { createClient } from "@supabase/supabase-js";
@@ -15,6 +16,7 @@ import {
   saveDesk,
   signPhotos,
   signFiles,
+  signFilms,
 } from "@/lib/historyDeskStore";
 import type { SeasonData } from "@/lib/season";
 import { thisWeek } from "@/lib/playerWeek";
@@ -115,13 +117,25 @@ async function handle(request: Request, write: boolean) {
     if (write) {
       if (input.action !== "submit" && desk.version !== input.version)
         throw new Changed("The inbox changed. Refresh and review again.");
-      desk = apply(desk, actor, input);
+      if (input.action === "publishCoaches" && actor.owner) {
+        const next = publishCoaches(desk);
+        const preview = visible(next, { id: "member", name: "", owner: false });
+        await signFilms(db, preview);
+        const film = preview.stories.find((s) => s.film)?.film;
+        if (!film || !preview.films?.[film]?.url)
+          throw new Invalid("Check the saved video before publishing.");
+        desk = next;
+      } else desk = apply(desk, actor, input);
       await saveDesk(db, desk);
       if (actor.owner) await audit(room, "History · " + input.action);
     }
     const view = visible(desk, actor);
     if (actor.owner) view.notices = weekly(room);
-    await Promise.allSettled([signPhotos(db, view), signFiles(db, view)]);
+    await Promise.allSettled([
+      signPhotos(db, view),
+      signFiles(db, view),
+      signFilms(db, view),
+    ]);
     return reply(view);
   } catch (e) {
     if (e instanceof Invalid || e instanceof Changed)

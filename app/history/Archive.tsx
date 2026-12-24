@@ -42,7 +42,10 @@ function useDesk() {
     [problem, warn] = useState(""),
     [saving, wait] = useState(false);
   const savingNow = useRef(false);
-  async function save(action: DeskAction, success: string) {
+  async function save(
+    action: DeskAction | { action: "publishCoaches" },
+    success: string,
+  ) {
     if (savingNow.current || !feed.result) return false;
     savingNow.current = true;
     wait(true);
@@ -112,13 +115,91 @@ function Feedback({ desk }: { desk: DeskHook }) {
     </div>
   );
 }
+function Body({ text }: { text: string }) {
+  return (
+    <div className="ar-body">
+      {text.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>*]+)/g).map((v, i) =>
+        v.startsWith("**") ? (
+          <strong key={i}>{v.slice(2, -2)}</strong>
+        ) : v.startsWith("https://") || v.startsWith("http://") ? (
+          <a key={i} href={v} target="_blank" rel="noreferrer">
+            {v}
+          </a>
+        ) : (
+          v
+        ),
+      )}
+    </div>
+  );
+}
+
+function CoachStory({ item, view }: { item: Story; view: DeskView }) {
+  const parts = item.body.split(
+    /^(Cause of Death|Manner of Death|Last Words):[ \t]*/gim,
+  );
+  const film = item.film && view.films?.[item.film];
+  const [failed, setFailed] = useState("");
+  return (
+    <div className={item.film ? "ar-film-layout" : undefined}>
+      <div>
+        {parts[0].trim() && <Body text={parts[0].trim()} />}
+        {parts.length > 1 && (
+          <dl className="ar-epitaph">
+            {parts.map(
+              (label, i) =>
+                i % 2 === 1 && (
+                  <div key={i}>
+                    <dt className="ar-eyebrow">{label}</dt>
+                    <dd>
+                      <Body text={parts[i + 1].trim()} />
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        )}
+      </div>
+      {item.film && (
+        <figure className="ar-film" id={"film-" + item.id}>
+          <figcaption className="ar-eyebrow">
+            Remembering {item.title}’s High School Career
+          </figcaption>
+          {film && failed !== film.url ? (
+            <video
+              aria-label={item.title + "’s high school video"}
+              controls
+              playsInline
+              preload="metadata"
+              poster={film.poster}
+              src={film.url}
+              onError={() => setFailed(film.url)}
+            />
+          ) : (
+            <p>Refresh the archive to reload this video.</p>
+          )}
+        </figure>
+      )}
+    </div>
+  );
+}
 function Content({ item, view }: { item: Story; view: DeskView }) {
-  const files = view.files?.[item.source?.split("/").at(-1) || ""] || [];
+  const files =
+    view.files?.[item.film || item.source?.split("/").at(-1) || ""] || [];
   return (
     <>
       {item.kind === "graveyard" && (item.school || item.leftOn) && (
         <div className="ar-departure">
-          {item.school && <SchoolName name={item.school} size={32} />}
+          {item.school
+            ?.split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((name, i) =>
+              name.toLowerCase() === "various teams" ? (
+                <span key={i}>{name}</span>
+              ) : (
+                <SchoolName name={name} size={32} key={i} />
+              ),
+            )}
           {item.leftOn && (
             <time dateTime={item.leftOn}>
               Left {date(item.leftOn + "T12:00:00Z")}
@@ -126,19 +207,11 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
           )}
         </div>
       )}
-      <div className="ar-body">
-        {item.body.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>*]+)/g).map((v, i) =>
-          v.startsWith("**") ? (
-            <strong key={i}>{v.slice(2, -2)}</strong>
-          ) : v.startsWith("https://") || v.startsWith("http://") ? (
-            <a key={i} href={v} target="_blank" rel="noreferrer">
-              {v}
-            </a>
-          ) : (
-            v
-          ),
-        )}
-      </div>
+      {item.kind === "graveyard" ? (
+        <CoachStory item={item} view={view} />
+      ) : (
+        <Body text={item.body} />
+      )}
       {item.photos?.map((id, i) =>
         view.images[id] ? (
           <a
@@ -164,15 +237,23 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
       {files.map((f, i) => (
         <p key={f.url}>
           <a href={f.url} download rel="noreferrer">
-            Download attachment {files.length > 1 ? i + 1 : ""} (
-            {f.ext.toUpperCase()}) ↓
+            {item.film ? "Download Original Video" : "Download attachment"}{" "}
+            {files.length > 1 ? i + 1 : ""} ({f.ext.toUpperCase()}) ↓
           </a>
         </p>
       ))}
+      {item.source && item.kind === "graveyard" && (
+        <details className="ar-source">
+          <summary>Source</summary>
+          <a href={item.source} target="_blank" rel="noreferrer">
+            Original Discord post ↗
+          </a>
+        </details>
+      )}
       {(item.missing || 0) > files.length && (
         <p>See the original Discord post for the remaining attachment.</p>
       )}
-      {item.source && (
+      {item.source && item.kind !== "graveyard" && (
         <a href={item.source} target="_blank" rel="noreferrer">
           Original Discord post ↗
         </a>
@@ -221,11 +302,11 @@ function Inputs({
       {grave && (
         <div className="ar-departure-fields">
           <label>
-            Last school
+            School or schools
             <input
               value={fields.school || ""}
               maxLength={80}
-              placeholder="School at departure"
+              placeholder="Separate schools with commas"
               onChange={(e) => set({ ...fields, school: e.target.value })}
             />
           </label>
@@ -358,13 +439,34 @@ function Board({
         <p>{error || "Checking season results…"}</p>
       ) : (
         <>
-          {history.rulings?.filter(r=>!year||String(r.year)===year).filter(r=>[r.away,r.home,r.note,r.decision].join(" ").toLowerCase().includes(query.trim().toLowerCase())).map(r=><article className="ar-panel" key={r.at+r.away}>
-             <div className="ar-eyebrow">* Commissioner ruling · {r.year} · Week {r.week}</div>
-             <h3>{r.away} at {r.home} · {r.decision}</h3>
-             <strong>Genesis · {r.result}</strong><p>EA · {r.ea}</p>
-             <p>{[r.quarter,r.clock,r.note].filter(Boolean).join(" · ")}</p>
-             {r.stream&&<a href={r.stream} target="_blank" rel="noreferrer">View stream ↗</a>}
-          </article>)}
+          {history.rulings
+            ?.filter((r) => !year || String(r.year) === year)
+            .filter((r) =>
+              [r.away, r.home, r.note, r.decision]
+                .join(" ")
+                .toLowerCase()
+                .includes(query.trim().toLowerCase()),
+            )
+            .map((r) => (
+              <article className="ar-panel" key={r.at + r.away}>
+                <div className="ar-eyebrow">
+                  * Commissioner ruling · {r.year} · Week {r.week}
+                </div>
+                <h3>
+                  {r.away} at {r.home} · {r.decision}
+                </h3>
+                <strong>Genesis · {r.result}</strong>
+                <p>EA · {r.ea}</p>
+                <p>
+                  {[r.quarter, r.clock, r.note].filter(Boolean).join(" · ")}
+                </p>
+                {r.stream && (
+                  <a href={r.stream} target="_blank" rel="noreferrer">
+                    View stream ↗
+                  </a>
+                )}
+              </article>
+            ))}
           <p>
             {games.length} recorded finals
             {!history.fresh || history.missing.length
@@ -374,7 +476,8 @@ function Board({
           {games.slice(0, limit).map((g, i) => (
             <div className="ar-game" key={i}>
               <small>
-                {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}{g.ruling?" * "+g.ruling:""}
+                {g.year} · {g.stage} · {g.pvp ? "PvP" : "CPU"}
+                {g.ruling ? " * " + g.ruling : ""}
               </small>
               {[g.a, g.b].map((t) => (
                 <div className="ar-row" key={t.team}>
@@ -416,7 +519,16 @@ export function ArchivePage({
     .filter((s) => s.kind === kind)
     .sort((a, b) => (old ? 1 : -1) * sortDate(a).localeCompare(sortDate(b)));
   const list = stories.filter((s) =>
-    [s.year, s.title, s.school, s.leftOn, s.body, s.author, date(s.created)]
+    [
+      s.year,
+      s.title,
+      s.handle,
+      s.school,
+      s.leftOn,
+      s.body,
+      s.author,
+      date(s.created),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(q.trim().toLowerCase()),
@@ -583,13 +695,39 @@ export function ArchivePage({
                     : "Approved Hall of Fame entries will appear here."}
             </p>
           )}
+          {grave && list.length > 1 && (
+            <nav className="ar-index" aria-label="Jump to a coach">
+              {list.map((s) => (
+                <button
+                  key={s.id}
+                  data-verbatim=""
+                  onClick={() => {
+                    const card = document.getElementById("entry-" + s.id);
+                    card?.focus({ preventScroll: true });
+                    card?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  {s.title}
+                  {s.film ? " ▶ Video" : ""}
+                </button>
+              ))}
+            </nav>
+          )}
           {list.map((s) => (
-            <article className="ar-panel ar-entry" key={s.id}>
+            <article
+              className="ar-panel ar-entry ar-anchor"
+              id={"entry-" + s.id}
+              tabIndex={-1}
+              key={s.id}
+            >
               <div className="ar-eyebrow">
                 {s.year || sections[s.kind]} · {grave ? "Recorded " : ""}
                 {date(s.created)}
               </div>
-              <h2>{s.title}</h2>
+              <h2 data-verbatim={grave ? "" : undefined}>
+                {s.title}
+                {s.handle && <small> @{s.handle}</small>}
+              </h2>
               <p>
                 {grave && "Submitted by "}
                 {s.author}
@@ -789,6 +927,20 @@ export function Inbox({ desk }: { desk: DeskHook }) {
                   <h2>{sections[kind]}</h2>
                   <a href={paths[kind]}>View tab →</a>
                 </div>
+                {kind === "graveyard" && posts.length === 7 && (
+                  <button
+                    className="ar-gold"
+                    disabled={desk.saving}
+                    onClick={() =>
+                      void desk.save(
+                        { action: "publishCoaches" },
+                        "Published six coach entries and attached the recording.",
+                      )
+                    }
+                  >
+                    Publish Six Coach Entries With Video
+                  </button>
+                )}
                 {posts.length > 0 && (
                   <>
                     <p>

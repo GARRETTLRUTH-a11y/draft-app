@@ -1,4 +1,3 @@
-import {prepareFilm} from "./graveyard-film.mjs";
 import {iconSupport,roleIcon} from "../lib/schoolRoles.ts";
 import {directory as roleDirectory,lookup,roleWarnings} from "../lib/teamRoles.ts";
 import {CFB_TEAMS} from "../lib/cfbTeams.ts";
@@ -63,7 +62,6 @@ export async function verifyMembers(env) {
   const memberView=visible(archive,{owner:false,id:"review",name:""});
   if(memberView.queue.length||memberView.stories.length!==archive.published.length)throw Error("Archive review isolation failed");
   await preserveFiles(admin,env,archive.requests).catch(()=>console.warn("Genesis archive file copy deferred"));
-  await prepareFilm(admin,archive.requests).catch(e=>console.warn("Genesis coaching film deferred",e.message.slice(0,22)));
   await signPhotos(admin,ownerView);
   await signFiles(admin,ownerView);
   console.log("Genesis archive private files",Object.values(ownerView.files||{}).flat().length,"linked");

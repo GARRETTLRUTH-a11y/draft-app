@@ -27,6 +27,8 @@ export type Story = Fields & {
   missing?: number;
   published?: string;
   updatedBy?: string;
+  handle?: string;
+  film?: string;
 };
 export type Proposal = Story & {
   status: "pending" | "approved" | "returned";
@@ -56,6 +58,7 @@ export type DeskView = {
   notices: WeeklyNotice[];
   images: Record<string, string>;
   files?: Record<string, { ext: string; url: string }[]>;
+  films?: Record<string, { url: string; poster?: string }>;
 };
 export class Invalid extends Error {}
 export class Changed extends Error {}
@@ -228,6 +231,8 @@ export function apply(
       created: original.created,
       source: original.source,
       photos: original.photos,
+      handle: original.handle,
+      film: original.film,
       missing: original.missing,
       updatedBy: prior ? r.author : undefined,
       published: now,

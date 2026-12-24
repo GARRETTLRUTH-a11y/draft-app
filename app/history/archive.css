@@ -270,3 +270,63 @@
 .ar .ar-departure-fields input {
   width: 100%;
 }
+.ar.graveyard .ar-entry h2 {
+  text-transform: none;
+  font: 800 clamp(28px, 4vw, 40px)/1.14 var(--font-sans, system-ui);
+  letter-spacing: -0.035em;
+}
+.ar.graveyard h2 small {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.ar-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ar-index button {
+  border-radius: 24px;
+  text-transform: none;
+}
+.ar-epitaph {
+  margin: 18px 0;
+  padding: 14px 18px;
+  background: #0e0f12;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 8px 8px 0;
+}
+.ar-epitaph div + div {
+  margin-top: 12px;
+}
+.ar-epitaph dd,
+.ar-epitaph .ar-body {
+  margin: 0;
+}
+.ar-epitaph .ar-body {
+  line-height: 1.55;
+  margin-top: 4px;
+}
+.ar-source {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.ar-source summary {
+  color: #babbc3;
+}
+.ar-film-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 4px 28px;
+}
+.ar-film {
+  margin: 16px 0;
+  align-self: start;
+}
+.ar-film video {
+  display: block;
+  width: 100%;
+  max-height: min(58vh, 500px);
+  margin-top: 10px;
+  border-radius: 8px;
+  background: #08090a;
+}

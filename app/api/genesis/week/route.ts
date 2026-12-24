@@ -1,3 +1,4 @@
+import { inspectWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
@@ -33,7 +34,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "inspectWeekly" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -294,6 +295,7 @@ async function live(request: Request, input: Body) {
       { error: "Only the Genesis room owner can prepare the week." },
       403,
     );
+  if(input.action==="inspectWeekly") return reply(await inspectWeekly());
   let version = row.updated_at;
   return prepare(
     {
@@ -336,7 +338,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["inspectWeekly","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -349,6 +351,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
+  if (isGenesisPreview() && input.action==="inspectWeekly") return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

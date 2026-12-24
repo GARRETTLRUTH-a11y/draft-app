@@ -1,4 +1,5 @@
 "use client";
+import { WeeklyRepost } from "./WeeklyRepost";
 import { JoinAlerts } from "./JoinSettings";
 import { PvpStatus } from "./PvpStatus";
 import { InviteDesk } from "./InviteDesk";
@@ -228,6 +229,7 @@ export function OwnerWeek() {
               </span>
             </a>
             <WeekPrep preview={false} />
+            <WeeklyRepost />
             <div className="gd-tools">
               <h2>League management</h2>
               <div>

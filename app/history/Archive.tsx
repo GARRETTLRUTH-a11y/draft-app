@@ -134,12 +134,19 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
   const parts = item.body.split(
     /^(Cause of Death|Manner of Death|Last Words):[ \t]*/gim,
   );
-  const film = item.film && view.films?.[item.film];
+  const video = item.media?.find((path) => !path.endsWith(".jpg"));
+  const photos = item.media?.filter((path) => path.endsWith(".jpg")) ?? [];
+  const url = video && view.uploads?.[video];
+  const film = item.film
+    ? view.films?.[item.film]
+    : url
+      ? { url, poster: undefined }
+      : undefined;
   // A background refresh can rotate the signed URL during playback.
   const [playing, setPlaying] = useState("");
   const [failed, setFailed] = useState("");
   return (
-    <div className={item.film ? "ar-film-layout" : undefined}>
+    <div className={item.film || video ? "ar-film-layout" : undefined}>
       <div>
         {parts[0].trim() && <Body text={parts[0].trim()} />}
         {parts.length > 1 && (
@@ -158,14 +165,18 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
           </dl>
         )}
       </div>
-      {item.film && (
+      {(item.film || video) && (
         <figure className="ar-film" id={"film-" + item.id}>
           <figcaption className="ar-eyebrow">
-            Remembering {item.title}’s High School Career
+            {item.film
+              ? "Remembering " + item.title + "’s High School Career"
+              : item.title + " · Video"}
           </figcaption>
           {film && failed !== film.url ? (
             <video
-              aria-label={item.title + "’s high school video"}
+              aria-label={
+                item.title + (item.film ? "’s high school video" : " video")
+              }
               controls
               playsInline
               preload="metadata"
@@ -179,9 +190,38 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
               }}
             />
           ) : (
-            <p>Refresh the archive to reload this video.</p>
+            <p>
+              {url
+                ? "This browser couldn’t play the clip. Open the original below."
+                : "Refresh the archive to reload this video."}
+            </p>
+          )}
+          {url && (
+            <a href={url} target="_blank" rel="noreferrer">
+              Open Original Video ↗
+            </a>
           )}
         </figure>
+      )}
+      {photos.length > 0 && (
+        <div className="ar-coach-photos">
+          {photos.map((path, i) => {
+            const src = view.uploads?.[path];
+            return src ? (
+              <a key={path} href={src} target="_blank" rel="noreferrer">
+                <Image
+                  unoptimized
+                  src={src}
+                  alt={item.title + " · photo " + (i + 1)}
+                  width={720}
+                  height={540}
+                />
+              </a>
+            ) : (
+              <p key={path}>Refresh to load this photo.</p>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -309,7 +349,7 @@ function Inputs({
             School or schools
             <input
               value={fields.school || ""}
-              maxLength={80}
+              maxLength={500}
               placeholder="Separate schools with commas"
               onChange={(e) => set({ ...fields, school: e.target.value })}
             />

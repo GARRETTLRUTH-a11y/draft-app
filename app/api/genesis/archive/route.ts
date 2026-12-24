@@ -1,3 +1,9 @@
+import { checkDeparture, publishDeparture } from "@/lib/coachDeparture";
+import {
+  prepareUploads,
+  signCoachUploads,
+  verifyUploads,
+} from "@/lib/coachUploads";
 import { audit } from "@/lib/opsJournal";
 import { pendingRuling } from "@/lib/rulings";
 import { createClient } from "@supabase/supabase-js";
@@ -113,6 +119,19 @@ async function handle(request: Request, write: boolean) {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
     let desk = await loadDesk(db);
+    if (write && actor.owner && input.action === "prepareCoachUploads") {
+      checkDeparture(actor, room, desk, input.key);
+      return reply({
+        tickets: await prepareUploads(db, input.key, input.types),
+      });
+    }
+    if (write && actor.owner && input.action === "publishDeparture") {
+      const next = publishDeparture(actor, room, desk, input);
+      await verifyUploads(db, input.key, input.media);
+      await saveDesk(db, next);
+      await audit(room, "History · Coach Graveyard").catch(() => {});
+      return reply({ published: true });
+    }
     if (write) {
       if (input.action !== "submit" && desk.version !== input.version)
         throw new Changed("The inbox changed. Refresh and review again.");
@@ -126,6 +145,7 @@ async function handle(request: Request, write: boolean) {
       signPhotos(db, view),
       signFiles(db, view),
       signFilms(db, view),
+      signCoachUploads(db, view),
     ]);
     return reply(view);
   } catch (e) {

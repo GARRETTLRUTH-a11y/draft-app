@@ -17,6 +17,8 @@ import { importHistory,preserveFiles } from "./history-import.mjs";
 import { seedReadyNotices } from "../lib/readyNotice.ts";
 import {loadDesk,signPhotos,signFiles} from "../lib/historyDeskStore.ts";
 import {visible} from "../lib/historyDesk.ts";
+import { provisionCoachUploads, prepareUploads, verifyUploads } from "../lib/coachUploads.ts";
+import { coachBucket } from "../lib/coachDeparture.ts";
 import { initializeBook } from "../lib/handbookStore.ts";
 import { writeFile } from "node:fs/promises";
 import { checkInBoard, editCheckIn } from "../lib/commissionerRta.ts";
@@ -56,6 +58,27 @@ export async function verifyMembers(env) {
   await prepareVault(admin); console.log("Genesis private desk verified");
   // Read-only after the one-time channel migration. Never publish on deploy.
   await importHistory(admin,env,["graveyard"]);
+  if (await provisionCoachUploads(admin)) {
+    // On first provisioning only, test the signed client upload and read path
+    // with a disposable 2px fixture. Never create a roster or archive record.
+    const sharp = (await import("sharp")).default;
+    const bytes = await sharp({create:{width:2,height:2,channels:3,background:"#101113"}}).jpeg().toBuffer();
+    const key = "0-" + Date.now();
+    const [ticket] = await prepareUploads(admin,key,["jpg"]);
+    const client = createClient(env.NEXT_PUBLIC_SUPABASE_URL,env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      {auth:{persistSession:false,autoRefreshToken:false}});
+    try {
+      const {error} = await client.storage.from(coachBucket).uploadToSignedUrl(
+        ticket.path,ticket.token,new Blob([bytes],{type:"image/jpeg"}),{cacheControl:"0"});
+      if (error) throw Error("Coach test upload failed");
+      await verifyUploads(admin,key,[ticket.path]);
+    } finally {
+      const {error} = await admin.storage.from(coachBucket).remove([ticket.path]);
+      if (error) throw Error("Coach test cleanup failed");
+    }
+    console.log("Genesis signed coach upload and cleanup verified");
+  }
+  console.log("Genesis private coach uploads verified");
   const archive=await loadDesk(admin);
   console.log("Genesis archive Coach Graveyard",archive.requests.filter(x=>x.kind==="graveyard" && x.status==="pending").length,"pending",archive.published.filter(x=>x.kind==="graveyard").length,"published");
   const ownerView=visible(archive,{owner:true,id:"review",name:""});

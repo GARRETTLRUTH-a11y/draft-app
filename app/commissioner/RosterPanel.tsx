@@ -1,4 +1,7 @@
 "use client";
+import { DepartureEditor } from "./DepartureEditor";
+import { eventKey, type Departure } from "@/lib/coachDeparture";
+import { paths, type Story } from "@/lib/historyDesk";
 import { TeamStyle } from "./TeamStyle";
 import { ContactEditor } from "./ContactEditor";
 import Link from "next/link";
@@ -29,6 +32,7 @@ type Roster = {
   revision: string;
   players: Player[];
   history: CoachEvent[];
+  departures?: Departure[];
 };
 async function request(
   update?: { revision: string; edit: Change },
@@ -56,7 +60,19 @@ async function request(
   return body;
 }
 const schools = CFB_TEAMS.map((t) => t.name).sort();
-export function RosterPanel({ room }: { room: string }) {
+export function RosterPanel({
+  room,
+  stories,
+  refreshArchive,
+}: {
+  room: string;
+  stories?: Story[];
+  refreshArchive?: () => void;
+}) {
+  const [draft, openDraft] = useState<Departure>();
+  const [added, markAdded] = useState<string[]>([]);
+  const published = (key: string) =>
+    added.includes(key) || stories?.some((s) => s.departure === key);
   const [editing, editContact] = useState<Player>();
   const [data, set] = useState<Roster>(),
     [name, type] = useState(""),
@@ -120,7 +136,11 @@ export function RosterPanel({ room }: { room: string }) {
     warn("");
     tell("");
     try {
-      await request({ revision: data.revision, edit });
+      const result = await request({ revision: data.revision, edit });
+      if (edit.action === "delete" && result.departure) {
+        openDraft(result.departure);
+        set({ ...data, players: data.players.filter((p) => p.id !== edit.id) });
+      }
       tell(message);
       type("");
       move(undefined);
@@ -136,6 +156,19 @@ export function RosterPanel({ room }: { room: string }) {
   }
   return (
     <section className="wp-panel gr-roster">
+      {draft && (
+        <DepartureEditor
+          draft={draft}
+          close={(saved) => {
+            if (saved) {
+              markAdded((keys) => [...keys, draft.key]);
+              tell(draft.name + " published in the Coach Graveyard.");
+              refreshArchive?.();
+            }
+            openDraft(undefined);
+          }}
+        />
+      )}
       {editing && (
         <ContactEditor
           player={editing}
@@ -211,7 +244,10 @@ export function RosterPanel({ room }: { room: string }) {
       )}
       {notice && (
         <p role="status" className="wp-receipt">
-          {notice}
+          {notice}{" "}
+          {added.length > 0 && (
+            <Link href={paths.graveyard}>View Graveyard →</Link>
+          )}
         </p>
       )}
       {data && (
@@ -264,6 +300,25 @@ export function RosterPanel({ room }: { room: string }) {
                       timeZone: "America/New_York",
                     })}
                   </small>
+                  {e.action === "delete" &&
+                    (published(eventKey(e)) ? (
+                      <Link href={paths.graveyard}>View Graveyard →</Link>
+                    ) : (
+                      data.departures?.some((d) => d.key === eventKey(e)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openDraft(
+                              data.departures?.find(
+                                (d) => d.key === eventKey(e),
+                              ),
+                            )
+                          }
+                        >
+                          Add to Graveyard
+                        </button>
+                      )
+                    ))}
                 </div>
               ))}
           </details>
@@ -373,7 +428,7 @@ export function RosterPanel({ room }: { room: string }) {
                             p.name +
                             " from the active roster and release " +
                             p.team +
-                            "? This clears their current check-in and extensions. Previous results and job history stay on file.",
+                            "? This clears their current check-in and extensions. Previous results and job history stay on file. You can add a Graveyard entry afterward.",
                           p.name + " removed from the active roster.",
                         )
                       }

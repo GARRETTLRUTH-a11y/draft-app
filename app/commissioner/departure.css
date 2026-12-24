@@ -1,0 +1,74 @@
+.gr-roster dialog.gr-depart {
+  width: min(710px, 95vw);
+}
+.gr-depart h2 {
+  margin: 8px 0;
+}
+.gr-roster dialog.gr-depart form {
+  display: block;
+}
+.gr-roster .gr-depart fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.gr-depart .gr-dates,
+.gr-depart .gr-previews {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.gr-depart .gr-path,
+.gr-path span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-weight: 750;
+}
+.gr-path b {
+  color: var(--gold);
+}
+.gr-depart .gr-path:empty {
+  display: none;
+}
+.gr-depart .gr-path span,
+.gr-depart small {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.gr-depart textarea {
+  padding: 12px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  border: 1px solid #48494d;
+  color: #fff;
+  background: #101113;
+  resize: vertical;
+  border-radius: 8px;
+}
+.gr-roster .gr-depart input[type="file"] {
+  font-size: 13px;
+}
+.gr-depart .gr-previews :is([role="img"], video) {
+  display: block;
+  width: 100%;
+  height: 160px;
+  background: #101113 center/contain no-repeat;
+  border-radius: 8px;
+}
+.gr-depart .gr-previews small {
+  margin: 5px 0;
+}
+.gr-depart button.gr-lines {
+  justify-self: start;
+}
+.gr-depart button:disabled {
+  opacity: 0.55;
+}
+.gr-depart .gr-actions {
+  flex-wrap: wrap;
+}

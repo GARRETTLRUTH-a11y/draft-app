@@ -191,7 +191,7 @@ export function OwnerWeek() {
             <Rules admin />
           </div>
         )}
-        {mode === "coaches" && <RosterPanel room={room} />}
+        {mode === "coaches" && <RosterPanel room={room} stories={desk.result?.stories} refreshArchive={desk.refresh} />}
         {(mode === "weekly" || (mode === "war-room" && !personal)) && (
           <div>
             <a className="gd-alerts" href="#inbox">

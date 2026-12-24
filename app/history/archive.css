@@ -330,3 +330,24 @@
   border-radius: 8px;
   background: #08090a;
 }
+.ar-coach-photos {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  margin: 14px 0;
+}
+.ar-coach-photos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+  background: #0c0d10;
+  border-radius: 8px;
+}
+.ar-film a {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 14px;
+}

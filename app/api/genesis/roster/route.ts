@@ -1,3 +1,4 @@
+import { departureFor } from "@/lib/coachDeparture";
 import { processRoles, roleBoard } from "@/lib/roleSync";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
@@ -68,6 +69,9 @@ async function roster(req: Request, edit: boolean) {
           role: !!(team && room.discordTeamRoleIds?.[team]),
         })),
         history: room.coachEvents ?? [],
+        departures: (room.coachEvents ?? [])
+          .filter((e) => e.action === "delete")
+          .map((e) => departureFor(room, e)),
       });
     if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
       return reply({}, 415);
@@ -99,6 +103,8 @@ async function roster(req: Request, edit: boolean) {
     const input = body.edit as Edit;
     const next = changeRoster(room, input);
     const event = next.coachEvents!.at(-1)!;
+    const departure =
+      input.action === "delete" ? departureFor(next, event) : undefined;
     const accounts = claims(event.name);
     if (accounts.length > 1 || (input.action === "add" && accounts.length))
       throw new ReviewError(
@@ -152,7 +158,7 @@ async function roster(req: Request, edit: boolean) {
         );
       }
     }
-    return reply({ ok: true });
+    return reply({ ok: true, departure });
   } catch (e) {
     return reply(
       {

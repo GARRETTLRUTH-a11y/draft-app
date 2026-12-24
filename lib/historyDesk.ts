@@ -29,6 +29,8 @@ export type Story = Fields & {
   updatedBy?: string;
   handle?: string;
   film?: string;
+  departure?: string;
+  media?: string[];
 };
 export type Proposal = Story & {
   status: "pending" | "approved" | "returned";
@@ -58,12 +60,13 @@ export type DeskView = {
   notices: WeeklyNotice[];
   images: Record<string, string>;
   files?: Record<string, { ext: string; url: string }[]>;
+  uploads?: Record<string, string>;
   films?: Record<string, { url: string; poster?: string }>;
 };
 export class Invalid extends Error {}
 export class Changed extends Error {}
 export const limits = { title: 150, year: 50, body: 12000 };
-function fields(input: Fields, kind: Kind): Fields {
+export function fields(input: Fields, kind: Kind): Fields {
   const { title, year, body } = input || {};
   for (const key of ["title", "year", "body"] as const) {
     if (
@@ -76,8 +79,8 @@ function fields(input: Fields, kind: Kind): Fields {
   const common = { title: title.trim(), year: year.trim(), body: body.trim() };
   if (kind !== "graveyard") return common;
   const { school = "", leftOn = "" } = input;
-  if (typeof school !== "string" || school.length > 80)
-    throw new Invalid("Use a school name up to 80 characters.");
+  if (typeof school !== "string" || school.length > 500)
+    throw new Invalid("Keep the school list within 500 characters.");
   if (
     typeof leftOn !== "string" ||
     (leftOn &&
@@ -233,6 +236,8 @@ export function apply(
       photos: original.photos,
       handle: original.handle,
       film: original.film,
+      departure: original.departure,
+      media: original.media,
       missing: original.missing,
       updatedBy: prior ? r.author : undefined,
       published: now,

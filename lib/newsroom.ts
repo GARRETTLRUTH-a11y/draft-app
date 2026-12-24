@@ -223,6 +223,7 @@ function rank(schools: School[], all: Final[], through: number) {
           ).length;
           return {
             week: g.week,
+            poll: other.poll, ourPoll: us.poll,
             opponent: other.name,
             player: us.player,
             opponentPlayer: other.player,
@@ -463,6 +464,15 @@ export function buildNews(
     return [{week:n,away:g.away.team_key,home:g.home.team_key,awayAvg:scoringBefore(g.away.team_key,n),homeAvg:scoringBefore(g.home.team_key,n),awayName:names.get(g.away.team_key)||g.away.team,homeName:names.get(g.home.team_key)||g.home.team}];
   });
   const prior = rank(schools, finals, week - 1);
+  const lastWeek=week>0 && games.some(g=>g.week<week-1)?rank(schools,finals,week-2):[];
+  const opening=week>0?prior.map(t=>{
+    const standing=snap.standings!.data.find(s=>teamKey(s.name)===teamKey(t.name));
+    const poll=standing?.rank;
+    return {name:t.name,rank:t.rank,wins:t.wins,losses:t.losses,overall:t.overall,
+      national:poll&&poll>0&&poll<=25?poll:null,
+      auto:cpuAt(room,t.name,week+1),pvpWins:t.pvpWins,pvpLosses:t.pvpLosses,
+      schedule:t.schedule,last:lastWeek.find(l=>l.name===t.name)?.rank??null};
+  }):[];
   const priorKnown = games.some((g) => g.week < week);
   const rankings = rank(schools, finals, week).map((team) => {
     const then = prior.find((t) => t.name === team.name)!;
@@ -664,6 +674,7 @@ export function buildNews(
     stories,
     highlight,
     fixtures,
+    opening,
     rankings,
     games,
     upsets,

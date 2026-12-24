@@ -17,6 +17,7 @@ export async function sendWeeklyText(
   channel: string,
   content: string,
   nonce: string,
+  quiet = false,
 ) {
   if (
     !/^[1-9]\d{15,20}$/.test(channel) ||
@@ -30,7 +31,7 @@ export async function sendWeeklyText(
       content,
       embeds: [],
       allowed_mentions: { parse: [] },
-      flags: 4,
+      flags: quiet ? 4100 : 4,
       nonce,
       enforce_nonce: true,
     },

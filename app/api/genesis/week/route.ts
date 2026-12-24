@@ -1,4 +1,4 @@
-import { inspectWeekly } from "@/lib/weeklyRepost";
+import { inspectWeekly,replaceWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
@@ -34,7 +34,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "inspectWeekly" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -296,6 +296,10 @@ async function live(request: Request, input: Body) {
       403,
     );
   if(input.action==="inspectWeekly") return reply(await inspectWeekly());
+  if(input.action==="reviewEdition" || input.action==="replaceEdition"){
+    if(input.action==="replaceEdition" && (typeof input.revision!=="string"||!/^([0-9a-f]{64})$/.test(input.revision)))return reply({},400);
+    return reply(await replaceWeekly(row.season_data,input.action==="reviewEdition"?undefined:input.revision));
+  }
   let version = row.updated_at;
   return prepare(
     {
@@ -338,7 +342,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["inspectWeekly","prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -351,7 +355,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
-  if (isGenesisPreview() && input.action==="inspectWeekly") return reply({},404);
+  if (isGenesisPreview() && ["inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

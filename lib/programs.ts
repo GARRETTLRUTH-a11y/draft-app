@@ -1,3 +1,4 @@
+import {weeklyTiers} from "./weeklyTiers";
 import {recruitingReport as weeklyRecruitingReport} from "./weeklyRecruiting";
 import { sportsCenterEdition } from "./sportsCenterCard";
 import type { connectDynasty, snapshotFrom } from "./readDynasty";
@@ -430,6 +431,7 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
             ...g.defense.map((p) => ({ kind: kind + " defense", ...p })),
           ],
     ),
+    tiers: a.week===n.week-1?weeklyTiers(n):[],
     discordPreview: edition?.card ?? null,
     features: edition?.stories ?? null,
     provisional:

@@ -1,14 +1,17 @@
 "use client";
 import { useState } from "react";
 import { browserSession } from "@/lib/supabaseClient";
-import type { inspectWeekly } from "@/lib/weeklyRepost";
+import type { inspectWeekly, replaceWeekly } from "@/lib/weeklyRepost";
 type Report = Awaited<ReturnType<typeof inspectWeekly>>;
 export function WeeklyRepost() {
+  const [edition, setEdition] =
+    useState<Awaited<ReturnType<typeof replaceWeekly>>>();
   const [report, setReport] = useState<Report>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  async function run() {
+  async function run(action = "inspectWeekly") {
     setBusy(true);
+    if (action !== "replaceEdition") setEdition(undefined);
     setError("");
     try {
       const session = await browserSession();
@@ -19,12 +22,16 @@ export function WeeklyRepost() {
           authorization: "Bearer " + session.access_token,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ action: "inspectWeekly" }),
+        body: JSON.stringify({
+          action,
+          revision: action === "replaceEdition" ? edition?.revision : undefined,
+        }),
         cache: "no-store",
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Refresh the weekly report.");
-      setReport(data);
+      if (action === "inspectWeekly") setReport(data);
+      else setEdition(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to check Discord.");
     } finally {
@@ -51,6 +58,65 @@ export function WeeklyRepost() {
               characters · {p.reactions} reactions
             </p>
           ))}
+          {!edition && (
+            <button
+              className="gh-btn"
+              disabled={busy}
+              onClick={() => void run("reviewEdition")}
+            >
+              Build Replacement Preview
+            </button>
+          )}
+          {edition &&
+            ("receipt" in edition ? (
+              <p role="status">
+                <a href={edition.receipt.url}>
+                  Open Week {edition.week} in Discord
+                </a>{" "}
+                · Verified {edition.receipt.posted} new posts and removed{" "}
+                {edition.receipt.removed} originals.
+              </p>
+            ) : (
+              <section>
+                <h3>
+                  Week {edition.week} · {edition.season} ·{" "}
+                  {edition.parts.length} New Posts
+                </h3>
+                <p>
+                  {edition.boxes} games with team stats. Posts will be sent
+                  quietly and verified before deleting the {edition.old.length}{" "}
+                  originals. Their text is archived privately. Old links will
+                  expire. RTA, matchups and the league week stay unchanged.
+                </p>
+                <details>
+                  <summary>Original Posts</summary>
+                  {edition.old.map((m) => (
+                    <p key={m.id} style={{ whiteSpace: "pre-wrap" }}>
+                      {m.content}
+                    </p>
+                  ))}
+                </details>
+                {edition.parts.map((part, i) => (
+                  <details key={i}>
+                    <summary>
+                      Part {i + 1} · {part.length} characters
+                    </summary>
+                    <p style={{ whiteSpace: "pre-wrap" }}>{part}</p>
+                  </details>
+                ))}
+                {edition.unchanged ? (
+                  <p>This edition is already live.</p>
+                ) : (
+                  <button
+                    className="gh-btn"
+                    disabled={busy}
+                    onClick={() => void run("replaceEdition")}
+                  >
+                    Replace Week {edition.week} Preview in Discord
+                  </button>
+                )}
+              </section>
+            ))}
           <details>
             <summary>Weekly Rankings Examples</summary>
             {report.guideUrl && <a href={report.guideUrl}>#weekly-rankings</a>}

@@ -1,3 +1,4 @@
+import {gameFlow} from "./gameFlow";
 import {findRuling} from "./rulings";
 import { cpuAt } from "./autopilot";
 import type { Game, GameSide } from "cfb27-dynasty";
@@ -32,7 +33,7 @@ export type WeeklyAwards = {
   fresh: boolean;
   pvp: Division;
   cpu: Division;
-  gameStars?: {away:number; home:number; lines:string[]}[];
+  gameStars?: {away:number; home:number; flow?:string[]; lines:string[]}[];
   extras: Award[];
   syncedAt: News["syncedAt"];
 };
@@ -299,7 +300,7 @@ export async function readWeeklyAwards(
         const group = final.pvp ? pvp : cpu;
         if (!game.has_box_score) return;
         const key = [
-          "genesis-box-v2",
+          "genesis-box-v3",
           league,
           season,
           week,
@@ -310,20 +311,22 @@ export async function readWeeklyAwards(
           ...eligible.keys(),
         ].join("/");
         const box = await cache(key, async () => {
+          const res=await source.api.getGame(game.key,{season});
           const value = gameLeaders(
             game,
-            await source.api.getGame(game.key, { season }),
+            res,
             league,
             version,
             eligible,
           );
           if (!value) throw Error("Pending game details");
-          return value;
+          return {...value,flow:gameFlow(res.data.box_score!,final.away,final.home)};
         }).catch(() => null);
         if (!box) return;
         gameStars.push({
           away: final.away.key,
           home: final.home.key,
+          flow:box.flow,
           lines: [...box.offense, ...box.defense].map(
             p=>p.name+" ("+p.school+") · "+p.line,
           ),

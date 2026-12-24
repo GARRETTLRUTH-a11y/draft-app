@@ -50,8 +50,8 @@ export function gameReport(
   const stars = awards?.gameStars?.find(
     (s) => s.away === g.away.key && s.home === g.home.key,
   );
-  if (!g.disconnect && stars?.lines.length)
-    story.push(...stars.lines.map((s) => plain(s) + "."));
+  if (!g.disconnect && stars?.flow?.length)
+    story.push(...stars.flow.map(plain));
   const through = (key: number) =>
     news.games
       .filter(
@@ -187,7 +187,16 @@ export function gameReport(
     score: scoreLine(g),
     upset: g.upset,
     pvp: g.pvp,
-    story: story.join(" "),
+    story: [
+      story.join(" "),
+      ...(!g.disconnect ? (stars?.lines ?? []) : []).map(
+        (s) =>
+          "⭐ " +
+          plain(s)
+            .replace(/^([A-Z])\.(?=[A-Z])/, "$1. ")
+            .replace(/\b1 sacks\b/g, "1 sack"),
+      ),
+    ].join("\n"),
     next,
   };
 }

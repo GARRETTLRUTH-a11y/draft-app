@@ -1,3 +1,4 @@
+import { weeklyTiers } from "./weeklyTiers";
 import { recruitingReport } from "./weeklyRecruiting";
 import type { WeeklyAwards } from "./weeklyAwards";
 import { weekNumber } from "./dynasty";
@@ -27,7 +28,26 @@ export function weeklyEdition(
 ) {
   const lines: string[] = [];
   if (!news.fresh) return "";
-  if (
+  const tiers = openerOnly ? weeklyTiers(news) : [];
+  if (tiers.length) {
+    lines.push(
+      "**Genesis Power Rankings · Week " +
+        news.week +
+        "**\nModel through Week " +
+        (news.week - 1) +
+        ". Movement compares the previous model order. National ranks reflect the current poll.",
+    );
+    for (const t of tiers) {
+      const [title, ...sub] = t.name.split("\n");
+      lines.push(
+        "**" +
+          title +
+          "**\n" +
+          (sub.length ? sub.join(" ") + "\n" : "") +
+          t.body,
+      );
+    }
+  } else if (
     !news.mismatches &&
     !news.issues.involvedGenesis &&
     news.rankings.length

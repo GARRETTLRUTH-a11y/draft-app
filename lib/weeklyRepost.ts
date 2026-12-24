@@ -80,19 +80,178 @@ export async function inspectWeekly() {
   ]);
   return {
     url: link + weekly,
-    previous: posts
-      .slice(0, 12)
-      .map((m) => ({
-        id: m.id,
-        title: preview(m).split("\n")[0],
-        size: m.content.length,
-        reactions: m.reactions?.reduce((n, r) => n + r.count, 0) ?? 0,
-      })),
+    previous: posts.slice(0, 12).map((m) => ({
+      id: m.id,
+      title: preview(m).split("\n")[0],
+      size: m.content.length,
+      reactions: m.reactions?.reduce((n, r) => n + r.count, 0) ?? 0,
+    })),
     guide: examples
       .map(preview)
       .filter((t) => t.length > 80)
       .slice(0, 8)
       .reverse(),
     guideUrl: rankings.length === 1 ? link + rankings[0].id : null,
+  };
+}
+
+import { createHash } from "node:crypto";
+import { editionPosts } from "./editionMatch";
+import { adminDB, prepareVault, append, latest } from "./genesisStore";
+import { sendWeeklyText } from "./discordSend";
+import { connectDynasty, snapshotFrom } from "./readDynasty";
+import { buildNews } from "./newsroom";
+import { readWeeklyAwards } from "./weeklyAwards";
+import { recruitingFrom } from "./readRecruiting";
+import { buildCenter } from "./recruiting";
+import { cached } from "./memberReports";
+import { sportsCenterEdition } from "./sportsCenterCard";
+import { weeklyEdition } from "./weeklyEdition";
+import { weeklyText } from "./weeklyText";
+import type { SeasonData } from "./season";
+const hash = (v: unknown) =>
+  createHash("sha256").update(JSON.stringify(v)).digest("hex");
+export async function replaceWeekly(room: SeasonData, revision?: string) {
+  const league = Number(process.env.GENESIS_LEAGUE_ID);
+  const [source, { weekly, link, recent }] = await Promise.all([
+    connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
+    weeklyChannels(),
+  ]);
+  const [snap, posts, center] = await Promise.all([
+    snapshotFrom(source, true),
+    recent(),
+    recruitingFrom({ ...source, calendar: () => source.calendar(true) }).then(
+      (raw) => buildCenter(raw, room, league),
+    ),
+  ]);
+  const news = buildNews(room, snap, league);
+  const { season, week } = news;
+  if (
+    !news.fresh ||
+    season !== room.seasonYear ||
+    week < 1 ||
+    week + 1 !== room.currentWeek ||
+    !center.fresh ||
+    center.version !== news.version ||
+    center.season !== season
+  )
+    throw new ReviewError(
+      "Verify the current week and refresh the Dynasty feed.",
+    );
+  const eligible = (ms: Message[]) =>
+    editionPosts(
+      ms,
+      process.env.DISCORD_APPLICATION_ID!.trim(),
+      weekly,
+      season,
+      week,
+    );
+  const old = eligible(posts);
+  if (!old.length)
+    throw new ReviewError(
+      "No single unedited preview and recap pair without reactions was found for Week " +
+        week +
+        ". Check the channel first.",
+    );
+  const awards = await readWeeklyAwards(
+    source,
+    snap,
+    room,
+    league,
+    center,
+    week - 1,
+    cached,
+  );
+  const edition = sportsCenterEdition(news, awards, center);
+  if (!edition) throw new ReviewError("No verified recap available.");
+  const parts = weeklyText(
+    "Week " + week,
+    season,
+    weeklyEdition(news, center, null, true, true),
+    edition.card,
+  );
+  if (
+    parts.length > 40 ||
+    parts.length + old.length > 50 ||
+    parts.some((t) => !t.trim() || t.length > 2000)
+  )
+    throw new ReviewError("Check the preview length.");
+  const digest = hash([weekly, old, parts]);
+  const url = link + weekly;
+  const unchanged = hash(parts) === hash(old.map((m) => m.content));
+  const review = {
+    url,
+    old,
+    parts,
+    week,
+    season,
+    revision: digest,
+    unchanged,
+    boxes: awards.gameStars?.filter((g) => g.flow?.length).length ?? 0,
+  };
+  if (revision === undefined) return review;
+  if (unchanged || digest !== revision)
+    throw new ReviewError(
+      "The preview is unchanged or the feed changed. Review again.",
+    );
+  // A unique private archive is also the reservation for this batch. Concurrent
+  // submissions cannot both send. Verify the backup before touching Discord.
+  const db = adminDB(),
+    path = "weekly-editions/" + weekly + "/" + old[0].id;
+  await prepareVault(db);
+  if (!(await append(db, path, 0, { weekly, old, parts })))
+    throw new ReviewError(
+      "Already reserved or backup failed. Verify the channel before retrying.",
+    );
+  const backup = await latest<{
+    weekly: string;
+    old: typeof old;
+    parts: string[];
+  }>(db, path);
+  if (hash(backup.value) !== hash({ weekly, old, parts }))
+    throw new ReviewError(
+      "Could not verify the original backup. No posts changed.",
+    );
+  for (const [i, part] of parts.entries()) {
+    const sent = await sendWeeklyText(
+      weekly,
+      part,
+      hash([digest, i]).slice(0, 24),
+      true,
+    );
+    if (!sent.ok)
+      throw new ReviewError(
+        "Check delivery of part " + (i + 1) + ". The originals were kept.",
+      );
+  }
+  const originals = new Set(old.map((p) => p.id));
+  const live = await recent();
+  const fresh = live
+    .filter((m) => BigInt(m.id) > BigInt(old.at(-1)!.id))
+    .reverse();
+  if (
+    hash(fresh.map((m) => m.content)) !== hash(parts) ||
+    hash(eligible(live.filter((m) => originals.has(m.id)))) !== hash(old)
+  )
+    throw new ReviewError(
+      "Could not verify the replacement or originals. The originals were kept.",
+    );
+  for (const m of old)
+    await discord("/channels/" + weekly + "/messages/" + m.id, "DELETE");
+  const final = await recent();
+  if (
+    final.some((m) => originals.has(m.id)) ||
+    !fresh.every((m) =>
+      final.some((f) => f.id === m.id && f.content === m.content),
+    )
+  )
+    throw new ReviewError("Verify the final messages in Discord.");
+  return {
+    ...review,
+    receipt: {
+      url: url + "/" + fresh[0].id,
+      posted: fresh.length,
+      removed: old.length,
+    },
   };
 }

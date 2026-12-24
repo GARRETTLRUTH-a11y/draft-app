@@ -357,6 +357,11 @@ function Paper({ d }: { d: Issue }) {
         ))}
         <Link href={"/gameday?week=" + d.week}>Game reports →</Link>
       </section>
+      {!!d.tiers?.length && <details>
+        <summary><b>Week {d.current} Power Rankings · All Four Tiers</b></summary>
+        <p>Genesis model through Week {d.week}. Movement compares the previous model order. National ranks reflect the current poll.</p>
+        {d.tiers.map(t=><article key={t.name}><h3 style={{whiteSpace:"pre-line"}}>{t.name}</h3><p style={{whiteSpace:"pre-line"}}>{t.body}</p></article>)}
+      </details>}
       {d.features && (
         <div className="gx-grid sc-features">
           {d.features.disappointment && (
@@ -391,7 +396,7 @@ function Paper({ d }: { d: Issue }) {
                   g.score
                 )}
               </b>
-              <p>{g.story}</p>
+              <p style={{whiteSpace:"pre-line"}}>{g.story}</p>
               {g.next.map(line=><p key={line}><strong>Week {d.week+1} · </strong>{line}</p>)}
             </article>
           ))}

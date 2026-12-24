@@ -100,16 +100,18 @@ export function TeamStyle() {
             {data.schools} schools
           </strong>
           <p>
-            Apply primary colors and transparent logos. Anyone can mention a
-            school. Team members stay in the regular member list.
+            Verified roles use school colors and transparent logos. Anyone can
+            mention a team. Members stay in the regular member list.
           </p>
           <p>
             {data.active} of {data.assigned} active teams ready for automatic
             reassignment. {data.tech.join(" · ")}
           </p>
           <p>
-            {data.extras} roles have extra permissions. Remove Mention Everyone,
-            Create Expressions and Create Events for the selected teams.
+            {data.extras
+              ? data.extras +
+                " roles still have one or more of the three permissions below. Cleanup removes them from the selected teams."
+              : "All team roles are clear of the three permissions below."}
           </p>
           <p>
             {data.counts.map((c) => c.name + " · " + c.count).join("  /  ")}
@@ -126,16 +128,21 @@ export function TeamStyle() {
               <summary>
                 School Roles With Staff Powers ({data.staff.length})
               </summary>
+              <p>
+                The bot won’t assign these roles while staff permissions remain.
+                A Discord admin can turn off the listed permissions under Server
+                Settings → Roles, then run Review Team Styles again.
+              </p>
               {data.staff.map((s) => (
                 <p key={s}>{s}</p>
               ))}
             </details>
           )}
-          {mode === "staff" && (
+          {mode === "staff" && !!data.staff.length && (
             <p>
-              Also remove the legacy moderation and management permissions from
-              Colorado State and USF, and Mute Members from Fresno State. All
-              other permissions stay unchanged.
+              This option also removes any staff permissions the bot can edit
+              from Colorado State and USF, and Mute Members from Fresno State.
+              All other permissions stay unchanged.
             </p>
           )}
           <form
@@ -177,7 +184,18 @@ export function TeamStyle() {
             <summary>
               Reassignment Checks ({data.issues.length} Flagged)
             </summary>
-            <p>{data.issues.join(" • ") || "All school mappings ready."}</p>
+            {data.issues.length ? (
+              data.issues.map((issue) => (
+                <p key={issue}>
+                  {issue.replace(
+                    "(mapping)",
+                    "· Review the saved Discord role in Manage Discord Roles",
+                  )}
+                </p>
+              ))
+            ) : (
+              <p>All school mappings ready.</p>
+            )}
           </details>
           <details>
             <summary>Excluded Roles</summary>

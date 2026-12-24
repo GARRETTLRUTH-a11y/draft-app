@@ -2,7 +2,11 @@ import type { RecruitingClassesResponse } from "cfb27-dynasty";
 import { teamKey, weekNumber } from "./dynasty";
 
 export type ClassPlace = { name: string; rank: number; change: number | null };
-export type ClassTable = { week: number; rows: ClassPlace[] };
+export type ClassTable = {
+  week: number;
+  rows: ClassPlace[];
+  allRows?: ClassPlace[];
+};
 export function classTables(
   latest: RecruitingClassesResponse,
   history: RecruitingClassesResponse[],
@@ -50,7 +54,8 @@ export function classTables(
       });
     }
     rows.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-    if (rows.length) tables.push({ week, rows: rows.slice(0, 10) });
+    if (rows.length)
+      tables.push({ week, rows: rows.slice(0, 10), allRows: rows });
   }
   return tables.sort((a, b) => b.week - a.week);
 }

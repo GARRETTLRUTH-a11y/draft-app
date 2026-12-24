@@ -41,6 +41,7 @@ export async function sendWeeklyText(
 async function deliver(
   message: DiscordMessage,
   weekly?: string,
+  retries = 2,
 ): Promise<DiscordSendResult> {
   // Prefer the bot whenever it's configured, so every message -- not just
   // ones with buttons -- posts as the actual "RTA Tool" bot identity
@@ -65,6 +66,14 @@ async function deliver(
 
     if (!response.ok) {
       const text = await response.text();
+      if (weekly && response.status === 429 && retries > 0) {
+        const seconds = Number(response.headers.get("retry-after") ??
+          await Promise.resolve().then(()=>JSON.parse(text).retry_after).catch(()=>NaN));
+        if (seconds > 0 && seconds <= 5) {
+          await new Promise(resolve=>setTimeout(resolve, Math.ceil(seconds*1000)+100));
+          return deliver(message,weekly,retries-1);
+        }
+      }
       return {
         ok: false,
         error: text || "Discord bot message request failed.",

@@ -32,6 +32,7 @@ export type WeeklyAwards = {
   fresh: boolean;
   pvp: Division;
   cpu: Division;
+  gameStars?: {away:number; home:number; lines:string[]}[];
   extras: Award[];
   syncedAt: News["syncedAt"];
 };
@@ -290,6 +291,7 @@ export async function readWeeklyAwards(
     games.push({ game: g, eligible, final });
     group.games++;
   }
+  const gameStars: NonNullable<WeeklyAwards["gameStars"]> = [];
   // Bound parallelism and never persist raw box scores or CPU-only performances.
   for (let i = 0; i < games.length; i += 4)
     await Promise.all(
@@ -319,6 +321,13 @@ export async function readWeeklyAwards(
           return value;
         }).catch(() => null);
         if (!box) return;
+        gameStars.push({
+          away: final.away.key,
+          home: final.home.key,
+          lines: [...box.offense, ...box.defense].map(
+            p=>p.name+" ("+p.school+") · "+p.line,
+          ),
+        });
         group.covered++;
         group.offense.push(...box.offense);
         group.defense.push(...box.defense);
@@ -341,6 +350,7 @@ export async function readWeeklyAwards(
     fresh,
     pvp,
     cpu,
+    gameStars: gameStars.sort((a,b)=>a.away-b.away || a.home-b.home),
     extras: teamAwards(games, room, recruits, week),
   };
 }

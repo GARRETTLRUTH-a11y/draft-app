@@ -1,6 +1,7 @@
-import { classLines } from "./classMovement";
+import { recruitingReport } from "./weeklyRecruiting";
+import { gameReport } from "./weeklyGames";
 import { leagueOrigin } from "./leagueShare";
-import { weekNumber } from "./dynasty";
+
 import {
   weeklyStories,
   plain as safe,
@@ -28,8 +29,6 @@ function honors(d: Division) {
   return (["offense", "defense"] as const).flatMap((unit) => {
     const top = d[unit];
     const lead = unit === "offense" ? "Offense" : "Defense";
-    if (top.length > 2)
-      return [lead + " · " + top.length + " tied. See the full edition."];
     return top.map(
       (p) =>
         lead +
@@ -109,24 +108,26 @@ export function sportsCenterEdition(
         " vs CPU",
     },
   };
-  let left =
-    6000 -
-    card.title.length -
-    card.description.length -
-    card.footer.text.length -
-    220;
   function add(name: string, lines: string[]) {
-    if (!lines.length) return;
-    const full = lines.join("\n");
-    const value =
-      full.length <= 1024
-        ? full
-        : "See the full edition for all " + lines.length + " entries.";
-    if (value.length + name.length > left || card.fields.length >= 25) return;
-    left -= value.length + name.length;
-    card.fields.push({ name, value });
+    if (lines.length) card.fields.push({ name, value: lines.join("\n") });
   }
-  add("Commissioner rulings",games.filter(g=>g.disconnect).map(g=>"* "+safe(g.away.name)+" "+g.away.score+"–"+g.home.score+" "+safe(g.home.name)+" · Disconnect. Commissioner-approved final." ));
+  add(
+    "Commissioner rulings",
+    games
+      .filter((g) => g.disconnect)
+      .map(
+        (g) =>
+          "* " +
+          safe(g.away.name) +
+          " " +
+          g.away.score +
+          "–" +
+          g.home.score +
+          " " +
+          safe(g.home.name) +
+          " · Disconnect. Commissioner-approved final.",
+      ),
+  );
   const a =
     awards?.season === news.season &&
     awards.week === week &&
@@ -145,10 +146,19 @@ export function sportsCenterEdition(
         week +
         ")",
     ]);
-  const stories = weeklyStories(pvp, a);
+  const highlights = weeklyStories(pvp, a);
+  const stories = {
+    ...highlights,
+    games: [...pvp, ...games.filter((g) => !g.pvp)].map((game, i) =>
+      gameReport(news, game, a, highlights.games[i]?.story),
+    ),
+  };
   if (stories.headline) add("🎙️  Trash talk of the week", [stories.headline]);
   for (const g of stories.games)
-    add((g.upset ? "🚨  " : "🏈  ") + g.score, [g.story]);
+    add(
+      (g.upset ? "🚨  " : "🏈  ") + g.score + (g.pvp ? " · PvP" : " · vs CPU"),
+      [g.story, ...g.next.map((line) => "Week " + (week + 1) + " · " + line)],
+    );
   if (stories.disappointment)
     add("📉  Biggest disappointment", [stories.disappointment]);
   if (stories.stat) add("📊  Stat of the week", [stories.stat]);
@@ -174,43 +184,8 @@ export function sportsCenterEdition(
             : " · " + safe(beat.detail)),
       ]);
   }
-  if (
-    center?.fresh &&
-    center.season === news.season &&
-    center.version === news.version
-  ) {
-    const table = center.tables?.find((t) => t.week === week);
-    if (table)
-      add(
-        "🎓  Top " +
-          table.rows.length +
-          " user classes · National rank (weekly change)",
-        classLines(table),
-      );
-    const moves = center.news
-      .filter(
-        (e) => weekNumber(e.period, center.season) === week && e.destination,
-      )
-      .sort(
-        (a, b) =>
-          b.stars - a.stars ||
-          (a.nationalRank || 9999) - (b.nationalRank || 9999),
-      );
-    add(
-      "✍️  Recruiting",
-      moves
-        .slice(0, 3)
-        .map((e) =>
-          [
-            e.stars ? e.stars + "★" : "",
-            e.position ? safe(e.position) : "",
-            safe(e.headline),
-          ]
-            .filter(Boolean)
-            .join(" "),
-        ),
-    );
-  }
+  for (const section of recruitingReport(news, center, week).sections)
+    add(section.name, section.lines);
   return { card, stories };
 }
 export function sportsCenterCard(

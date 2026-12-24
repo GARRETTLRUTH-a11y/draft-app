@@ -255,11 +255,13 @@ export async function checkFeeds(room, env) {
       if (!edition) return ["pending"];
       const { card, stories } = edition;
       const news=buildNews(room,snap,league);
-      const report=weeklyEdition(news,center,null,Number.MAX_SAFE_INTEGER,true,
-        !!center?.tables?.some(t=>t.week===news.week-1));
+      const report=weeklyEdition(news,center,null,true,true);
       const texts=weeklyText("Week "+news.week, news.season, report,card);
       console.log("Genesis advance probe plain text",JSON.stringify({
-        sizes:texts.map(t=>t.length),weekly:!!report,recap:!!card
+        sizes:texts.map(t=>t.length),weekly:!!report,recap:!!card,
+        games:stories.games.length, outlooks:stories.games.flatMap(g=>g.next).length,
+        classes:card.fields.find(f=>f.name.startsWith("Top 10"))?.value.match(/^\d+\. /gm)?.length??0,
+        commits:card.fields.filter(f=>f.name.includes("Hard Commits")).flatMap(f=>f.value.split("\n")).filter(line=>line.includes(" commits to ")||line.includes(" flips from ")).length
       }));
       return [
         a.week,

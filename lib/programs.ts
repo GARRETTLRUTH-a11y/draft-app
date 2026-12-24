@@ -1,3 +1,4 @@
+import {recruitingReport as weeklyRecruitingReport} from "./weeklyRecruiting";
 import { sportsCenterEdition } from "./sportsCenterCard";
 import type { connectDynasty, snapshotFrom } from "./readDynasty";
 import type { TeamDashboard } from "./teamDashboard";
@@ -87,8 +88,8 @@ export function recruitingReport(center: Center) {
       })),
   };
 }
-export function recruitEdition(c: Center, week: number) {
-  const moves = c.news.filter((e) => weekNumber(e.period, c.season) === week);
+export function recruitEdition(c: Center, week: number, news: News) {
+  const {commits:moves, table, movers, pending} = weeklyRecruitingReport(news,c,week);
   const steals = moves
     .filter((e) => e.destination && (e.kind === "Flip" || e.stars >= 4))
     .sort(
@@ -101,7 +102,6 @@ export function recruitEdition(c: Center, week: number) {
   const battles = c.rows
     .filter((p) => p.battle && p.stars >= 4)
     .sort((a, b) => b.stars - a.stars || a.rank - b.rank)
-    .slice(0, 8)
     .map(({ name, stars, pos, rank, targets, stage }) => ({
       name,
       stars,
@@ -111,8 +111,9 @@ export function recruitEdition(c: Center, week: number) {
       stage,
     }));
   return {
-    classes: c.tables?.find((t) => t.week === week),
-    moves: moves.map(({ headline, stars, kind, position }) => ({
+    classes: table, movers, pending,
+    moves: moves.map(({ headline, stars, kind, position, nationalRank }) => ({
+      nationalRank,
       headline,
       stars,
       kind,
@@ -437,7 +438,7 @@ export function issue(n: News, c: Center | null, a: WeeklyAwards) {
       [a.pvp, a.cpu].some(
         (t) => t.review || t.waiting || t.games !== t.covered,
       ),
-    recruiting: c?.version === n.version ? recruitEdition(c, a.week) : null,
+    recruiting: c?.fresh && c.season===n.season && c.version === n.version ? recruitEdition(c, a.week,n) : null,
     rankings:
       a.week === n.week && !n.mismatches
         ? n.rankings

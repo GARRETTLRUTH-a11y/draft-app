@@ -4,18 +4,34 @@ import type { RecapCard } from "./sportsCenterCard";
 // Discord text, with no embeds, mention parsing or interactive components.
 function pages(title: string, sections: string[]) {
   const out: string[] = [];
+  const continuation = "## " + title.replace(/^#+ /, "") + " · continued";
+  if (continuation.length > 500) throw Error("Invalid weekly title");
   let page = title;
+  function flush() {
+    out.push(page);
+    page = continuation;
+  }
   for (const section of sections) {
     if (!section.trim()) continue;
-    if (page.length + section.length + 2 > 1950) {
-      out.push(page);
-      page = "## " + title.replace(/^#+ /, "") + " · continued";
+    let rest = section;
+    const heading = section.match(/^### [^\n]{1,240}\n/)?.[0] ?? "";
+    if (page.length + 2 + rest.length > 2000 && page !== title) flush();
+    while (page.length + 2 + rest.length > 2000) {
+      const room = 2000 - page.length - 2;
+      let cut = rest.lastIndexOf("\n", room);
+      if (cut < Math.max(heading.length, 1)) cut = rest.lastIndexOf(" ", room);
+      if (cut < Math.max(heading.length, 1)) {
+        cut = room;
+        if (/[\uD800-\uDBFF]/.test(rest[cut - 1])) cut--;
+      }
+      page += "\n\n" + rest.slice(0, cut);
+      rest = rest.slice(cut).trimStart();
+      flush();
+      if (heading) page += "\n\n" + heading.trimEnd() + " · continued";
     }
-    if (page.length + section.length + 2 > 2000)
-      throw Error("Weekly section is too long");
-    page += "\n\n" + section;
+    if (rest) page += "\n\n" + rest;
   }
-  if (page !== title) out.push(page);
+  if (page !== title && page !== continuation) out.push(page);
   return out;
 }
 

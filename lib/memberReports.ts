@@ -160,7 +160,7 @@ async function reportData(
           board,
         );
       const news = buildNews(room, snap, league);
-      const selected = week ?? news.week;
+      const selected = week ?? Math.max(0,news.week-1);
       const awards = await cached(key + "/awards/" + selected, () =>
         readWeeklyAwards(source, snap, room, league, board, selected, cached),
       );

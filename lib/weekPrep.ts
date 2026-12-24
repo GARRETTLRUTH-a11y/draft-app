@@ -269,10 +269,8 @@ export function prepareWeek({
         news,
         recruiting,
         nextWeek ? null : awards,
-        Number.MAX_SAFE_INTEGER,
         nextWeek,
-        includeCard &&
-          !!recruiting?.tables?.some((t) => t.week === news.week - 1),
+        includeCard,
       );
       posts = weeklyText(label, year, edition, includeCard ? recap : null);
     } catch {

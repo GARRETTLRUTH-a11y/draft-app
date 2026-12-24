@@ -379,11 +379,11 @@ function Paper({ d }: { d: Issue }) {
       )}
       <div className="gx-grid">
         <section>
-          <h2>{d.features?.games.length ? "PvP storylines" : "Scoreboard"}</h2>
+          <h2>{d.features?.games.length ? "Game by Game" : "Scoreboard"}</h2>
           {!!d.results.length && <ScheduleKey />}
           {d.features?.games.map((g) => (
             <article key={g.score}>
-              {g.upset && <small>RANKED UPSET</small>}
+              <small>{g.pvp?"PvP":"vs CPU"}{g.upset?" · RANKED UPSET":""}</small>
               <b>
                 {results.has(g.score) ? (
                   <FinalLine game={results.get(g.score)!} />
@@ -392,13 +392,11 @@ function Paper({ d }: { d: Issue }) {
                 )}
               </b>
               <p>{g.story}</p>
+              {g.next.map(line=><p key={line}><strong>Week {d.week+1} · </strong>{line}</p>)}
             </article>
           ))}
-          {!!d.features?.games.length && d.results.some((g) => !g.pvp) && (
-            <h3>Against the CPU</h3>
-          )}
           {d.results
-            .filter((g) => !d.features?.games.length || !g.pvp)
+            .filter((g) => !d.features?.games.some(item=>item.score===g.line))
             .map((g) => (
               <p key={g.line}>
                 <b>{g.upset ? "Upset" : g.pvp ? "PvP" : "CPU"}</b> ·{" "}
@@ -439,7 +437,10 @@ function Paper({ d }: { d: Issue }) {
       </div>
       <section>
         <h2>On the trail</h2>
-        <ClassLeaders table={d.recruiting?.classes} />
+        {d.recruiting?.classes ? <ClassLeaders table={d.recruiting.classes} /> : <p>Top 10 Genesis Classes · Waiting for verified rankings.</p>}
+        <h3>Big Movers{d.recruiting?.classes ? " · Week "+d.recruiting.classes.week:""}</h3>
+        {d.recruiting?.movers.map(line=><p key={line}>{line}</p>) ?? <p>Waiting for weekly rankings.</p>}
+        <h3>Hard Commits · Week {d.week}</h3>
         {d.recruiting?.steal && (
           <article>
             <small>Recruiting steal of the week</small>
@@ -451,11 +452,11 @@ function Paper({ d }: { d: Issue }) {
         {d.recruiting?.moves.length ? (
           d.recruiting.moves.map((m, i) => (
             <p key={i}>
-              <RecruitStars stars={m.stars} /> {m.position} · {m.headline}
+              <RecruitStars stars={m.stars} /> {m.position} · {m.headline}{(m.nationalRank??0)>0?" · National #"+m.nationalRank:""}
             </p>
           ))
         ) : (
-          <p>No verified commitments for this edition yet.</p>
+          <p>{d.recruiting?.pending ?? "Waiting for verified recruiting activity."}</p>
         )}
         {!!d.recruiting?.battles.length && (
           <>

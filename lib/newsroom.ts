@@ -445,6 +445,23 @@ export function buildNews(
         Number(b.pvp) - Number(a.pvp) ||
         a.away.name.localeCompare(b.away.name),
     );
+  // Only public schedule details. Never copy future scores or account IDs.
+  const knownTeams=new Set(snap.standings!.data.map(t=>t.team_key));
+  const scoringBefore=(key:number,n:number)=>{
+    if(!knownTeams.has(key))return null;
+    const prior=finals.filter(f=>f.week<n && (f.away.key===key || f.home.key===key));
+    if(!prior.length)return null;
+    const points=prior.reduce((total,f)=>total+(f.away.key===key?f.away.score:f.home.score),0);
+    return Number((points/prior.length).toFixed(1));
+  };
+  const fixtures = snap.schedule.data.flatMap(g=>{
+    const n = weekNumber(g.displayed_week,season);
+    if(g.season!==season || n===null || n>week+1 || g.away.team_key===g.home.team_key ||
+      ![g.away,g.home].some(s=>names.has(s.team_key)) ||
+      [g.away,g.home].some(s=>!s.team || (names.has(s.team_key) && teamKey(names.get(s.team_key))!==teamKey(s.team))) ||
+      excluded.has([season,n,g.away.team_key,g.home.team_key].join("-")))return [];
+    return [{week:n,away:g.away.team_key,home:g.home.team_key,awayAvg:scoringBefore(g.away.team_key,n),homeAvg:scoringBefore(g.home.team_key,n),awayName:names.get(g.away.team_key)||g.away.team,homeName:names.get(g.home.team_key)||g.home.team}];
+  });
   const prior = rank(schools, finals, week - 1);
   const priorKnown = games.some((g) => g.week < week);
   const rankings = rank(schools, finals, week).map((team) => {
@@ -646,6 +663,7 @@ export function buildNews(
     modelSummaries: modelReport(room).weeks.map(reportSummary),
     stories,
     highlight,
+    fixtures,
     rankings,
     games,
     upsets,

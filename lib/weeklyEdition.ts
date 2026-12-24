@@ -1,4 +1,4 @@
-import { classLines } from "./classMovement";
+import { recruitingReport } from "./weeklyRecruiting";
 import type { WeeklyAwards } from "./weeklyAwards";
 import { weekNumber } from "./dynasty";
 import type { Center } from "./recruiting";
@@ -22,9 +22,8 @@ export function weeklyEdition(
   news: News,
   center?: Center | null,
   awards?: WeeklyAwards | null,
-  limit = 1680,
   openerOnly = false,
-  classesAttached = false,
+  recapAttached = false,
 ) {
   const lines: string[] = [];
   if (!news.fresh) return "";
@@ -36,7 +35,6 @@ export function weeklyEdition(
     lines.push(
       "**Power rankings** · " +
         news.rankings
-          .slice(0, 3)
           .map((t) => "#" + t.rank + " " + clean(t.name))
           .join("  /  "),
     );
@@ -76,13 +74,7 @@ export function weeklyEdition(
         const list = players
           .map((p) => clean(p.name) + " (" + clean(p.school) + ")")
           .join(" & ");
-        names.push(
-          label +
-            " " +
-            unit +
-            " · " +
-            (list.length > 105 ? players.length + " shared winners" : list),
-        );
+        names.push(label + " " + unit + " · " + list);
       }
     }
     if (names.length)
@@ -107,35 +99,6 @@ export function weeklyEdition(
     center.version === news.version &&
     weekNumber(center.week, news.season) === news.week
   ) {
-    const moves = center.news
-      .filter((e) => {
-        const n = weekNumber(e.period, news.season);
-        return n === news.week || (!openerOnly && n === news.week - 1);
-      })
-      .sort(
-        (a, b) =>
-          weekNumber(b.period, news.season)! -
-            weekNumber(a.period, news.season)! || b.stars - a.stars,
-      );
-    const top = moves[0];
-    if (top) {
-      const group = moves.filter((m) => m.period === top.period);
-      const headlines = group
-        .slice(0, 4)
-        .map(
-          (e) =>
-            (e.stars ? e.stars + "★ " : "") +
-            (e.position ? clean(e.position) + " " : "") +
-            clean(e.headline),
-        );
-      if (group.length > headlines.length)
-        headlines.push(
-          "+" + (group.length - headlines.length) + " more in Recruiting",
-        );
-      lines.push(
-        "**Recruiting · " + clean(top.period) + "**\n" + headlines.join("\n"),
-      );
-    }
     const battle = center.rows
       ?.filter((p) => p.battle && p.stars >= 4 && p.rank > 0)
       .sort((a, b) => a.rank - b.rank)[0];
@@ -148,43 +111,16 @@ export function weeklyEdition(
           " " +
           clean(battle.name) +
           " · " +
-          battle.targets.slice(0, 4).map(clean).join(" vs "),
+          battle.targets.map(clean).join(" vs "),
       );
-    const best = center.ranks.find(
-      (c) => c.genesis && c.rank > 0 && c.commits > 0,
-    );
-    const table = center.tables?.find((t) => t.week === news.week);
-    if (table && !classesAttached)
-      lines.push(
-        "**Week " +
-          table.week +
-          " · Top " +
-          table.rows.length +
-          " user classes · National rank (weekly change)**\n" +
-          classLines(table).join("\n"),
-      );
-    else if (
-      !classesAttached &&
-      best &&
-      weekNumber(center.classWeek, news.season) === news.week
-    )
-      lines.push(
-        "Top Genesis class · " +
-          clean(best.name) +
-          " · #" +
-          best.rank +
-          " nationally",
-      );
-    else if (
-      !top &&
-      center.battles &&
-      weekNumber(center.boardWeek, news.season) === news.week
-    )
-      lines.push(
-        "**Recruiting** · " +
-          center.battles +
-          " shared targets across Genesis schools",
-      );
+  }
+  if (!recapAttached) {
+    for (const section of recruitingReport(
+      news,
+      center,
+      openerOnly && news.week > 0 ? news.week - 1 : news.week,
+    ).sections)
+      lines.push("**" + section.name + "**\n" + section.lines.join("\n"));
   }
   const links =
     "[Genesis SportsCenter](<" +
@@ -200,16 +136,5 @@ export function weeklyEdition(
     "/stats>) · [Rankings](<" +
     leagueOrigin +
     "/newsroom>)";
-  // Keep the links intact if a recap nears Discord's message limit.
-  const summary: string[] = [];
-  let left = limit - links.length;
-  for (const line of lines.flatMap((item) =>
-    item.includes("user classes · National rank") ? [item] : item.split("\n"),
-  )) {
-    if (line.length + 1 > left) break;
-    summary.push(line);
-    left -= line.length + 1;
-  }
-  if (summary.at(-1)?.endsWith("**")) summary.pop();
-  return [...summary, links].join("\n");
+  return [...lines, links].join("\n");
 }

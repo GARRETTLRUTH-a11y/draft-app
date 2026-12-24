@@ -1,10 +1,19 @@
 import { CFB_TEAMS } from "./cfbTeams";
-import { teamKey, ReviewError } from "./dynasty";
+import { teamKey, ReviewError, weekNumber } from "./dynasty";
+import { findRuling } from "./rulings";
+import { unrestricted, type TeamLimits } from "./teamLimits";
 import { cpuAt } from "./autopilot";
 import type { SeasonData } from "./season";
 import type { readSnapshot } from "./readDynasty";
 
+export type Matchup = {
+  week: number;
+  opponent: string;
+  home: boolean;
+  current: boolean;
+};
 export type School = {
+  pvps: Matchup[];
   name: string;
   conference: string;
   stars: number;
@@ -14,16 +23,130 @@ export type School = {
 };
 type Feed = Pick<
   Awaited<ReturnType<typeof readSnapshot>>,
-  "league" | "members" | "standings"
+  "league" | "members" | "standings" | "schedule"
 >;
+
+export function readLimits(value: unknown): TeamLimits {
+  const x = value as TeamLimits;
+  const valid = (v: unknown, low: number, high: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
+  if (
+    !x ||
+    !valid(x.minPvp, 0, 12) ||
+    (x.maxPvp !== null && !valid(x.maxPvp, x.minPvp, 12)) ||
+    (x.maxOverall !== null && !valid(x.maxOverall, 1, 99)) ||
+    !Array.isArray(x.excluded) ||
+    x.excluded.length > CFB_TEAMS.length ||
+    x.excluded.some((name) => !CFB_TEAMS.some((t) => t.name === name))
+  )
+    throw new ReviewError(
+      "Check the PvP range, OVR limit and excluded schools.",
+    );
+  return {
+    minPvp: x.minPvp,
+    maxPvp: x.maxPvp,
+    maxOverall: x.maxOverall,
+    excluded: [...new Set(x.excluded)],
+  };
+}
+
+// Match the roster to EA by school key. Today’s CPU-vs-user game becomes
+// a PvP only if the open school is claimed before kickoff.
+function matchups(room: SeasonData, feed: Feed, expected: number) {
+  const { league, members, schedule, standings } = feed;
+  const year = room.seasonYear;
+  const label =
+    league.data.current_period?.season_text || league.data.season_text || "";
+  const current = weekNumber(label, year);
+  if (
+    !schedule ||
+    schedule.season !== year ||
+    schedule.data_version !== league.data_version ||
+    schedule.league_id !== expected ||
+    !schedule.data.length
+  )
+    throw new ReviewError(
+      "The Dynasty schedule changed or is unavailable. Refresh to check again.",
+    );
+  const games = new Map<number, Matchup[]>();
+  if (current === null) {
+    if (/bowl|playoff|championship|off.?season/i.test(label)) return games;
+    if (!/pre.?season/i.test(label))
+      throw new ReviewError("Waiting for Dynasty to confirm the current week.");
+  }
+  const start = current ?? 0;
+  const coaches = new Map<number, string>();
+  for (const p of room.players) {
+    if (!p.team) continue;
+    const linked = members.data.filter(
+      (m) =>
+        m.user_id >= 0 &&
+        m.user_name?.toLowerCase().trim() !== "pc-sync-01" &&
+        teamKey(m.team_name) === teamKey(p.team),
+    );
+    if (linked.length === 1) coaches.set(linked[0].team_key, p.team);
+  }
+  const names = new Map(
+    standings!.data.map((s) => [s.team_key, teamKey(s.name)]),
+  );
+  const seen = new Set<string>();
+  const played = new Set(
+    schedule.data
+      .filter((g) => g.season === year && g.played)
+      .map((g) => g.key),
+  );
+  for (const g of schedule.data) {
+    const week = weekNumber(g.displayed_week || "", year);
+    if (
+      g.season !== year ||
+      week === null ||
+      week < start ||
+      week > 15 ||
+      g.bowl_name?.trim() ||
+      g.played !== false ||
+      played.has(g.key)
+    )
+      continue;
+    const home = coaches.has(g.away.team_key);
+    const [candidate, other] = home ? [g.home, g.away] : [g.away, g.home];
+    const opponent = coaches.get(other.team_key);
+    if (
+      !opponent ||
+      coaches.has(candidate.team_key) ||
+      teamKey(opponent) !== teamKey(other.team) ||
+      names.get(candidate.team_key) !== teamKey(candidate.team) ||
+      cpuAt(room, opponent, week + 1) ||
+      cpuAt(room, candidate.team, week + 1)
+    )
+      continue;
+    const key = candidate.team_key + "/" + week + "/" + other.team_key;
+    if (seen.has(key)) continue;
+    const ruling = findRuling(
+      room,
+      year,
+      week,
+      g.away.team,
+      g.home.team,
+    )?.ruling;
+    if (ruling && ruling.kind !== "replay") continue;
+    seen.add(key);
+    const list = games.get(candidate.team_key) ?? [];
+    list.push({ opponent, week, home, current: week === current });
+    games.set(candidate.team_key, list);
+  }
+  for (const list of games.values()) list.sort((a, b) => a.week - b.week);
+  return games;
+}
 
 export function eligibleSchools(
   room: SeasonData,
-  { league, members, standings }: Feed,
+  feed: Feed,
   cap: number,
   expected: number,
   now = Date.now(),
+  limits: TeamLimits = unrestricted,
 ): School[] {
+  const { league, members, standings } = feed;
   const info = league.data,
     period = info.current_period;
   const age = now - Date.parse(info.last_sync_at || "");
@@ -51,7 +174,11 @@ export function eligibleSchools(
     throw new ReviewError(
       "Waiting for a current Dynasty sync. Your progress is saved. Try again after the next sync.",
     );
-  const taken = new Set(room.players.map((p) => teamKey(p.team)));
+  const remaining = matchups(room, feed, expected);
+  const taken = new Set([
+    ...room.players.map((p) => teamKey(p.team)),
+    ...limits.excluded.map(teamKey),
+  ]);
   const ids = new Set<number>();
   for (const m of members.data)
     if (m.user_id >= 0) {
@@ -91,9 +218,20 @@ export function eligibleSchools(
       stars > cap
     )
       return [];
+    const pvps = remaining.get(s.team_key) ?? [];
+    if (
+      pvps.length < limits.minPvp ||
+      (limits.maxPvp !== null && pvps.length > limits.maxPvp) ||
+      (limits.maxOverall !== null &&
+        (!Number.isInteger(s.overall) ||
+          s.overall < 1 ||
+          s.overall > limits.maxOverall))
+    )
+      return [];
     return [
       {
         name,
+        pvps,
         stars,
         conference: room.teamConferenceOverrides?.[name] || s.conference,
         overall: s.overall,
@@ -107,4 +245,22 @@ export function eligibleSchools(
       b.overall - a.overall ||
       a.name.localeCompare(b.name),
   );
+}
+
+// Recheck exactly what was shown, including a game that just became final.
+export function confirmedSchool(
+  schools: School[],
+  input: Record<string, unknown>,
+) {
+  const s = schools.find((x) => x.name === input.team);
+  if (
+    !s ||
+    s.stars !== input.stars ||
+    s.overall !== input.overall ||
+    JSON.stringify(s.pvps) !== JSON.stringify(input.pvps)
+  )
+    throw new ReviewError(
+      "Availability, ratings or remaining PvPs changed. Refresh and review your choices.",
+    );
+  return s;
 }

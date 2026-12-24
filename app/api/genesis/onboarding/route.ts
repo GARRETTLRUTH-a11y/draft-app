@@ -6,7 +6,13 @@ import { resolveIdentity } from "@/lib/coachAccess";
 import { latestRevision, readEdition } from "@/lib/handbookStore";
 import { ReviewError } from "@/lib/dynasty";
 import { readSnapshot } from "@/lib/readDynasty";
-import { eligibleSchools } from "@/lib/onboardingTeams";
+import {
+  newCoachLimits,
+  publicLimits,
+  unrestricted,
+  type TeamLimits,
+} from "@/lib/teamLimits";
+import { confirmedSchool, eligibleSchools } from "@/lib/onboardingTeams";
 import { listGenesisDiscordRoles } from "@/lib/discordPvpThreads";
 import type { SeasonData } from "@/lib/season";
 import {
@@ -33,7 +39,11 @@ const reply = (body: object, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-async function programs(room: SeasonData, cap: number) {
+async function programs(
+  room: SeasonData,
+  cap: number,
+  limits: TeamLimits = unrestricted,
+) {
   const league = Number(process.env.GENESIS_LEAGUE_ID);
   const feed = await readSnapshot(
     league,
@@ -45,7 +55,7 @@ async function programs(room: SeasonData, cap: number) {
       "Dynasty is unavailable. Refresh to try again. Your progress is saved.",
     );
   return {
-    schools: eligibleSchools(room, feed, cap, league),
+    schools: eligibleSchools(room, feed, cap, league, Date.now(), limits),
     synced: feed.league.data.last_sync_at,
     league: feed.league.data.name,
   };
@@ -90,21 +100,26 @@ export async function POST(request: Request) {
       const room = owner.data.season_data as SeasonData;
       // Preview requests return before the invitation ledger or any write path.
       if (action === "preview" || action === "walkthrough") {
-        const { cap, method, instructions } = inviteSettings({
+        const { cap, method, instructions, limits } = inviteSettings({
           ...input,
           recipient: "",
         });
         if (action === "preview") {
-          const { schools, synced } = await programs(room, cap);
+          const { schools, synced } = await programs(room, cap, limits);
           return reply({ schools, synced });
         }
         return reply(
-          await walkthrough(room, { cap, method, instructions }, input, {
-            revision: () => latestRevision(db),
-            edition: (rev) => readEdition(db, rev),
-            claims: () => claimsFor(db),
-            programs: () => programs(room, cap),
-          }),
+          await walkthrough(
+            room,
+            { cap, method, instructions, limits },
+            input,
+            {
+              revision: () => latestRevision(db),
+              edition: (rev) => readEdition(db, rev),
+              claims: () => claimsFor(db),
+              programs: () => programs(room, cap, limits),
+            },
+          ),
         );
       }
       const book = await openLedger(db);
@@ -125,6 +140,10 @@ export async function POST(request: Request) {
         )
           throw new ReviewError(
             "An invite already exists for this account. Copy it below or revoke it first.",
+          );
+        if (!(await programs(room, item.cap, item.limits)).schools.length)
+          throw new ReviewError(
+            "No schools qualify right now. Adjust team eligibility before inviting a coach.",
           );
         book.invites.unshift(item);
         await book.save();
@@ -151,7 +170,15 @@ export async function POST(request: Request) {
         await book.save();
         notice = "Invite revoked.";
       }
+      const previous = book.invites.find(
+        (i) =>
+          i.year === room.seasonYear && i.owner === owner.userId && i.limits,
+      );
       return reply({
+        defaults: {
+          cap: previous?.cap ?? 3.5,
+          limits: previous?.limits ?? newCoachLimits,
+        },
         notice,
         year: room.seasonYear,
         items: book.invites
@@ -174,6 +201,7 @@ export async function POST(request: Request) {
             return {
               id: i.id,
               cap: i.cap,
+              limits: i.limits ?? unrestricted,
               created: i.created,
               expires: i.expires,
               recipient: i.discord || i.recipient,
@@ -268,6 +296,7 @@ export async function POST(request: Request) {
     )?.identity_data;
     const common = {
       cap: i.cap,
+      limits: publicLimits(i.limits ?? unrestricted),
       year: i.year,
       expires: i.expires,
       revision,
@@ -303,7 +332,7 @@ export async function POST(request: Request) {
         throw new ReviewError("Complete your contact details first.");
       return reply({ ...common, step: "profile" });
     }
-    const { schools, synced, league } = await programs(room, i.cap);
+    const { schools, synced, league } = await programs(room, i.cap, i.limits);
     if (action !== "join")
       return reply({
         ...common,
@@ -313,10 +342,8 @@ export async function POST(request: Request) {
         profile: i.profile,
         version: book.version + (action === "profile" ? 1 : 0),
       });
-    const school = schools.find((s) => s.name === input.team);
+    const school = confirmedSchool(schools, input);
     if (
-      !school ||
-      school.stars !== input.stars ||
       input.version !== book.version ||
       book.invites.some((x) => x.pending?.team === input.team)
     )

@@ -1,5 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { TeamEligibility } from "./TeamEligibility";
+import {
+  describeLimits,
+  newCoachLimits,
+  type TeamLimits,
+} from "@/lib/teamLimits";
 import { OnboardingPreview } from "./OnboardingPreview";
 import { call, date, Schools } from "../onboarding/Shared";
 import type { Contact } from "@/lib/contactFields";
@@ -8,6 +14,7 @@ import type { School } from "@/lib/onboardingTeams";
 type Item = {
   id: string;
   cap: number;
+  limits: TeamLimits;
   created: number;
   expires: number;
   recipient: string;
@@ -20,7 +27,12 @@ type Item = {
   role: boolean;
   method: string;
 };
-type Result = { year: number; items: Item[]; notice: string };
+type Result = {
+  defaults: { cap: number; limits: TeamLimits };
+  year: number;
+  items: Item[];
+  notice: string;
+};
 type Pool = { synced: string; schools: School[] };
 export function InviteDesk({
   account,
@@ -29,6 +41,8 @@ export function InviteDesk({
   account: string;
   room: string;
 }) {
+  const [limits, configure] = useState<TeamLimits>(newCoachLimits),
+    [expanded, expand] = useState(false);
   const [walk, setWalk] = useState(false);
   const [desk, show] = useState<Result>(),
     [busy, wait] = useState(true),
@@ -45,7 +59,11 @@ export function InviteDesk({
     let live = true;
     call<Result>({ action: "list" }, account)
       .then((r) => {
-        if (live) show(r);
+        if (live) {
+          show(r);
+          configure(r.defaults.limits);
+          limit(r.defaults.cap);
+        }
       })
       .catch((e) => {
         if (live) fail(e.message);
@@ -62,9 +80,19 @@ export function InviteDesk({
     fail("");
     tell("");
     try {
-      const body = { action, cap, recipient, method, instructions, ...extra };
+      const body = {
+        action,
+        cap,
+        limits,
+        recipient,
+        method,
+        instructions,
+        ...extra,
+      };
       if (action === "preview") {
+        preview(undefined);
         preview(await call<Pool>({ ...body, recipient: "" }, account));
+        expand(true);
         return;
       }
       const result = await call<Result>(body, account);
@@ -107,6 +135,7 @@ export function InviteDesk({
           <OnboardingPreview
             account={account}
             cap={cap}
+            limits={limits}
             method={method}
             instructions={instructions}
             close={() => setWalk(false)}
@@ -116,35 +145,44 @@ export function InviteDesk({
           Invite one coach at a time. They’ll accept the current rules, complete
           Contacts and claim a school before gaining member access.
         </p>
-        <div className="ob-grid">
-          <label>
-            Discord User ID Or Mention
-            <input
-              value={target}
-              onChange={(e) => enter(e.target.value)}
-              placeholder="Paste ID or @mention"
-              autoComplete="off"
-              maxLength={32}
-            />
-          </label>
-          <label>
-            Maximum Team Prestige
-            <select
-              disabled={busy}
-              value={cap}
-              onChange={(e) => {
-                limit(Number(e.target.value));
-                preview(undefined);
-              }}
+        <TeamEligibility
+          limits={limits}
+          cap={cap}
+          busy={busy || !desk}
+          update={(next, stars) => {
+            configure(next);
+            limit(stars);
+            preview(undefined);
+          }}
+          apply={() => act("preview")}
+          count={pool?.schools.length}
+        />
+        {pool && pool.schools.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => expand(!expanded)}
+              aria-expanded={expanded}
             >
-              {Array.from({ length: 10 }, (_, i) => (i + 1) / 2).map((n) => (
-                <option value={n} key={n}>
-                  {n} ★ And Below
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+              {expanded ? "Hide Schools" : "Preview Eligible Teams"}
+            </button>
+            {expanded && (
+              <div className="ob-preview">
+                <Schools {...pool} busy={false} />
+              </div>
+            )}
+          </>
+        )}
+        <label>
+          Discord User ID Or Mention
+          <input
+            value={target}
+            onChange={(e) => enter(e.target.value)}
+            placeholder="Paste ID or @mention"
+            autoComplete="off"
+            maxLength={32}
+          />
+        </label>
         <p>
           {valid
             ? "Only this Discord account can use the invite."
@@ -172,7 +210,7 @@ export function InviteDesk({
         <div className="ob-actions">
           <button
             className="ob-go"
-            disabled={busy || !valid}
+            disabled={busy || !valid || !pool?.schools.length}
             onClick={() => {
               if (
                 confirm(
@@ -187,23 +225,12 @@ export function InviteDesk({
             Send Discord Invite →
           </button>
           <button
-            disabled={busy || (!!recipient && !valid)}
+            disabled={busy || !pool?.schools.length || (!!recipient && !valid)}
             onClick={() => act("create")}
           >
             Create Private Link
           </button>
-          <button
-            disabled={busy}
-            onClick={() => (pool ? preview(undefined) : act("preview"))}
-          >
-            {pool ? "Hide Schools" : "Preview Eligible Teams"}
-          </button>
         </div>
-        {pool && (
-          <div className="ob-preview">
-            <Schools {...pool} busy={false} />
-          </div>
-        )}
         <p>
           Single use · Expires in seven days or at season rollover. Creating a
           private link sends no message.
@@ -242,7 +269,9 @@ export function InviteDesk({
               <b className="ob-status">{i.state}</b>
             </div>
             <p>
-              {date(i.created)} · {i.cap} ★ Max{" "}
+              {date(i.created)} · {describeLimits(i.cap, i.limits)}{" "}
+              {i.limits.excluded.length > 0 &&
+                " · Excluded " + i.limits.excluded.join(", ")}
               {i.link && " · Expires " + date(i.expires)}
             </p>
             {i.accepted && (

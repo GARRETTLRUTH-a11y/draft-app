@@ -86,6 +86,8 @@ export async function verifyMembers(env) {
       total:snap.standings.data.length,
       stars:[...new Set(snap.standings.data.map(s=>s.prestige_stars))].sort().slice(0,15),
       eligible:schools.length,
+      byPvPs:schools.reduce((a,s)=>{const n=s.pvps.length;a[n]=(a[n]||0)+1;return a},{}),
+      thisWeek:schools.filter(s=>s.pvps.some(g=>g.current)).length,
       mapped:schools.filter(s=>room.discordTeamRoleIds?.[s.name]).length,
       named:!!snap.league.data.name
     }));

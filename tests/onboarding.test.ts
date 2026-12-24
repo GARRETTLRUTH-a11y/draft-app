@@ -16,7 +16,12 @@ import {
   type Invite,
   type Claim,
 } from "../lib/onboarding";
-import { eligibleSchools } from "../lib/onboardingTeams";
+import { unrestricted, newCoachLimits, publicLimits } from "../lib/teamLimits";
+import {
+  confirmedSchool,
+  eligibleSchools,
+  readLimits,
+} from "../lib/onboardingTeams";
 import type { SeasonData } from "../lib/season";
 import { readProfile } from "../lib/contactEdits";
 import type { adminDB } from "../lib/genesisStore";
@@ -27,6 +32,7 @@ const year = 2029,
   uid = "coach";
 const options = {
   recipient,
+  limits: unrestricted,
   method: "invite",
   instructions: "Use a created coach",
   cap: 3.5,
@@ -57,6 +63,7 @@ const room = {
   },
 } as unknown as SeasonData;
 const school = {
+  pvps: [],
   name: "Colorado",
   conference: "Big 12",
   stars: 3.5,
@@ -66,7 +73,7 @@ const school = {
 };
 const now = Date.now();
 function feed() {
-  const period = { id: 3, season: year };
+  const period = { id: 3, season: year, season_text: "Week 4" };
   const base = { league_id: 123, data_version: 1, period };
   const rows = [
     "Colorado",
@@ -82,6 +89,7 @@ function feed() {
     "Texas",
   ].map((name, k) => ({
     team_key: k,
+    overall: 86,
     name,
     prestige_stars: k === 4 ? 4 : k === 7 ? undefined : k === 8 ? 3.1 : 3.5,
     user_controlled: k === 5,
@@ -97,6 +105,13 @@ function feed() {
         last_sync_status: "success",
         status: "active",
       },
+    },
+    schedule: {
+      ...base,
+      season: year,
+      data: [
+        { key: 101, season: year, played: true, displayed_week: "Week 1" },
+      ],
     },
     standings: { ...base, data: rows },
     members: { ...base, data: [{ team_key: 6, user_id: 2, team_name: "SMU" }] },
@@ -299,6 +314,7 @@ test("commissioner can walk through all player steps without reserving a school 
   let lookups = 0;
   const settings = {
     cap: 3.5,
+    limits: unrestricted,
     method: "search",
     instructions: "Confirm your request.",
   } as const;
@@ -334,6 +350,8 @@ test("commissioner can walk through all player steps without reserving a school 
   const outcome = await run("join", {
     team: school.name,
     stars: school.stars,
+    overall: school.overall,
+    pvps: school.pvps,
     profile: input,
   });
   assert.equal(outcome.step, "welcome");
@@ -348,7 +366,12 @@ test("commissioner can walk through all player steps without reserving a school 
 });
 
 test("preview applies current rules, Contacts validation and school eligibility", async () => {
-  const settings = { cap: 3.5, method: "search", instructions: "" } as const;
+  const settings = {
+    cap: 3.5,
+    limits: unrestricted,
+    method: "search",
+    instructions: "",
+  } as const;
   const reads = {
     revision: async () => 2,
     edition: async (revision: number) => ({
@@ -373,6 +396,8 @@ test("preview applies current rules, Contacts validation and school eligibility"
         stage: "join",
         team: school.name,
         stars: school.stars,
+        overall: school.overall,
+        pvps: school.pvps,
         profile: input,
         revision: 2,
         accepted: true,
@@ -393,4 +418,131 @@ test("preview applies current rules, Contacts validation and school eligibility"
   await assert.rejects(() => run({ team: "Baylor" }), /Availability/);
   await assert.rejects(() => run({ stars: 4 }), /Availability/);
   await assert.rejects(() => run({ stage: "create", send: true }), /Restart/);
+});
+
+function seasonFeed() {
+  const snap = feed();
+  const sides = ["Colorado", "Baylor", "Houston", "LSU", "SMU", "Oregon"].map(
+    (team, k) => ({ team, team_key: [0, 1, 2, 5, 6, 4][k] }),
+  );
+  const game = (
+    key: number,
+    week: number,
+    home: number,
+    away: number,
+    played = false,
+  ) => ({
+    key,
+    week: week + 1,
+    displayed_week: "Week " + week,
+    season: year,
+    home: sides[home],
+    away: sides[away],
+    played,
+  });
+  const schedule = {
+    ...snap.schedule,
+    data: [
+      game(1, 8, 1, 0),
+      game(2, 0, 0, 1),
+      game(3, 4, 0, 1),
+      game(4, 5, 2, 0),
+      game(5, 6, 3, 0),
+      game(6, 7, 4, 0),
+      game(1, 8, 1, 0),
+      game(7, 9, 0, 1, true),
+      { ...game(8, 10, 1, 0), season: year - 1 },
+      { ...game(9, 11, 1, 0), displayed_week: "Bowl Week" },
+      game(10, 12, 5, 1),
+    ],
+  };
+  const members = {
+    ...snap.members,
+    data: sides
+      .slice(1, 5)
+      .map((s, k) => ({
+        team_name: s.team,
+        team_key: s.team_key,
+        user_id: k,
+        user_name: k === 2 ? "pc-sync-01" : "Coach" + k,
+      })),
+  };
+  return { ...snap, schedule, members } as unknown as ReturnType<typeof feed>;
+}
+const activeRoom = {
+  ...room,
+  players: [
+    ...room.players,
+    { id: 2, name: "CPU", team: "Houston" },
+    { id: 3, name: "Sync", team: "LSU" },
+  ],
+};
+test("counts unplayed current and future PvPs in display order and from the new coach's perspective", () => {
+  const snap = seasonFeed();
+  const list = eligibleSchools(activeRoom, snap, 3.5, 123, now, newCoachLimits);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].pvps, [
+    { opponent: "Baylor", week: 4, home: true, current: true },
+    { opponent: "Baylor", week: 8, home: false, current: false },
+  ]);
+  const selected = {
+    team: "Colorado",
+    stars: 3.5,
+    overall: 86,
+    pvps: list[0].pvps,
+  };
+  assert.equal(confirmedSchool(list, selected).name, "Colorado");
+  snap.schedule.data[2].played = true;
+  const updated = eligibleSchools(activeRoom, snap, 3.5, 123, now);
+  assert.equal(updated[0].pvps.length, 1);
+  assert.throws(() => confirmedSchool(updated, selected), /Availability/);
+  assert.equal(
+    eligibleSchools(activeRoom, snap, 3.5, 123, now, newCoachLimits).length,
+    0,
+  );
+});
+test("applies both PvP limits, OVR, prestige and manual exclusions together", () => {
+  const pool = (extra: object) =>
+    eligibleSchools(
+      activeRoom,
+      seasonFeed(),
+      3.5,
+      123,
+      now,
+      readLimits({ ...unrestricted, ...extra }),
+    );
+  assert.equal(pool({ minPvp: 2, maxPvp: 2, maxOverall: 86 }).length, 1);
+  for (const filters of [
+    { maxOverall: 85 },
+    { minPvp: 3 },
+    { maxPvp: 1 },
+    { excluded: ["Colorado"] },
+  ])
+    assert.deepEqual(pool(filters), []);
+  for (const filters of [
+    { minPvp: -1 },
+    { minPvp: 3, maxPvp: 2 },
+    { maxOverall: 100 },
+    { maxOverall: 79.3 },
+    { excluded: ["Unknown"] },
+    { excluded: "LSU" },
+  ])
+    assert.throws(() => pool(filters));
+  assert.throws(() =>
+    createInvite("owner", year, { ...options, limits: null }),
+  );
+  const i = createInvite("owner", year, {
+    ...options,
+    limits: { ...newCoachLimits, excluded: ["LSU", "LSU"] },
+  });
+  assert.deepEqual(i.limits?.excluded, ["LSU"]);
+  assert.equal("excluded" in publicLimits(i.limits!), false);
+});
+test("rejects a changed season or mismatched schedule version", () => {
+  const snap = seasonFeed();
+  snap.schedule.data_version++;
+  assert.throws(() => eligibleSchools(activeRoom, snap, 3.5, 123), /schedule/);
+  snap.schedule.data_version--;
+  snap.schedule.season--;
+  assert.throws(() => eligibleSchools(activeRoom, snap, 3.5, 123), /schedule/);
 });

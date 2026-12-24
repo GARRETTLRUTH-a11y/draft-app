@@ -6,12 +6,14 @@ import type { Edition } from "@/lib/handbook";
 import { zones, type Profile } from "@/lib/contactFields";
 import type { School } from "@/lib/onboardingTeams";
 import { TeamLogo } from "@/components/School";
+import { describeLimits, type PlayerLimits } from "@/lib/teamLimits";
 import { call, date, Schools } from "./Shared";
 export type State = {
   revision: number;
   year: number;
   expires: number;
   cap: number;
+  limits: PlayerLimits;
   handle: string;
   profile?: Profile;
 } & (
@@ -506,8 +508,11 @@ export function PlayerSteps({
       {data?.step === "team" && (
         <>
           <p>
-            Up to {data.cap} ★ · Only available programs from the current
-            Dynasty sync are shown. We’ll check again when you confirm.
+            <strong>{describeLimits(data.cap, data.limits)}</strong>
+            <br />
+            These are potential matchups against current coaches. Games marked
+            “This Week” count only if you join before kickoff. We’ll check again
+            when you confirm.
           </p>
           <div className="ob-row">
             <button
@@ -537,6 +542,8 @@ export function PlayerSteps({
               run("join", {
                 team: s.name,
                 stars: s.stars,
+                overall: s.overall,
+                pvps: s.pvps,
                 version: data.version,
               })
             }

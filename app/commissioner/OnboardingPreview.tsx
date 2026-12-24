@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { describeLimits, type TeamLimits } from "@/lib/teamLimits";
 import { call } from "../onboarding/Shared";
 import { PlayerSteps, type State } from "../onboarding/Welcome";
 
 type Props = {
   account: string;
   cap: number;
+  limits: TeamLimits;
   method: string;
   instructions: string;
   close: () => void;
@@ -66,6 +68,7 @@ export function OnboardingPreview(props: Props) {
 function Walk({
   account,
   cap,
+  limits,
   method,
   instructions,
   close,
@@ -99,6 +102,7 @@ function Walk({
           ...body,
           action: "walkthrough",
           cap,
+          limits,
           method,
           instructions,
           stage,
@@ -129,7 +133,8 @@ function Walk({
         <h1>You’re Invited To Genesis Dynasty!</h1>
         <p>
           Review the rules, complete your contact card and choose an available
-          program up to {cap}★. This private invite expires in 7 days.
+          program. {describeLimits(cap, limits)}. This private invite expires in
+          7 days.
         </p>
         <button
           className="ob-go"

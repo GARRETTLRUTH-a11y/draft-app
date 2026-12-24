@@ -42,12 +42,32 @@ export function Schools({
 }) {
   const [filter, search] = useState(""),
     [conference, limit] = useState(""),
-    [choice, select] = useState<School>();
-  const shown = schools.filter(
-    (s) =>
-      s.name.toLowerCase().includes(filter.toLowerCase().trim()) &&
-      (!conference || s.conference === conference),
-  );
+    [order, sort] = useState("pvp"),
+    [picked, select] = useState<School>();
+  const shown = schools
+    .filter(
+      (s) =>
+        s.name.toLowerCase().includes(filter.toLowerCase().trim()) &&
+        (!conference || s.conference === conference),
+    )
+    .sort((a, b) => {
+      const counts = b.pvps.length - a.pvps.length;
+      return (
+        (order === "pvp"
+          ? counts
+          : order === "few"
+            ? -counts
+            : order === "ovr"
+              ? b.overall - a.overall
+              : order === "name"
+                ? a.name.localeCompare(b.name)
+                : b.stars - a.stars) ||
+        b.overall - a.overall ||
+        counts ||
+        a.name.localeCompare(b.name)
+      );
+    });
+  const choice = picked && shown.includes(picked) ? picked : undefined;
   return (
     <>
       <div className="ob-row">
@@ -56,6 +76,16 @@ export function Schools({
         </b>
         <small>Synced {date(synced)}</small>
       </div>
+      <label className="ob-sort">
+        Sort Teams By
+        <select value={order} onChange={(e) => sort(e.target.value)}>
+          <option value="pvp">Most Remaining PvPs</option>
+          <option value="few">Fewest Remaining PvPs</option>
+          <option value="ovr">Highest OVR</option>
+          <option value="stars">Highest Prestige</option>
+          <option value="name">School Name</option>
+        </select>
+      </label>
       <div className="ob-grid">
         <input
           type="search"
@@ -94,14 +124,30 @@ export function Schools({
             aria-pressed={choice === s}
             onClick={() => select(s)}
           >
-            <TeamLogo name={s.name} size={34} />
-            <span>
-              <strong>{s.name}</strong>
-              <small>
-                {s.conference} · {s.overall} OVR
-              </small>
+            <span className="ob-school-head">
+              <TeamLogo name={s.name} size={34} />
+              <span>
+                <strong>{s.name}</strong>
+                <small>
+                  {s.conference} · {s.overall} OVR
+                </small>
+              </span>
+              <em>{s.stars} ★</em>
             </span>
-            <em>{s.stars} ★</em>
+            <span className="ob-fixtures">
+              <b>
+                {s.pvps.length} {s.pvps.length === 1 ? "PvP" : "PvPs"} Left
+              </b>
+              {s.pvps.map((g) => (
+                <span className="ob-fixture" key={g.week + g.opponent}>
+                  <span>Wk {g.week}</span>
+                  <span data-verbatim>
+                    {g.home ? "vs" : "@"} {g.opponent}
+                  </span>
+                  {g.current && <i>This Week</i>}
+                </span>
+              ))}
+            </span>
           </button>
         ))}
       </div>
@@ -114,7 +160,9 @@ export function Schools({
                   <b>{choice.name}</b> · {choice.stars} ★
                 </span>
                 <small>
-                  {choice.offense} OFF · {choice.defense} DEF
+                  {choice.pvps.length}{" "}
+                  {choice.pvps.length === 1 ? "PvP" : "PvPs"} · {choice.offense}{" "}
+                  OFF · {choice.defense} DEF
                 </small>
               </div>
               <p>

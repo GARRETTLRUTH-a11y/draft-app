@@ -1,7 +1,8 @@
 import { ReviewError } from "./dynasty";
 import type { Edition } from "./handbook";
 import { validateProfile, type Claim, type inviteSettings } from "./onboarding";
-import type { School } from "./onboardingTeams";
+import { confirmedSchool, type School } from "./onboardingTeams";
+import { publicLimits } from "./teamLimits";
 import type { SeasonData } from "./season";
 
 // A stateless walkthrough. Only the commissioner client keeps the draft.
@@ -27,6 +28,7 @@ export async function walkthrough(
   const base = {
     year: room.seasonYear,
     cap: settings.cap,
+    limits: publicLimits(settings.limits),
     revision,
     handle: "preview.coach",
   };
@@ -53,11 +55,7 @@ export async function walkthrough(
       profile,
       version: revision,
     };
-  const school = schools.find((s) => s.name === input.team);
-  if (!school || school.stars !== input.stars)
-    throw new ReviewError(
-      "Availability changed. Refresh your choices before confirming.",
-    );
+  const school = confirmedSchool(schools, input);
   return {
     ...base,
     step: "welcome",

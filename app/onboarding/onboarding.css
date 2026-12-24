@@ -425,3 +425,99 @@ dialog.ob-walk {
     flex: 1;
   }
 }
+
+.ob .ob-eligibility {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #566144;
+  background: #131f21;
+  border-radius: 14px;
+}
+.ob .ob-eligibility .ob-row {
+  margin: 8px 0;
+}
+.ob .ob-eligibility .ob-row button {
+  color: #ffe2a3;
+  border-color: #96733a;
+}
+.ob .ob-eligibility fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ob .ob-options,
+.ob .ob-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.ob .ob-options {
+  overflow: auto;
+  max-height: 164px;
+}
+.ob .ob-panel .ob-blocked button {
+  background: #3f2129;
+  border-color: #814351;
+  color: #ffc2c2;
+}
+.ob .ob-panel .ob-team {
+  display: block;
+  height: 100%;
+  align-self: start;
+}
+.ob .ob-panel .ob-school-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.ob .ob-panel .ob-fixtures {
+  display: block;
+  border-top: 1px solid #34414c;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.ob .ob-fixtures b {
+  color: #7fefb6;
+  font-size: 14px;
+}
+.ob .ob-panel .ob-fixture {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e4edf6;
+  margin-top: 6px;
+}
+.ob .ob-fixture span:first-child {
+  color: #a2b4c4;
+  font-variant-numeric: tabular-nums;
+}
+.ob .ob-fixture i {
+  color: #ffcb77;
+  font-style: normal;
+  font-size: 12px;
+}
+.ob .ob-panel .ob-team:disabled {
+  cursor: default;
+}
+.ob .ob-panel .ob-sort {
+  margin-bottom: 4px;
+}
+.ob .ob-panel .ob-preview {
+  margin-top: 12px;
+  max-height: min(72dvh, 700px);
+}
+@media (max-width: 630px) {
+  .ob .ob-eligibility {
+    padding: 12px;
+  }
+  .ob .ob-eligibility .ob-row button {
+    width: 100%;
+  }
+  .ob .ob-panel .ob-fixture {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+}

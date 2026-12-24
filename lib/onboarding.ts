@@ -11,7 +11,8 @@ import { ReviewError, teamKey } from "./dynasty";
 import { changeRoster } from "./coachJobs";
 import { fields, type Contact } from "./contactFields";
 import { parseChanges, updateProfile } from "./contactEdits";
-import type { School } from "./onboardingTeams";
+import { readLimits, type School } from "./onboardingTeams";
+import { describeLimits, unrestricted, type TeamLimits } from "./teamLimits";
 import type { SeasonData } from "./season";
 import { saveSeason } from "./saveSeason";
 
@@ -32,6 +33,7 @@ export type Invite = {
   expires: number;
   recipient: string;
   cap: number;
+  limits?: TeamLimits;
   instructions: string;
   method: "invite" | "search";
   revoked?: number;
@@ -115,7 +117,13 @@ export function inviteSettings(input: Record<string, unknown>) {
     instructions.length > 700
   )
     throw new ReviewError("Check the joining method and instructions.");
-  return { recipient, cap, method, instructions: instructions.trim() } as const;
+  return {
+    recipient,
+    cap,
+    limits: readLimits(input.limits),
+    method,
+    instructions: instructions.trim(),
+  } as const;
 }
 export function createInvite(
   owner: string,
@@ -344,9 +352,9 @@ export async function sendInvitation(i: Invite) {
     throw Error();
   await call("/channels/" + dm.id + "/messages", {
     content:
-      "🏈 **You’re invited to Genesis Dynasty!**\nReview the rules, complete your contact card and choose an available program up to " +
-      i.cap +
-      "★. This private invite expires <t:" +
+      "🏈 **You’re invited to Genesis Dynasty!**\nReview the rules, complete your contact card and choose an available program.\n" +
+      describeLimits(i.cap, i.limits ?? unrestricted) +
+      "\nThis private invite expires <t:" +
       Math.floor(i.expires / 1000) +
       ":R>.\n<" +
       inviteLink(i) +

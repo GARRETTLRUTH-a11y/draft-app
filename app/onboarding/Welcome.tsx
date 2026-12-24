@@ -7,7 +7,8 @@ import { zones, type Profile } from "@/lib/contactFields";
 import type { School } from "@/lib/onboardingTeams";
 import { TeamLogo } from "@/components/School";
 import { call, date, Schools } from "./Shared";
-type State = {
+export type State = {
+  revision: number;
   year: number;
   expires: number;
   cap: number;
@@ -29,10 +30,12 @@ type State = {
 const storageKey = "genesis-invite-v1";
 
 function Rules({
+  scrollTop,
   book,
   busy,
   agree,
 }: {
+  scrollTop: () => void;
   book: Edition;
   busy: boolean;
   agree: () => void;
@@ -42,7 +45,7 @@ function Rules({
   const sections = Array.from(new Set(book.articles.map((a) => a.section)));
   const move = (n: number) => {
     jump(n);
-    window.scrollTo(0, 0);
+    scrollTop();
   };
   return (
     <>
@@ -197,7 +200,13 @@ function ContactCard({
     </form>
   );
 }
-function Finish({ data: d }: { data: Extract<State, { step: "welcome" }> }) {
+function Finish({
+  data: d,
+  finishPreview,
+}: {
+  data: Extract<State, { step: "welcome" }>;
+  finishPreview?: () => void;
+}) {
   return (
     <>
       <div className="ob-pick">
@@ -264,9 +273,15 @@ function Finish({ data: d }: { data: Extract<State, { step: "welcome" }> }) {
           </li>
         </ol>
       </article>
-      <Link className="ob-go" href="/">
-        Open League Desk →
-      </Link>
+      {finishPreview ? (
+        <button className="ob-go" onClick={finishPreview}>
+          Finish Preview →
+        </button>
+      ) : (
+        <Link className="ob-go" href="/">
+          Open League Desk →
+        </Link>
+      )}
     </>
   );
 }
@@ -370,6 +385,45 @@ export function Welcome() {
       wait(false);
     }
   }
+  return (
+    <PlayerSteps
+      data={data}
+      busy={busy}
+      error={error}
+      login={login}
+      ready={ready}
+      connect={connect}
+      run={run}
+      edit={(value) => set(value)}
+      scrollTop={() => window.scrollTo(0, 0)}
+    />
+  );
+}
+
+// The live signup and commissioner walkthrough supply different actions to the same screens.
+export function PlayerSteps({
+  data,
+  busy,
+  error,
+  ready,
+  login,
+  connect,
+  run,
+  edit,
+  scrollTop,
+  finishPreview,
+}: {
+  data?: State;
+  busy: boolean;
+  error: string;
+  ready: boolean;
+  login: boolean;
+  connect: () => void;
+  run: (action: string, body?: object) => void;
+  edit: (value: State) => void;
+  scrollTop: () => void;
+  finishPreview?: () => void;
+}) {
   const step = ["rules", "profile", "team", "welcome"].indexOf(
     data?.step || "",
   );
@@ -433,6 +487,7 @@ export function Welcome() {
           )}
           <Rules
             key={data.book.revision}
+            scrollTop={scrollTop}
             book={data.book}
             busy={busy}
             agree={() =>
@@ -458,7 +513,10 @@ export function Welcome() {
             <button
               className="ob-link"
               disabled={busy}
-              onClick={() => set({ ...data, step: "profile" })}
+              onClick={() => {
+                edit({ ...data, step: "profile" });
+                scrollTop();
+              }}
             >
               ← Edit Contacts
             </button>
@@ -485,8 +543,10 @@ export function Welcome() {
           />
         </>
       )}
-      {data?.step === "welcome" && <Finish data={data} />}
-      {data && step < 3 && (
+      {data?.step === "welcome" && (
+        <Finish data={data} finishPreview={finishPreview} />
+      )}
+      {data && step < 3 && !finishPreview && (
         <footer>
           Invite expires {date(data.expires)} · Reopen the same link to resume.
         </footer>

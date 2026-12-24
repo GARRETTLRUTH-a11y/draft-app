@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { OnboardingPreview } from "./OnboardingPreview";
 import { call, date, Schools } from "../onboarding/Shared";
 import type { Contact } from "@/lib/contactFields";
 import type { School } from "@/lib/onboardingTeams";
@@ -28,6 +29,7 @@ export function InviteDesk({
   account: string;
   room: string;
 }) {
+  const [walk, setWalk] = useState(false);
   const [desk, show] = useState<Result>(),
     [busy, wait] = useState(true),
     [note, tell] = useState(""),
@@ -90,7 +92,26 @@ export function InviteDesk({
     <div className="ob">
       <section className="ob-panel">
         <small>Commissioner Only · {desk?.year} Season</small>
-        <h2>Onboarding</h2>
+        <div className="ob-row">
+          <h2>Onboarding</h2>
+          <button
+            type="button"
+            className="ob-try"
+            disabled={!desk || busy}
+            onClick={() => setWalk(true)}
+          >
+            Preview Onboarding →
+          </button>
+        </div>
+        {walk && (
+          <OnboardingPreview
+            account={account}
+            cap={cap}
+            method={method}
+            instructions={instructions}
+            close={() => setWalk(false)}
+          />
+        )}
         <p>
           Invite one coach at a time. They’ll accept the current rules, complete
           Contacts and claim a school before gaining member access.

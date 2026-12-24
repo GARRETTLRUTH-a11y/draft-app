@@ -1,3 +1,4 @@
+import { walkthrough } from "../lib/onboardingPreview";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -291,4 +292,105 @@ test("simulated Discord delivery verifies private recipient and suppresses menti
   match = true;
   await sendInvitation(i);
   assert.equal(messages, 1);
+});
+
+test("commissioner can walk through all player steps without reserving a school or issuing credentials", async () => {
+  const before = structuredClone(room);
+  let lookups = 0;
+  const settings = {
+    cap: 3.5,
+    method: "search",
+    instructions: "Confirm your request.",
+  } as const;
+  const reads = {
+    revision: async () => 4,
+    edition: async (revision: number) => ({
+      revision,
+      articles: [
+        { section: "Setup", label: "1", title: "Conduct", body: "Play fair." },
+      ],
+      published: new Date(now).toISOString(),
+    }),
+    claims: async () => [],
+    programs: async () => {
+      lookups++;
+      return {
+        schools: [school],
+        synced: new Date(now).toISOString(),
+        league: "Genesis Test",
+      };
+    },
+  };
+  const run = (stage: string, extra: object = {}) =>
+    walkthrough(
+      room,
+      settings,
+      { stage, revision: 4, accepted: true, ...extra },
+      reads,
+    );
+  assert.equal((await run("rules")).step, "rules");
+  assert.equal((await run("agree")).step, "profile");
+  assert.equal((await run("profile", { profile: input })).step, "team");
+  const outcome = await run("join", {
+    team: school.name,
+    stars: school.stars,
+    profile: input,
+  });
+  assert.equal(outcome.step, "welcome");
+  assert.ok("league" in outcome && outcome.league === "Genesis Test");
+  assert.ok(
+    "instructions" in outcome && outcome.instructions === settings.instructions,
+  );
+  assert.equal(lookups, 2);
+  for (const field of ["id", "token", "link", "recipient", "user", "joined"])
+    assert.equal(field in outcome, false);
+  assert.deepEqual(room, before);
+});
+
+test("preview applies current rules, Contacts validation and school eligibility", async () => {
+  const settings = { cap: 3.5, method: "search", instructions: "" } as const;
+  const reads = {
+    revision: async () => 2,
+    edition: async (revision: number) => ({
+      revision,
+      articles: [],
+      published: new Date(now).toISOString(),
+    }),
+    claims: async () => [
+      { player_name: "Reserved Name", user_id: "old", role: "participant" },
+    ],
+    programs: async () => ({
+      schools: [school],
+      synced: new Date(now).toISOString(),
+      league: "Test",
+    }),
+  };
+  const run = (extra: object) =>
+    walkthrough(
+      room,
+      settings,
+      {
+        stage: "join",
+        team: school.name,
+        stars: school.stars,
+        profile: input,
+        revision: 2,
+        accepted: true,
+        ...extra,
+      },
+      reads,
+    );
+  assert.equal((await run({ revision: 1 })).step, "rules");
+  await assert.rejects(() => run({ accepted: false }), /accept/);
+  await assert.rejects(
+    () => run({ profile: { ...input, tag: "" } }),
+    /contact field/,
+  );
+  await assert.rejects(
+    () => run({ profile: { ...input, name: "Reserved Name" } }),
+    /taken/,
+  );
+  await assert.rejects(() => run({ team: "Baylor" }), /Availability/);
+  await assert.rejects(() => run({ stars: 4 }), /Availability/);
+  await assert.rejects(() => run({ stage: "create", send: true }), /Restart/);
 });

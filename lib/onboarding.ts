@@ -95,12 +95,7 @@ export async function openLedger(db: DB) {
     },
   };
 }
-export function createInvite(
-  owner: string,
-  year: number,
-  input: Record<string, unknown>,
-  now = Date.now(),
-): Invite {
+export function inviteSettings(input: Record<string, unknown>) {
   const { cap, method, instructions, recipient } = input;
   if (
     typeof cap !== "number" ||
@@ -120,13 +115,18 @@ export function createInvite(
     instructions.length > 700
   )
     throw new ReviewError("Check the joining method and instructions.");
+  return { recipient, cap, method, instructions: instructions.trim() } as const;
+}
+export function createInvite(
+  owner: string,
+  year: number,
+  input: Record<string, unknown>,
+  now = Date.now(),
+): Invite {
   return {
     owner,
     year,
-    recipient,
-    cap,
-    method,
-    instructions: instructions.trim(),
+    ...inviteSettings(input),
     id: randomBytes(12).toString("hex"),
     token: randomBytes(32).toString("hex"),
     created: now,
@@ -292,15 +292,13 @@ export async function admit(
     await resolvePending(db, i, false);
     throw new ReviewError("The roster changed. Refresh your team choices.");
   }
-  const result = await db
-    .from("season_participants")
-    .insert({
-      season_id: genesisRoom,
-      user_id: i.user,
-      player_name: i.profile!.name,
-      role: "participant",
-      is_co_admin: false,
-    });
+  const result = await db.from("season_participants").insert({
+    season_id: genesisRoom,
+    user_id: i.user,
+    player_name: i.profile!.name,
+    role: "participant",
+    is_co_admin: false,
+  });
   const claims = await claimsFor(db);
   if (!hasClaim(claims, i)) {
     if (

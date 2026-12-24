@@ -1,3 +1,4 @@
+import { walkthrough } from "@/lib/onboardingPreview";
 import { adminDB } from "@/lib/genesisStore";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { memberAccess } from "@/lib/memberAccess";
@@ -17,6 +18,7 @@ import {
   hasClaim,
   hasSeat,
   inviteLink,
+  inviteSettings,
   openLedger,
   prepareCoach,
   requireRules,
@@ -75,7 +77,9 @@ export async function POST(request: Request) {
     const action = input?.action;
     if (!action || typeof action !== "string") return reply({}, 400);
     const db = adminDB();
-    if (["list", "create", "revoke", "preview"].includes(action)) {
+    if (
+      ["list", "create", "revoke", "preview", "walkthrough"].includes(action)
+    ) {
       const owner = await memberAccess(request);
       if (
         !owner?.owner ||
@@ -84,10 +88,24 @@ export async function POST(request: Request) {
       )
         return reply({ error: "Commissioner access required." }, 403);
       const room = owner.data.season_data as SeasonData;
-      if (action === "preview") {
-        const { cap } = createInvite(owner.userId, room.seasonYear, input);
-        const { schools, synced } = await programs(room, cap);
-        return reply({ schools, synced });
+      // Preview requests return before the invitation ledger or any write path.
+      if (action === "preview" || action === "walkthrough") {
+        const { cap, method, instructions } = inviteSettings({
+          ...input,
+          recipient: "",
+        });
+        if (action === "preview") {
+          const { schools, synced } = await programs(room, cap);
+          return reply({ schools, synced });
+        }
+        return reply(
+          await walkthrough(room, { cap, method, instructions }, input, {
+            revision: () => latestRevision(db),
+            edition: (rev) => readEdition(db, rev),
+            claims: () => claimsFor(db),
+            programs: () => programs(room, cap),
+          }),
+        );
       }
       const book = await openLedger(db);
       let notice = "";

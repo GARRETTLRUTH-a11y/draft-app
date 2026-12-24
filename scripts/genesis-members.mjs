@@ -118,7 +118,7 @@ export async function verifyMembers(env) {
         return result;
       },{});
       const live=roles.filter(r=>Object.values(room.discordTeamRoleIds??{}).includes(r.id));
-      console.log("Genesis team role readiness", JSON.stringify({manage:d.manage,lower:live.filter(r=>r.position<d.top).length,linked:links.filter(l=>l.source==="Bot link").length,active:count(room.players.map(p=>p.team).filter(Boolean)),schools:count(CFB_TEAMS.map(t=>t.name)),events:(room.coachEvents||[]).length}));
+      console.log("Genesis team role readiness", JSON.stringify({manage:d.manage,bot:self.user.username,review:room.players.filter(p=>p.team&&lookup(room,p.team,d).issue==="protected").map(p=>p.team),lower:live.filter(r=>r.position<d.top).length,linked:links.filter(l=>l.source==="Bot link").length,active:count(room.players.map(p=>p.team).filter(Boolean)),schools:count(CFB_TEAMS.map(t=>t.name)),events:(room.coachEvents||[]).length}));
     } catch {console.warn("Genesis team role readiness unavailable");}
     const routes=await discoverWeekChannels(bot.guildId,env.DISCORD_BOT_TOKEN).catch(()=>({advance:null,weekly:null}));
     console.log("Genesis Discord routes", JSON.stringify({

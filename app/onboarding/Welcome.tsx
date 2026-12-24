@@ -318,14 +318,15 @@ function Finish({
         </div>
         {linked ? (
           <p role="status">
-            The Genesis bot recognizes your account. You can use /rta in Discord
-            when you’re ready to advance.
+            The Genesis bot recognizes your account. After you join the server,
+            the bot will check your {d.team} role automatically. Use /rta when
+            you’re ready to advance.
           </p>
         ) : (
           <p>
-            Link your account for bot commands. You can also run{" "}
-            <code>/link</code> in Genesis Discord, then open the private link
-            within 10 minutes while signed in.
+            Link your account for your team role and bot commands. You can also
+            run <code>/link</code> in Genesis Discord, then open the private
+            link within 10 minutes while signed in.
           </p>
         )}
       </article>

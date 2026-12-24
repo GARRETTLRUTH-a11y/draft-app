@@ -235,9 +235,7 @@ export function JoinAlerts({ account }: { account: string }) {
               {a.method === "invite"
                 ? "Send their EA invite."
                 : "Check for their EA join request."}{" "}
-              {a.role
-                ? "Verify their Discord team role."
-                : "Map their Discord team role."}
+              <a href="#coaches">Check Discord Role Sync →</a>
             </p>
             <div className="ob-actions">
               <a href="#onboarding" className="ob-link">

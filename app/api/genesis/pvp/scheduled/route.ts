@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { processRoles } from "@/lib/roleSync";
 import { syncTitles } from "@/lib/pvpTitleSync";
 import { pollKickoff } from "@/lib/kickoffBot";
 import type { Message } from "@/lib/pvpStream";
@@ -62,6 +64,14 @@ export async function GET(request: Request) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
+  // Reconcile new claims and account links independently of game activity.
+  after(async () => {
+    try {
+      await processRoles(db);
+    } catch {
+      console.warn("Genesis team roles deferred");
+    }
+  });
   const now = Date.now();
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });

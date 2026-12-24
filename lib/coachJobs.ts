@@ -76,6 +76,7 @@ export function changeRoster(room: SeasonData, input: Edit, now = new Date()) {
         ...Object.values(room.readyPlayerIdsByWeek).flat(),
       );
   const event: CoachEvent = {
+    syncRole: input.action !== "delete",
     action: input.action,
     player: id,
     name,

@@ -324,10 +324,9 @@ export function InviteDesk({
                     {i.method === "invite"
                       ? "Send the in-game invite using the IDs above."
                       : "Check for their request to join the dynasty."}{" "}
-                    {i.role ? (
-                      "Verify their Discord team role."
-                    ) : (
-                      <a href={room + "#team-roles"}>Map Discord Team Role →</a>
+                    <a href="#coaches">Check Discord Role Sync →</a>{" "}
+                    {!i.role && (
+                      <a href={room + "#team-roles"}>Manage Team Roles →</a>
                     )}
                   </p>
                 ) : (

@@ -1,0 +1,245 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { GENESIS_ROLE_ID } from "../lib/discordPvpThreads";
+import { directory, lookup, type Role, type Member } from "../lib/teamRoles";
+import { stage, seats, type Seat } from "../lib/roleTracker";
+import { applyTeam, schoolRole } from "../lib/roleSync";
+import type { SeasonData } from "../lib/season";
+const guild = "110000000000000001",
+  bot = "110000000000000002",
+  user = "110000000000000003";
+function role(name: string, index: number, permissions = "0"): Role {
+  return {
+    id: "12000000000000000" + index,
+    position: index,
+    managed: false,
+    name,
+    permissions,
+  };
+}
+const a = role("Baylor", 1),
+  b = role("LSU", 2),
+  c = role("Colorado", 3),
+  staff = role("Staff", 8, "8"),
+  botRole = role("Bot", 6, String(2 ** 28));
+const base = [
+  { ...role("@everyone", 0), id: guild },
+  { ...role("Genesis", 5), id: GENESIS_ROLE_ID },
+  a,
+  b,
+  c,
+  botRole,
+  staff,
+];
+const d = directory(
+  guild,
+  base,
+  { user: { id: bot, bot: true }, roles: [botRole.id] },
+  bot,
+);
+const seat: Seat = { team: "Baylor", uid: "one", player: 1, discord: user };
+const room = {
+  seasonYear: 2029,
+  players: [{ id: 1, team: "Baylor", name: "A" }],
+  discordTeamRoleIds: { Baylor: a.id, LSU: b.id },
+} as unknown as SeasonData;
+const start = stage(room, seat, undefined, true);
+const move = stage(room, { ...seat, team: "LSU" }, start, false);
+test("sweep leaves existing coaches alone, tracks either linking order and retains prior teams until cleanup", () => {
+  assert.equal(start.status, "baseline");
+  assert.equal(stage(room, seat, start, false), start);
+  const waiting = stage(
+    room,
+    { ...seat, discord: undefined },
+    undefined,
+    false,
+  );
+  assert.equal(waiting.status, "waiting");
+  assert.equal(stage(room, seat, waiting, false).status, "queued");
+  assert.equal(stage(room, seat, undefined, false).status, "queued");
+  assert.equal(stage(room, seat, start, false, true).status, "queued");
+  assert.deepEqual(move.old, ["Baylor"]);
+  const second = stage(room, { ...seat, team: "Colorado" }, move, false);
+  assert.deepEqual(second.old, ["Baylor", "LSU"]);
+  assert.deepEqual(stage(room, seat, second, false).old, ["LSU", "Colorado"]);
+  assert.deepEqual(
+    stage(room, { ...seat, uid: "someone else" }, second, false).old,
+    [],
+  );
+  assert.deepEqual(
+    stage(room, { ...seat, discord: "110000000000000004" }, second, false).old,
+    [],
+  );
+  const event = {
+    player: 1,
+    action: "move",
+    from: "LSU",
+    to: "Baylor",
+    syncRole: true,
+    at: "now",
+  };
+  const early = stage(
+    { ...room, coachEvents: [event] } as SeasonData,
+    seat,
+    undefined,
+    true,
+  );
+  assert.equal(early.status, "queued");
+  assert.deepEqual(early.old, ["LSU"]);
+});
+test("only unique roster claims and matching Discord IDs are candidates", () => {
+  const people = [{ user_id: "one", player_name: "A" }],
+    links = [{ user_id: "one", discord_user_id: user }];
+  assert.deepEqual(seats(room, people, links), [seat]);
+  assert.deepEqual(seats(room, [...people, ...people], links), []);
+  assert.deepEqual(seats(room, people, [...links, ...links]), []);
+  assert.deepEqual(
+    seats(room, people, [...links, { user_id: "two", discord_user_id: user }]),
+    [],
+  );
+  assert.deepEqual(
+    seats(room, people, [{ ...links[0], discord_user_id: "text" }]),
+    [],
+  );
+  assert.deepEqual(
+    seats(
+      { ...room, players: [...room.players, ...room.players] },
+      people,
+      links,
+    ),
+    [],
+  );
+});
+test("refuse league-wide, managed, shared, elevated, mismatched or missing roles and enforce hierarchy", () => {
+  assert.equal(d.manage, true);
+  assert.equal(lookup(room, "Colorado", d).role?.id, c.id);
+  assert.equal(lookup(room, "Oregon", d).issue, "missing");
+  for (const id of [staff.id, guild, GENESIS_ROLE_ID, b.id, "invalid"])
+    assert.ok(
+      lookup({ discordTeamRoleIds: { Baylor: id } }, "Baylor", d).issue,
+    );
+  for (const extra of [
+    { managed: true },
+    { permissions: "8" },
+    { permissions: "268435456" },
+    { position: 7 },
+    { tags: {} },
+  ])
+    assert.ok(
+      lookup(room, "Baylor", { ...d, roles: [{ ...a, ...extra }] }).issue,
+    );
+  assert.equal(
+    lookup(room, "LSU", { ...d, manage: false }).issue,
+    "permission",
+  );
+  assert.equal(
+    lookup({ discordTeamRoleIds: { Baylor: a.id, LSU: a.id } }, "Baylor", d)
+      .issue,
+    "mapping",
+  );
+  assert.equal(
+    lookup({}, "Baylor", { ...d, roles: [a, { ...a, id: c.id }] }).issue,
+    "mapping",
+  );
+});
+function simulated() {
+  const roles = new Set([staff.id, a.id, GENESIS_ROLE_ID, c.id]);
+  const requests: string[] = [];
+  const io = {
+    current: async () => true,
+    member: async (): Promise<Member | null> => ({
+      user: { id: user },
+      roles: [...roles],
+    }),
+    edit: async (id: string, method: "PUT" | "DELETE") => {
+      requests.push(method + " " + id);
+      if (method === "PUT") roles.add(id);
+      else roles.delete(id);
+    },
+  };
+  return { io, requests, roles };
+}
+test("assign new role, confirm it, then remove only the old role. Retries do not repeat writes", async () => {
+  const { io, requests, roles } = simulated();
+  assert.equal(await applyTeam(room, move, d, io), "assigned");
+  assert.deepEqual(requests, ["PUT " + b.id, "DELETE " + a.id]);
+  assert.deepEqual([...roles], [staff.id, GENESIS_ROLE_ID, c.id, b.id]);
+  await applyTeam(room, move, d, io);
+  assert.equal(requests.length, 2);
+});
+test("waiting, stale and failed assignments cannot strip a coach's old role", async () => {
+  const { io, roles, requests } = simulated();
+  assert.equal(
+    await applyTeam(room, move, d, { ...io, member: async () => null }),
+    "member",
+  );
+  assert.equal(
+    await applyTeam(room, move, d, { ...io, current: async () => false }),
+    "retry",
+  );
+  assert.equal(
+    await applyTeam(room, move, { ...d, manage: false }, io),
+    "permission",
+  );
+  assert.equal(
+    await applyTeam(room, move, d, { ...io, edit: async () => {} }),
+    "retry",
+  );
+  assert.equal(requests.length, 0);
+  let changes = 0;
+  assert.equal(
+    await applyTeam(room, move, d, {
+      ...io,
+      current: async () => ++changes === 1,
+    }),
+    "retry",
+  );
+  assert.ok(roles.has(a.id));
+  assert.equal(await applyTeam(room, move, d, io), "assigned");
+  assert.equal(requests.length, 2);
+});
+test("create only a missing school role for a verified server member, with zero additional permissions", async () => {
+  const job = stage(room, { ...seat, team: "Oregon" }, start, false),
+    oregon = role("Oregon", 4);
+  const fresh = { ...d },
+    { io, roles } = simulated();
+  let creates = 0;
+  const create = async () => {
+    creates++;
+    return { ...fresh, roles: [...fresh.roles, oregon] };
+  };
+  assert.deepEqual(schoolRole("Oregon"), {
+    name: "Oregon",
+    permissions: "0",
+    mentionable: false,
+    hoist: false,
+  });
+  await applyTeam(room, job, fresh, {
+    ...io,
+    member: async () => null,
+    create,
+  });
+  await applyTeam(room, job, fresh, {
+    ...io,
+    current: async () => false,
+    create,
+  });
+  await applyTeam(room, job, { ...fresh, manage: false }, { ...io, create });
+  await applyTeam(
+    { ...room, discordTeamRoleIds: { Oregon: "bad" } },
+    job,
+    fresh,
+    { ...io, create },
+  );
+  assert.equal(creates, 0);
+  assert.equal(
+    await applyTeam(room, job, fresh, { ...io, create }),
+    "assigned",
+  );
+  assert.ok(roles.has(oregon.id));
+  assert.equal(
+    await applyTeam(room, job, fresh, { ...io, create }),
+    "assigned",
+  );
+  assert.equal(creates, 1);
+});

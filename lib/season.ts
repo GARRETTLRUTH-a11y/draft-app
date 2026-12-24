@@ -218,6 +218,7 @@ export type ReminderSchedule = {
 };
 
 export type CoachEvent = {
+  syncRole?: boolean;
   action: "add" | "move" | "delete";
   player: number;
   name: string;

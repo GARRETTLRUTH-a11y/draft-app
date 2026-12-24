@@ -1,3 +1,4 @@
+import { processRoles, roleBoard } from "@/lib/roleSync";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { memberAccess } from "@/lib/memberAccess";
@@ -53,6 +54,7 @@ async function roster(req: Request, edit: boolean) {
     if (!edit)
       return reply({
         revision,
+        discord: await roleBoard(db, room).catch(() => null),
         players: room.players.map(({ name, id, team }) => ({
           name,
           id,
@@ -70,6 +72,25 @@ async function roster(req: Request, edit: boolean) {
         { error: "Roster or week changed. Refresh and try again." },
         409,
       );
+    if (body.edit?.action === "syncRole") {
+      const player = room.players.find((p) => p.id === body.edit.id);
+      if (
+        !player?.team ||
+        !(await processRoles(db, {
+          id: player.id,
+          name: player.name,
+          team: player.team,
+        }))
+      )
+        return reply(
+          {
+            error:
+              "Check the Discord link and refresh the roster before retrying.",
+          },
+          409,
+        );
+      return reply({ ok: true });
+    }
     const input = body.edit as Edit;
     const next = changeRoster(room, input);
     const event = next.coachEvents!.at(-1)!;

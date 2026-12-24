@@ -17,8 +17,17 @@ type Player = {
   claimed: boolean;
   role: boolean;
 };
-type Roster = { revision: string; players: Player[]; history: CoachEvent[] };
-async function request(update?: { revision: string; edit: Edit }) {
+type Change = Edit | { action: "syncRole"; id: number };
+type Roster = {
+  discord?: {
+    manage: boolean | null;
+    status: { id: number; label: string; linked: boolean; issue?: string }[];
+  } | null;
+  revision: string;
+  players: Player[];
+  history: CoachEvent[];
+};
+async function request(update?: { revision: string; edit: Change }) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -61,6 +70,8 @@ export function RosterPanel({ room }: { room: string }) {
     };
   }, []);
   const players = data?.players ?? [];
+  const status = (p: Player) =>
+    data?.discord?.status.find((r) => r.id === p.id);
   const available = schools.filter(
     (t) => !players.some((p) => teamKey(p.team) === teamKey(t)),
   );
@@ -77,7 +88,7 @@ export function RosterPanel({ room }: { room: string }) {
       ))}
     </select>
   );
-  async function save(edit: Edit, question: string, message: string) {
+  async function save(edit: Change, question: string, message: string) {
     if (!data || busy || !window.confirm(question)) return;
     wait(true);
     warn("");
@@ -114,15 +125,29 @@ export function RosterPanel({ room }: { room: string }) {
         <Link href="/contacts">Contacts →</Link>
       </div>
       <p>
-        Record jobs after changing teams in the game. New coaches claim their
-        school in RTA. Check the school’s Discord role before posting lines.
+        Record team changes here after making them in the game. The bot checks
+        for new teams and Discord links every minute. It creates missing school
+        roles without extra permissions and verifies the new role before
+        removing the previous one.
       </p>
       <div className="wp-row">
-        <Link href={room + "#team-roles"}>Manage Discord roles →</Link>
+        <Link href={room + "#team-roles"}>Manage Discord Roles →</Link>
         <button disabled={busy} onClick={() => window.location.reload()}>
           Refresh roster
         </button>
       </div>
+      {data && data.discord?.manage === false && (
+        <p className="wp-alert">
+          Discord setup required. Give the Genesis bot Manage Roles and move its
+          role above team roles, below staff. Pending changes retry
+          automatically.
+        </p>
+      )}
+      {data && data.discord?.manage == null && (
+        <p className="wp-alert">
+          Couldn’t check Discord roles. Refresh to retry.
+        </p>
+      )}
       {error && (
         <p role="alert" className="wp-alert">
           {error}
@@ -199,7 +224,13 @@ export function RosterPanel({ room }: { room: string }) {
                     </strong>
                     <small>
                       {p.claimed ? "Claimed" : "Awaiting claim"} ·{" "}
-                      {p.role ? "Role mapped" : "Discord role needed"}
+                      {status(p)?.label ??
+                        (p.role ? "Role mapped" : "Discord role needed")}
+                      {status(p)?.issue &&
+                      status(p)?.issue !== status(p)?.label &&
+                      status(p)?.issue !== "Bot needs Manage Roles"
+                        ? " · " + status(p)?.issue
+                        : ""}
                     </small>
                   </div>
                 </div>
@@ -215,8 +246,8 @@ export function RosterPanel({ room }: { room: string }) {
                           p.team +
                           " to " +
                           team +
-                          "? The coach keeps their account, check-ins and history. The old school leaves the active roster.",
-                        "Team changed. Verify ratings and Discord roles for " +
+                          "? The coach keeps their account, check-ins and history. The bot will switch team roles once Discord is linked.",
+                        "Team changed. Discord will sync after account linking. Verify ratings for " +
                           team +
                           ".",
                       );
@@ -238,6 +269,24 @@ export function RosterPanel({ room }: { room: string }) {
                   </form>
                 ) : (
                   <div className="gr-actions">
+                    {p.team && status(p)?.linked && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          save(
+                            { action: "syncRole", id: p.id },
+                            "Sync the " +
+                              p.team +
+                              " Discord role for " +
+                              p.name +
+                              "?",
+                            "Role sync queued. Refresh in a minute to check the result.",
+                          )
+                        }
+                      >
+                        Sync Role
+                      </button>
+                    )}
                     {p.team && (
                       <button
                         onClick={() => {

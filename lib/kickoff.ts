@@ -7,6 +7,8 @@ export type Side = "away" | "home";
 export type Proposal = KickoffTime & {
   id: string;
   last: string;
+  sourceId?: string | null;
+  priorReactions?: string[];
   author?: string;
   proposer?: Side | null; // null when an older proposal has no verifiable sender
   messageId?: string;
@@ -68,6 +70,7 @@ export function suggest(
       ...time,
       ...senderConfirmation(id, time, source),
       id,
+      sourceId: explicit ? null : id,
       openedAt: now,
       last: id,
       messageId: p?.messageId ?? g.kickoffScheduleMessageId,
@@ -99,7 +102,7 @@ export function chooseZone(
     !Object.hasOwn(zones, code)
   )
     return g;
-  return suggest(
+  const chosen = suggest(
     g,
     { at: p.choices[code], zone: zones[code] },
     event,
@@ -107,6 +110,9 @@ export function chooseZone(
     true,
     { user, side },
   );
+  if (chosen !== g && chosen.kickoffProposal)
+    chosen.kickoffProposal.sourceId = p.sourceId;
+  return chosen;
 }
 export function vote(
   g: Game,
@@ -140,6 +146,37 @@ export function vote(
         dirty: true,
       },
     };
+  return confirmSide(g, p, hash, side, last, now);
+}
+export function reactionVote(
+  g: Game,
+  user: string,
+  side: Side,
+  revision: string,
+  now: number,
+) {
+  const p = g.kickoffProposal;
+  if (
+    !p ||
+    p.id !== revision ||
+    p.status !== "pending" ||
+    p.choices ||
+    !p.proposer ||
+    p.proposer === side ||
+    !p.votes[p.proposer] ||
+    !(Date.parse(p.at) > now)
+  )
+    return g;
+  return confirmSide(g, p, actor(p.id, user), side, p.last, now);
+}
+function confirmSide(
+  g: Game,
+  p: Proposal,
+  hash: string,
+  side: Side,
+  last: string,
+  now: number,
+): Game {
   if (p.votes[side] || Object.values(p.votes).includes(hash)) return g;
   const votes = { ...p.votes, [side]: hash };
   const confirmed = !!(votes.away && votes.home);
@@ -275,7 +312,9 @@ export function kickoffCard(g: Game) {
     pending
       ? p.votes.away || p.votes.home
         ? clean(p.votes.away ? g.homeTeam : g.awayTeam) +
-          ", tap **Confirm kickoff**, reply **sounds good** or **that works**, or suggest another time."
+          ", tap **Confirm kickoff**, react 👍 to this card" +
+          (p.sourceId ? " or the original time proposal" : "") +
+          ", or reply **sounds good** or **that works**."
         : "Both coaches must confirm this time."
       : confirmed
         ? g.autoLockAtKickoff === false

@@ -1,3 +1,4 @@
+import { reactions } from "./kickoffReactions";
 import {
   replyCandidate,
   kickoffAgreement,
@@ -25,6 +26,7 @@ import {
 import { readWagerRoom, replace } from "./wagerStore";
 import { patchMatch } from "./pvpWatch";
 import {
+  reactionVote,
   chooseZone,
   expire,
   kickoffCard,
@@ -161,11 +163,22 @@ async function publish(db: SupabaseClient, thread: string, gameId: string) {
     )
       return false;
     sent = body.id;
-    const saved = {
+    const saved: Game = {
       ...g,
       kickoffProposal: { ...p, messageId: body.id, dirty: false },
     };
     if (p.status === "confirmed") saved.kickoffScheduleMessageId = body.id;
+    if (
+      p.status === "pending" &&
+      !p.choices &&
+      p.proposer &&
+      !p.priorReactions
+    ) {
+      const reused = !!existing || (p.sourceId && p.sourceId !== p.id);
+      saved.kickoffProposal!.priorReactions = reused
+        ? (await reactions(saved, true))?.prior
+        : [];
+    }
     if (await replace(db, row, patchMatch(room, saved))) {
       if (p.status === "pending" && p.proposer && p.votes[p.proposer])
         console.info(
@@ -354,7 +367,16 @@ export async function pollKickoff(
   const reply = open ? replyCandidate(next, messages, now) : undefined;
   const agreement =
     reply?.author && kickoffAgreement(reply.content ?? "") ? reply : undefined;
-  if (next !== g || agreement) {
+  const pending = next.kickoffProposal;
+  const scan =
+    open &&
+    next === g &&
+    !pending?.dirty &&
+    !g.watch?.stream &&
+    pending?.status === "pending" &&
+    !pending.choices &&
+    !!pending.messageId;
+  if (next !== g || agreement || scan) {
     const row = await readWagerRoom(db);
     const live = row && uniqueGame(row.season_data, g.threadId);
     if (
@@ -398,6 +420,36 @@ export async function pollKickoff(
               agreement.id,
               Date.now(),
             );
+        }
+      }
+      if (scan && saved === merged) {
+        const found = await reactions(merged);
+        if (found) {
+          for (const user of found.users) {
+            const side = await coachSide(
+              db,
+              row.season_data,
+              merged,
+              guild,
+              user,
+            );
+            if (
+              !side ||
+              side === p.proposer ||
+              !schedulable(row.season_data, live, Date.now())
+            )
+              continue;
+            saved = reactionVote(merged, user, side, p.id, Date.now());
+            if (saved !== merged) break;
+          }
+          if (
+            saved === merged &&
+            JSON.stringify(found.prior) !== JSON.stringify(p.priorReactions)
+          )
+            saved = {
+              ...merged,
+              kickoffProposal: { ...p, priorReactions: found.prior },
+            };
         }
       }
     }

@@ -5,7 +5,8 @@ import {
   kickoffAgreement,
   replyCandidate,
 } from "../lib/kickoffReply";
-import { suggest } from "../lib/kickoff";
+import { approvalEmoji, reactions } from "../lib/kickoffReactions";
+import { chooseZone, reactionVote, suggest } from "../lib/kickoff";
 import { pollKickoff } from "../lib/kickoffBot";
 import { parseKickoffChat } from "../lib/kickoffTime";
 import type { GenesisPickMatchup as Game, SeasonData } from "../lib/season";
@@ -194,6 +195,8 @@ test("Only the opposing coach schedules, one edited card, including a proposed c
   } as unknown as Parameters<typeof pollKickoff>[0];
   const writes: string[] = [];
   let fast = false;
+  let reacted = "",
+    reactors: string[] = [];
   t.mock.method(
     globalThis,
     "fetch",
@@ -209,6 +212,18 @@ test("Only the opposing coach schedules, one edited card, including a proposed c
         });
       if (url.endsWith("?limit=25"))
         return Response.json(fast ? [reply, original] : [reply, bot, original]);
+      if (!init.body) {
+        if (url.includes("/reactions/"))
+          return Response.json(reactors.map((id) => ({ id })));
+        const target = url.endsWith("/" + card) ? bot : original;
+        return Response.json({
+          ...target,
+          reactions:
+            target.id === reacted
+              ? [{ emoji: { name: "👍🏼" }, count: reactors.length }]
+              : [],
+        });
+      }
       assert.match(JSON.parse(String(init.body)).content, /Kickoff confirmed/);
       writes.push(init.method!);
       return Response.json({ id: card, channel_id: thread });
@@ -247,4 +262,118 @@ test("Only the opposing coach schedules, one edited card, including a proposed c
     await pollKickoff(db, room, current(), guild, [reply], now);
   }
   assert.deepEqual(writes, ["PATCH", "PATCH", "POST"]);
+  for (const target of [card, id]) {
+    room.genesisPicks!.matchups = [game];
+    reacted = target;
+    reactors = [away, guild];
+    await pollKickoff(db, room, current(), guild, [], now);
+    assert.equal(current().scheduledKickoffAt, undefined);
+    reactors.push(home);
+    await pollKickoff(db, room, current(), guild, [], now);
+    assert.equal(current().scheduledKickoffAt, game.kickoffProposal.at);
+    assert.equal(current().kickoffScheduleMessageId, card);
+    assert.equal(current().autoLockAtKickoff, true);
+    await pollKickoff(db, room, current(), guild, [], now);
+  }
+  assert.deepEqual(writes, ["PATCH", "PATCH", "POST", "PATCH", "PATCH"]);
+});
+test("Support every thumb tone, standard approvals, mixed handshakes and specific custom names", () => {
+  for (const name of [
+    "👍",
+    "👍🏻",
+    "👍🏼",
+    "👍🏽",
+    "👍🏾",
+    "👍🏿",
+    "✅",
+    "✔️",
+    "☑️",
+    "🆗",
+    "👌🏿",
+    "🤝",
+    "🫱🏼‍🫲🏾",
+  ])
+    assert.equal(approvalEmoji({ name }), name);
+  for (const name of [
+    "thumbs_up",
+    "Thumbsup",
+    "confirmed",
+    "sounds_good",
+    "yes",
+    "check_mark",
+  ])
+    assert.equal(approvalEmoji({ name, id }), name + ":" + id);
+  for (const name of [
+    "no",
+    "not_approved",
+    "thumbs_down",
+    "maybe",
+    "🔥",
+    "😂",
+    "👎",
+    "❤️",
+  ]) {
+    assert.equal(approvalEmoji({ name }), undefined);
+    assert.equal(approvalEmoji({ name, id }), undefined);
+  }
+});
+test("A Super Reaction cannot carry over when the card is edited or the time zone is chosen", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const floating = suggest(
+    base,
+    parseKickoffChat("10 tonight", now)!,
+    id,
+    now - 80000,
+    false,
+    { user: away, side: "away" },
+  );
+  const revision = "345678901234567890";
+  const g = chooseZone(floating, "ET", away, "away", revision, now);
+  g.kickoffProposal!.messageId = card;
+  const react = [
+    { emoji: { name: "👍🏾" }, count: 1, count_details: { normal: 0, burst: 1 } },
+  ];
+  let active = true;
+  const read = async (path: string) => {
+    if (path.includes("/reactions/")) {
+      assert.ok(path.endsWith(encodeURIComponent("👍🏾") + "?type=1&limit=100"));
+      return [{ id: home }, { id: guild, bot: true }];
+    }
+    const target = path.endsWith(card)
+      ? {
+          ...bot,
+          components: [
+            { components: [{ custom_id: "gko:confirm:" + revision }] },
+          ],
+        }
+      : { ...original, content: "10 tonight" };
+    return { ...target, reactions: active ? react : [] };
+  };
+  assert.equal(await reactions(floating, false, read), undefined);
+  const initial = await reactions(g, true, read);
+  assert.deepEqual(initial?.users, []);
+  assert.equal(initial?.prior.length, 2);
+  g.kickoffProposal!.priorReactions = initial!.prior;
+  assert.deepEqual((await reactions(g, false, read))?.users, []);
+  active = false;
+  g.kickoffProposal!.priorReactions = (await reactions(g, false, read))!.prior;
+  active = true;
+  assert.deepEqual((await reactions(g, false, read))?.users, [home]);
+  assert.equal(reactionVote(g, home, "home", id, now), g);
+  assert.equal(reactionVote(g, away, "home", revision, now), g);
+  assert.equal(reactionVote(g, home, "home", revision, now + 86400000), g);
+  assert.equal(
+    reactionVote(g, home, "home", revision, now).scheduledKickoffAt,
+    g.kickoffProposal!.at,
+  );
+});
+test("Ignore reactions on altered proposals and stale card revisions", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const result = await reactions(game, false, async (path) => {
+    const target = path.endsWith(card)
+      ? { ...bot, components: [] }
+      : { ...original, edited_timestamp: new Date(now).toISOString() };
+    return { ...target, reactions: [{ emoji: { name: "👍" }, count: 1 }] };
+  });
+  assert.deepEqual(result?.users, []);
 });

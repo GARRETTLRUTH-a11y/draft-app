@@ -14,7 +14,7 @@ type Chat = Message & {
 };
 
 // Deliberately whole-message matching. Questions, conditions, alternative
-// times and reactions alone are not a vote.
+// times and emoji-only text are not a vote.
 export function kickoffAgreement(text: string) {
   if (!text || text.length > 100 || /[\n\r]/.test(text)) return false;
   return /^(?:(?:yes|yep|yeah|ok|okay)[,!. ]+)?(?:sounds good(?: to me)?|that (?:works|sounds good)(?: for me)?|works for me|that works for me too|i confirm|kickoff confirmed|lets do it|let’s do it|let's do it)[!. ]*(?:👍[🏻-🏿]?|✅|🤝)?[!. ]*$/iu.test(
@@ -48,7 +48,7 @@ export function replyCandidate(g: Game, messages: Message[], now: number) {
     .sort((a, b) => (BigInt(a.id) > BigInt(b.id) ? -1 : 1))[0];
 }
 
-function matchesTarget(target: Chat, g: Game, p: Proposal) {
+export function matchesTarget(target: Chat, g: Game, p: Proposal) {
   if (target.channel_id !== g.threadId) return false;
   if (target.id === p.messageId) {
     return (

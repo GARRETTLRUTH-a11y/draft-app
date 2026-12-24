@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase } from "@/lib/supabaseClient";
 import { restoreLeagueSection } from "@/lib/leagueNavigation";
 export function useCommissionerFeed<Result>(
   endpoint:
@@ -55,9 +55,7 @@ export function useCommissionerFeed<Result>(
     setError("");
     setLogin(false);
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const session = await browserSession();
       if (controller.signal.aborted) return;
       if (!session) {
         setResult(null);
@@ -76,7 +74,7 @@ export function useCommissionerFeed<Result>(
         cache: "no-store",
         signal: controller.signal,
       });
-      const body = await r.json();
+
       if (controller.signal.aborted) return;
       if (r.status === 401) {
         setResult(null);
@@ -88,6 +86,8 @@ export function useCommissionerFeed<Result>(
         window.location.replace("/coach");
         return;
       }
+      const body = await r.json();
+      if (controller.signal.aborted) return;
       if (!r.ok) {
         setResult(null);
         setError(body.error || "Could not verify this snapshot.");

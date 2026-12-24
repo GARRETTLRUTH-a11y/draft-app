@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { leagueReturnUrl } from "@/lib/leagueNavigation";
-import { browserSession, supabase } from "@/lib/supabaseClient";
+import { browserSession, supabase, sessionMode } from "@/lib/supabaseClient";
 
 type Props = { preview: boolean; genesis?: boolean };
 export default function LoginForm({ preview, genesis }: Props) {
@@ -226,11 +226,20 @@ function LoginPageContent({ preview, genesis }: Props) {
               {preview
                 ? "Use the same account you used for the league. If Discord opens the old site, sign in here with your season email and password."
                 : genesis
-                  ? "Use your team account. This browser keeps you signed in until you sign out or your session expires."
+                  ? "Use your team account. If you opened this inside Discord and keep getting signed out, open Genesis directly in Safari or Chrome."
                   : "This is the first step toward saving drafts to your account."}
             </p>
           </div>
 
+          {genesis && !checking && sessionMode !== "localStorage" && (
+            <p role="status" className="text-sm text-amber-200">
+              {sessionMode === "sessionStorage"
+                ? "This browser can only keep you signed in within this tab."
+                : "This browser blocks saved sign-ins. Reloading can sign you out."}{" "}
+              For a lasting sign-in, open Genesis in Safari or Chrome with site
+              storage enabled.
+            </p>
+          )}
           {checking ? (
             <p role="status">Checking saved sign-in…</p>
           ) : userEmail ? (

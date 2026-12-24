@@ -1,3 +1,4 @@
+import { PlayerLink } from "./PlayerLink";
 import { Broadcasts, Install } from "./GenesisApp";
 import { ExtensionButton } from "./ExtensionButton";
 import { cpuAt } from "@/lib/autopilot";
@@ -176,7 +177,7 @@ export function PlayerHome({
               {profile?.conference && <span> · {profile.conference}</span>}
             </div>
             {profile ? (
-              <a className="pd-name" href={"/teams" + profile.query}>
+              <PlayerLink className="pd-name" href={"/teams" + profile.query}>
                 <TeamLogo name={profile.school} size={78} />
                 <div>
                   <h1 className={profile.school.length > 12 ? "pd-long" : ""}>
@@ -186,13 +187,13 @@ export function PlayerHome({
                     Coach {profile.coach} {auto ? " · CPU*" : ""}
                   </div>
                 </div>
-              </a>
+              </PlayerLink>
             ) : (
               <>
                 <h1>Genesis Dynasty</h1>
-                <a href={checkIn}>
+                <PlayerLink href={checkIn}>
                   Claim your school to personalize this page →
-                </a>
+                </PlayerLink>
               </>
             )}
             {profile && (
@@ -215,12 +216,12 @@ export function PlayerHome({
                   <div key={label}>
                     <dt>{label}</dt>
                     <dd>
-                      <a
+                      <PlayerLink
                         href={String(path)}
                         aria-label={label + " " + (value ?? "unavailable")}
                       >
                         {value ?? "—"}
-                      </a>
+                      </PlayerLink>
                     </dd>
                   </div>
                 ))}
@@ -237,7 +238,10 @@ export function PlayerHome({
               <div className="pd-game-row">
                 {mine ? (
                   <>
-                    <a className="pd-opp" href={"/gameday" + profile.query}>
+                    <PlayerLink
+                      className="pd-opp"
+                      href={"/gameday" + profile.query}
+                    >
                       <span className="pd-label">
                         {mine.final
                           ? (finalScore?.result ?? "Final")
@@ -257,7 +261,7 @@ export function PlayerHome({
                           player={assigned(opponent)}
                         />
                       </strong>
-                    </a>
+                    </PlayerLink>
                     {mine.final && (
                       <strong className="pd-final">
                         <Scores
@@ -268,7 +272,7 @@ export function PlayerHome({
                       </strong>
                     )}
                     {thread ? (
-                      <a
+                      <PlayerLink
                         className="pd-thread"
                         href={thread}
                         target="_blank"
@@ -282,14 +286,14 @@ export function PlayerHome({
                             ? "Set Kickoff"
                             : "Game Thread"}
                         <Mark icon="arrow" />
-                      </a>
+                      </PlayerLink>
                     ) : (
-                      <a
+                      <PlayerLink
                         className="pd-thread"
                         href={"/gameday" + profile.query}
                       >
                         {mine.final ? "Recap" : "Preview"} →
-                      </a>
+                      </PlayerLink>
                     )}
                   </>
                 ) : (
@@ -301,9 +305,12 @@ export function PlayerHome({
                           ? "No matchup listed"
                           : "Schedule pending"}
                     </strong>
-                    <a className="pd-thread" href={"/teams" + profile.query}>
+                    <PlayerLink
+                      className="pd-thread"
+                      href={"/teams" + profile.query}
+                    >
                       Schedule →
-                    </a>
+                    </PlayerLink>
                   </>
                 )}
               </div>
@@ -375,7 +382,7 @@ export function PlayerHome({
                 aria-label="Coaches ready to advance"
               />
               <div className="pl-buttons">
-                <a
+                <PlayerLink
                   className={"pl-go" + (ready ? " pl-quiet" : "")}
                   href={checkIn}
                 >
@@ -385,7 +392,7 @@ export function PlayerHome({
                       ? "Check In"
                       : "Claim Team"}{" "}
                   <Mark icon="arrow" />
-                </a>
+                </PlayerLink>
                 {player && !auto && !ready ? (
                   <ExtensionButton
                     key={
@@ -436,17 +443,19 @@ export function PlayerHome({
                 )}
               </div>
               <div className="pl-buttons">
-                <a
+                <PlayerLink
                   className={"pl-go" + (!open.length ? " pl-quiet" : "")}
                   href="#picks"
                 >
                   {open.length ? "Review Lines" : "View Betting"}{" "}
                   <Mark icon="arrow" />
-                </a>
+                </PlayerLink>
                 {viewer ? (
-                  <a href="#picks/mine">My Picks ({saved.length})</a>
+                  <PlayerLink href="#picks/mine">
+                    My Picks ({saved.length})
+                  </PlayerLink>
                 ) : (
-                  <a href="#picks/link">Link Discord</a>
+                  <PlayerLink href="#picks/link">Link Discord</PlayerLink>
                 )}
               </div>
             </article>
@@ -455,18 +464,20 @@ export function PlayerHome({
       </div>
       {profile && (
         <div className="pd-links" role="group" aria-label="My program">
-          <a href={"/teams" + profile.query}>Schedule</a>
-          <a href={"/programs" + profile.query}>Roster</a>
-          <a href={"/recruiting" + profile.query}>
+          <PlayerLink href={"/teams" + profile.query}>Schedule</PlayerLink>
+          <PlayerLink href={"/programs" + profile.query}>Roster</PlayerLink>
+          <PlayerLink href={"/recruiting" + profile.query}>
             Recruiting
             {profile.commits != null && (
               <span>
                 {profile.commits} {profile.commits === 1 ? "commit" : "commits"}
               </span>
             )}
-          </a>
-          <a href={"/stats" + profile.query}>Stats</a>
-          <a href={"/history" + profile.query + "#rivalries"}>Rivalries</a>
+          </PlayerLink>
+          <PlayerLink href={"/stats" + profile.query}>Stats</PlayerLink>
+          <PlayerLink href={"/history" + profile.query + "#rivalries"}>
+            Rivalries
+          </PlayerLink>
           <button
             type="button"
             onClick={() => {
@@ -607,10 +618,10 @@ export function PlayerHome({
               ["Weekly Awards", "/awards"],
               ["Recruiting Updates", "/recruiting#updates"],
             ].map(([title, url]) => (
-              <a key={url} href={url}>
+              <PlayerLink key={url} href={url}>
                 {title}
                 <span>→</span>
-              </a>
+              </PlayerLink>
             ))}
           </section>
         </aside>

@@ -1,4 +1,5 @@
 "use client";
+import { PlayerLink } from "./PlayerLink";
 import Link from "next/link";
 import { useRef, useState, useEffect } from "react";
 import { remembered, playerMode } from "@/lib/dashboardMode";
@@ -134,7 +135,7 @@ export function PlayerNav({
     <>
       <header className="gh-top pl-top">
         <div className="gh-wrap gh-bar">
-          <a
+          <PlayerLink
             href={main[0][2]}
             className="genesis-logo"
             aria-label="Genesis Dynasty home"
@@ -142,39 +143,41 @@ export function PlayerNav({
           <nav aria-label="League sections">
             {[main[0], main[1], main[2], school, main[3], ...extra].map(
               ([id, label, url]) => (
-                <a
+                <PlayerLink
                   key={id}
                   href={url}
                   aria-current={current(id)}
                   title={id === "weekly" ? "Ready To Advance" : undefined}
                 >
                   {label}
-                </a>
+                </PlayerLink>
               ),
             )}
           </nav>
           <div className="pl-extra">
-            <a href={draft} aria-current={current("draft")}>
+            <PlayerLink href={draft} aria-current={current("draft")}>
               Draft
-            </a>
+            </PlayerLink>
             <Link className="gh-subtle" href="/league">
               My leagues
             </Link>
           </div>
           <div className="gn-shortcuts">
-            <a href="/teams" aria-current={current("teams")}>
+            <PlayerLink href="/teams" aria-current={current("teams")}>
               Teams
-            </a>
-            <a href="/contacts" aria-current={current("contacts")}>
+            </PlayerLink>
+            <PlayerLink href="/contacts" aria-current={current("contacts")}>
               Contacts
-            </a>
+            </PlayerLink>
           </div>
         </div>
       </header>
       {admin && room && active !== "weekly" && (
         <div className="gh-wrap gn-admin">
-          <a href={"/commissioner#" + admin}>Commissioner dashboard ←</a>
-          <a href="/commissioner#inbox">Inbox</a>
+          <PlayerLink href={"/commissioner#" + admin}>
+            Commissioner dashboard ←
+          </PlayerLink>
+          <PlayerLink href="/commissioner#inbox">Inbox</PlayerLink>
           <Link href="/" onClick={playerMode}>
             Switch to player
           </Link>
@@ -182,7 +185,7 @@ export function PlayerNav({
       )}
       <nav className="gn-dock" aria-label="Player navigation">
         {main.map(([id, label, url]) => (
-          <a
+          <PlayerLink
             key={id}
             href={url}
             aria-current={current(id)}
@@ -190,7 +193,7 @@ export function PlayerNav({
           >
             <Icon name={id} />
             {label}
-          </a>
+          </PlayerLink>
         ))}
         <button
           type="button"
@@ -225,9 +228,13 @@ export function PlayerNav({
             <div key={label} className="gn-group">
               <strong>{label}</strong>
               {links.map(([text, url]) => (
-                <a key={url} href={url} onClick={() => sheet.current?.close()}>
+                <PlayerLink
+                  key={url}
+                  href={url}
+                  onClick={() => sheet.current?.close()}
+                >
                   {text}
-                </a>
+                </PlayerLink>
               ))}
             </div>
           ))}

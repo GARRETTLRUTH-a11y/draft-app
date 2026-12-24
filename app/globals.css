@@ -24,3 +24,29 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Use the same label style in the player hub, reports, commissioner views,
+   draft, sign-in and check-in. Preserve acronyms and mixed-case brand names.
+   Some screens ship their own uppercase rules, loaded after this sheet. */
+body :is(
+  h1, h2, h3, h4, h5, h6, [role="heading"],
+  button, a[href], summary, select, option, optgroup,
+  input[type="button"], input[type="reset"], input[type="submit"],
+  [role="button"], [role="menuitem"], [role="tab"], [role="option"],
+  nav, [role="navigation"], [role="menu"], label, legend, dt, th,
+  caption, figcaption, .ui-caption, .gh-kicker, .gh-label,
+  [class$="-kicker"], [class$="-eyebrow"], [class$="-caption"],
+  [class$="-label"], [class$="-heading"], [class$="-title"],
+  .pl-advance > span, .pl-metric, .pl-buttons, .pl-type, .gh-result,
+  .gd-identity, .report-menu, .wt-protect > b, .wt-grid b
+) {
+  text-transform: capitalize !important;
+}
+
+body :is(
+  input:not([type="button"], [type="submit"], [type="reset"]), textarea,
+  [contenteditable="true"], code, pre, time, .ig-tile strong,
+  .pd-name > div > div, a[href^="mailto:"], [data-verbatim]
+) {
+  text-transform: none !important;
+}

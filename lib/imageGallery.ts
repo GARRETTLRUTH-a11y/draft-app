@@ -35,6 +35,7 @@ export type Gallery = {
   skipped: number;
 };
 export type View = {
+  today?: string;
   photos: Photo[];
   owner: boolean;
   auto: boolean;

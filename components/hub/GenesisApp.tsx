@@ -24,7 +24,7 @@ export function Install() {
   }, []);
   return (
     <details className="gs-install">
-      <summary>Add Genesis to home screen</summary>
+      <summary>Add Genesis To Home Screen</summary>
       <p>
         On iPhone, open Genesis in Safari, tap Share, then Add to Home Screen.
         Enable Open as Web App if shown.
@@ -51,7 +51,7 @@ export function Broadcasts({
   const live = featuredStreams(room, clock);
   if (!live.length) return null;
   return (
-    <section className="gs-live" aria-label="Game day streams">
+    <section className="gs-live" aria-label="Game Day Streams">
       {live.map(({ game: g, url, provider, at }) => {
         const thread = discordThread(guild, g.threadId);
         return (
@@ -65,7 +65,7 @@ export function Broadcasts({
             }
           >
             <div className="gs-air">
-              <b>Game day</b>
+              <b>Game Day</b>
               {provider} · Shared{" "}
               {new Date(at).toLocaleTimeString([], {
                 hour: "numeric",
@@ -89,7 +89,7 @@ export function Broadcasts({
               </a>
               {thread && (
                 <a href={thread} target="_blank" rel="noopener noreferrer">
-                  Game thread ↗
+                  Game Thread ↗
                 </a>
               )}
             </div>

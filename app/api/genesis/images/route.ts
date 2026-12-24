@@ -1,3 +1,4 @@
+import { galleryToday } from "@/lib/galleryDaily";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom } from "@/lib/genesisRelease";
 import { adminDB } from "@/lib/genesisStore";
@@ -66,7 +67,9 @@ async function handle(request: Request, write: boolean) {
       if (!data || !download.data) throw Error();
       return reply({ url: data.signedUrl, download: download.data.signedUrl });
     }
-    return reply(await galleryView(db, a.owner));
+    const view = await galleryView(db, a.owner);
+    view.today = await galleryToday(db, view.photos).catch(() => undefined);
+    return reply(view);
   } catch {
     return reply(
       { error: "The image archive is unavailable. Please retry." },

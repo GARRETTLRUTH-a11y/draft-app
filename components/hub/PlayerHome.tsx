@@ -151,7 +151,7 @@ export function PlayerHome({
               ? "Choose your team"
               : player.onVacation
                 ? "Away · Vacation"
-                : "Check in when finished";
+                : "Check In When Finished";
   const lines = open.length === 1 ? "1 open line" : open.length + " open lines";
   const visible = games.filter(
     (g) => filter === "All" || (filter === "PvP" ? g.pvp : g.final),
@@ -275,12 +275,12 @@ export function PlayerHome({
                         rel="noopener noreferrer"
                       >
                         {offer
-                          ? "Review kickoff"
+                          ? "Review Kickoff"
                           : !mine.final &&
                               kickoff &&
                               !kickoff.scheduledKickoffAt
-                            ? "Set kickoff"
-                            : "Game thread"}
+                            ? "Set Kickoff"
+                            : "Game Thread"}
                         <Mark icon="arrow" />
                       </a>
                     ) : (
@@ -296,7 +296,7 @@ export function PlayerHome({
                   <>
                     <strong>
                       {bye
-                        ? "Bye week"
+                        ? "Bye Week"
                         : snapshot
                           ? "No matchup listed"
                           : "Schedule pending"}
@@ -347,18 +347,18 @@ export function PlayerHome({
         <div className="pd-week">
           <div className="pl-advance">
             <Mark icon="clock" />
-            <span>Next advance</span>
+            <span>Next Advance</span>
             <strong>
               {room.advanceWindow
                 ? formatAdvanceWindow(room.advanceWindow)
                 : "Time to be announced"}
             </strong>
           </div>
-          <section className="pl-actions" aria-label="This week’s tasks">
+          <section className="pl-actions" aria-label="This Week’s Tasks">
             <article className="pl-task">
               <div className="pl-title">
                 <Mark icon="ready" />
-                <h2>Ready to advance</h2>
+                <h2>Ready To Advance</h2>
               </div>
               <div className="pl-metric">
                 <b className={ready ? "pl-done" : ""}>
@@ -380,10 +380,10 @@ export function PlayerHome({
                   href={checkIn}
                 >
                   {auto || ready
-                    ? "View check-ins"
+                    ? "View Check-Ins"
                     : player
-                      ? "Check in"
-                      : "Claim team"}{" "}
+                      ? "Check In"
+                      : "Claim Team"}{" "}
                   <Mark icon="arrow" />
                 </a>
                 {player && !auto && !ready ? (
@@ -409,15 +409,15 @@ export function PlayerHome({
                   {open.length
                     ? lines
                     : saved.length
-                      ? "Picks saved"
-                      : "No open lines"}
+                      ? "Picks Saved"
+                      : "No Open Lines"}
                 </b>
                 <span>
                   {viewer
                     ? "$" +
                       genesisAvailableBankroll(room, viewer) +
                       " available"
-                    : "Play money"}
+                    : "Play Money"}
                 </span>
               </div>
               <div
@@ -440,11 +440,11 @@ export function PlayerHome({
                   className={"pl-go" + (!open.length ? " pl-quiet" : "")}
                   href="#picks"
                 >
-                  {open.length ? "Review lines" : "View betting"}{" "}
+                  {open.length ? "Review Lines" : "View Betting"}{" "}
                   <Mark icon="arrow" />
                 </a>
                 {viewer ? (
-                  <a href="#picks/mine">My picks ({saved.length})</a>
+                  <a href="#picks/mine">My Picks ({saved.length})</a>
                 ) : (
                   <a href="#picks/link">Link Discord</a>
                 )}
@@ -475,7 +475,7 @@ export function PlayerHome({
               heading?.scrollIntoView({ block: "start" });
             }}
           >
-            Trophy case
+            Trophy Case
           </button>
         </div>
       )}
@@ -556,7 +556,7 @@ export function PlayerHome({
                   </div>
                   <div className="pl-type">
                     {match?.isGameOfWeek
-                      ? "★ Game of the week"
+                      ? "★ Game Of The Week"
                       : pvp
                         ? "PvP"
                         : "CPU"}
@@ -595,17 +595,17 @@ export function PlayerHome({
             />
           )}
           <section className="pd-desk">
-            <h2>League desk</h2>
+            <h2>League Desk</h2>
             <Install />
             {[
-              ["Depth chart", "/programs?view=depth"],
-              ["Player tracker", "/programs?view=tracker"],
-              ["Recruiting intelligence", "/programs?view=scouting"],
+              ["Depth Chart", "/programs?view=depth"],
+              ["Player Tracker", "/programs?view=tracker"],
+              ["Recruiting Intelligence", "/programs?view=scouting"],
               ["SportsCenter", "/sportscenter"],
-              ["Game day", "/gameday"],
-              ["Power rankings", "/newsroom"],
-              ["Weekly awards", "/awards"],
-              ["Recruiting updates", "/recruiting#updates"],
+              ["Game Day", "/gameday"],
+              ["Power Rankings", "/newsroom"],
+              ["Weekly Awards", "/awards"],
+              ["Recruiting Updates", "/recruiting#updates"],
             ].map(([title, url]) => (
               <a key={url} href={url}>
                 {title}

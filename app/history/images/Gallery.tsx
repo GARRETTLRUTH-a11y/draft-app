@@ -10,6 +10,7 @@ import { CFB_TEAMS } from "@/lib/cfbTeams";
 const endpoint = "/api/genesis/images";
 const date = (p: Photo) =>
   new Date(p.date).toLocaleDateString("en-US", {
+    timeZone: "America/New_York",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -139,6 +140,7 @@ export default function Gallery() {
       </div>
     );
   const d = result;
+  const today = all.find((p) => p.id === d.today && p.status === "published");
   const pending = all.filter((p) => p.status === "pending").length;
   function close() {
     choose("");
@@ -180,6 +182,24 @@ export default function Gallery() {
         {d.name && " · #" + d.name}
         {d.importing && d.owner && " · Syncing history"}
       </div>
+      {today && (
+        <button
+          className="ig-today"
+          onClick={() => {
+            reset();
+            choose(today.id);
+          }}
+        >
+          <img alt="" src={d.urls[today.id]} />
+          <span>
+            <strong>On This Day</strong>
+            <span data-verbatim>
+              {date(today)} · {today.author}
+            </span>
+          </span>
+          <span>View Image →</span>
+        </button>
+      )}
       {d.owner && (
         <details className="ig-admin">
           <summary>
@@ -543,7 +563,7 @@ function Viewer({
       <div className="ig-detail">
         <strong>{p.author}</strong> · {date(p)} ·{" "}
         {[p.category, p.team, p.season].filter(Boolean).join(" · ")}
-        {p.caption && <p>{p.caption}</p>}
+        {p.caption && <p className="ui-caption">{p.caption}</p>}
         {notice && <p role="status">{notice}</p>}
         {data.owner && (
           <details key={p.id} open={p.status === "pending"}>

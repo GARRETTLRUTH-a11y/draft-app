@@ -1,3 +1,4 @@
+import {checkDailyGallery} from "../lib/galleryDaily.ts";
 import {syncGallery} from "../lib/gallerySync.ts";
 import {discoverWeekChannels} from "../lib/discordWeekChannels.ts";
 import {waitingForAdvance} from "../lib/postAdvance.ts";
@@ -194,6 +195,8 @@ export async function verifyMembers(env) {
   // Gallery data stays in private storage. Never include photos or captions in the build.
   const gallery=await syncGallery(55,50000).catch(e=>({deferred:true,reason:/^Discord \d+$/.test(e.message)?e.message:"storage or source"}));
   console.log("Genesis image archive",JSON.stringify(gallery||{configured:false}));
+  const daily=await checkDailyGallery(admin).catch(()=>({ready:false}));
+  console.log("Genesis daily gallery check",JSON.stringify(daily));
   // Seed this week's original plan once. Only aggregate feed coverage reaches build logs.
   const report = await generateWarWeek().catch(()=>null);
   console.log("Genesis weekly board check", JSON.stringify(report || {saved:false}));

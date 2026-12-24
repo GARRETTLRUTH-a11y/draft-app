@@ -100,33 +100,33 @@ export function PlayerNav({
       "League",
       [
         ["Teams", "/teams"],
-        ["Roster & development", "/programs"],
-        ["Recruiting intelligence", "/programs?view=scouting"],
+        ["Roster & Development", "/programs"],
+        ["Recruiting Intelligence", "/programs?view=scouting"],
         ["Contacts", "/contacts"],
         ["Rulebook", "/rules"],
-        ["Annual draft", draft],
+        ["Annual Draft", draft],
       ],
     ],
     [
-      "This week",
+      "This Week",
       [
         ["SportsCenter", "/sportscenter"],
-        ["Game day", "/gameday"],
+        ["Game Day", "/gameday"],
         ["Recruiting", "/recruiting"],
-        ["Weekly awards", "/awards"],
+        ["Weekly Awards", "/awards"],
       ],
     ],
     [
       "History",
       [
-        ["Record books", "/history"],
+        ["Record Books", "/history"],
         ["ChatGPT Imaging", "/history/images"],
         ["Season Summary", "/history#season-summary"],
         ["CFB Hall of Fame", "/history#cfb-hall-of-fame"],
         ["Coach Graveyard", "/history#coach-graveyard"],
-        ["Coach legacy", "/legacy"],
-        ["Stat leaders", "/stats"],
-        ["Betting leaders", root + "#picks/leaderboard"],
+        ["Coach Legacy", "/legacy"],
+        ["Stat Leaders", "/stats"],
+        ["Betting Leaders", root + "#picks/leaderboard"],
       ],
     ],
   ] as const;
@@ -146,7 +146,7 @@ export function PlayerNav({
                   key={id}
                   href={url}
                   aria-current={current(id)}
-                  title={id === "weekly" ? "Ready to advance" : undefined}
+                  title={id === "weekly" ? "Ready To Advance" : undefined}
                 >
                   {label}
                 </a>
@@ -186,7 +186,7 @@ export function PlayerNav({
             key={id}
             href={url}
             aria-current={current(id)}
-            aria-label={id === "weekly" ? "RTA · Ready to advance" : undefined}
+            aria-label={id === "weekly" ? "RTA · Ready To Advance" : undefined}
           >
             <Icon name={id} />
             {label}

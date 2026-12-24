@@ -9,26 +9,26 @@ import { MemberProvider } from "./MemberView";
 import "./reports.css";
 
 const history = [
-  ["/history", "Record books"],
+  ["/history", "Record Books"],
   ["/history/images", "ChatGPT Imaging"],
   ["/history#season-summary", "Season Summary"],
   ["/history#cfb-hall-of-fame", "CFB Hall of Fame"],
   ["/history#coach-graveyard", "Coach Graveyard"],
-  ["/stats", "Stat leaders"],
-  ["/legacy", "Coach legacy"],
-  ["/coaches", "Coaching résumés"],
-  ["/#picks/leaderboard", "Betting leaders"],
+  ["/stats", "Stat Leaders"],
+  ["/legacy", "Coach Legacy"],
+  ["/coaches", "Coaching Résumés"],
+  ["/#picks/leaderboard", "Betting Leaders"],
 ];
 const news = [
   ["/sportscenter", "SportsCenter"],
-  ["/gameday", "Game day"],
-  ["/newsroom", "Power rankings & results"],
-  ["/awards", "Weekly awards"],
-  ["/recruiting", "Recruiting center"],
+  ["/gameday", "Game Day"],
+  ["/newsroom", "Power Rankings & Results"],
+  ["/awards", "Weekly Awards"],
+  ["/recruiting", "Recruiting Center"],
 ];
 const teams = [
-  ["/teams", "Team dashboard"],
-  ["/programs", "Rosters & development"],
+  ["/teams", "Team Dashboard"],
+  ["/programs", "Rosters & Development"],
 ];
 type Path =
   | "/markets"
@@ -109,10 +109,10 @@ export function ReportPage({
           role="navigation"
           aria-label={
             group === "history"
-              ? "League history"
+              ? "League History"
               : group === "teams"
-                ? "Team reports"
-                : "Weekly news"
+                ? "Team Reports"
+                : "Weekly News"
           }
         >
           {group === "history" ? (

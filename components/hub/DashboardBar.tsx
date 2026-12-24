@@ -38,8 +38,8 @@ export function DashboardBar({
           </svg>
         </span>
         <div>
-          <small>Genesis Dynasty{admin ? " · Live controls" : ""}</small>
-          <strong>{admin ? "Commissioner" : "Player"} dashboard</strong>
+          <small>Genesis Dynasty{admin ? " · Live Controls" : ""}</small>
+          <strong>{admin ? "Commissioner" : "Player"} Dashboard</strong>
         </div>
       </div>
       {canManage && (
@@ -62,7 +62,7 @@ export function DashboardBar({
       )}
       {!canManage && room && (
         <Link className="gd-home" href="/">
-          Player home →
+          Player Home →
         </Link>
       )}
     </div>

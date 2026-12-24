@@ -305,3 +305,33 @@
     font-size: 9px;
   }
 }
+.ig .ig-today {
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  color: #fff;
+  border: 1px solid #806532;
+  border-radius: 14px;
+  background: linear-gradient(108deg, #302717, #151517);
+}
+.ig-today img {
+  width: 66px;
+  height: 66px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.ig-today strong {
+  display: block;
+  color: var(--gold);
+  font-size: 19px;
+}
+.ig-today > span:last-child {
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}

@@ -1,3 +1,4 @@
+import {iconSupport,roleIcon} from "../lib/schoolRoles.ts";
 import {directory as roleDirectory,lookup,roleWarnings} from "../lib/teamRoles.ts";
 import {CFB_TEAMS} from "../lib/cfbTeams.ts";
 import {readDiscord} from "../lib/pvpStream.ts";
@@ -112,6 +113,9 @@ export async function verifyMembers(env) {
       const botId=env.DISCORD_APPLICATION_ID.trim(), path="/guilds/"+bot.guildId;
       const [roles,self]=await Promise.all([readDiscord(path+"/roles"),readDiscord(path+"/members/"+botId)]);
       const d=roleDirectory(bot.guildId,roles,self,botId);
+      const icons=await iconSupport(bot.guildId).catch(()=>null);
+      const sampleIcon=await roleIcon("Baylor").catch(()=>null);
+      console.log("Genesis school role artwork",JSON.stringify({icons,transparentPNG:!!sampleIcon}));
       const count=teams=>teams.reduce((result,t)=>{
         const key=lookup(room,t,d).issue??"ready";
         result[key]=(result[key]||0)+1;

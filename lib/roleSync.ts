@@ -1,3 +1,4 @@
+import { createSchoolRole, iconSupport } from "./schoolRoles";
 import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { leagueServer } from "./leagueGuild";
 import { readDiscord } from "./pvpStream";
@@ -76,12 +77,6 @@ async function editRole(
   );
   if (r.status !== 204) throw Error(r.status === 403 ? "denied" : "retry");
 }
-export const schoolRole = (name: string) => ({
-  name,
-  permissions: "0",
-  mentionable: false,
-  hoist: false,
-});
 async function ensureRole(guild: string, room: SeasonData, team: string) {
   const name = CFB_TEAMS.find((t) => t.name === team)?.name;
   if (!name || !weeklyRelease() || !validId(guild)) throw Error();
@@ -89,20 +84,20 @@ async function ensureRole(guild: string, room: SeasonData, team: string) {
   const latest = await loadDirectory();
   if (latest.guild !== guild || !latest.manage) throw Error();
   if (lookup(room, team, latest).issue !== "missing") return latest;
-  const res = await fetch(
-    "https://discord.com/api/v10/guilds/" + guild + "/roles",
-    {
+  const supported = await iconSupport(guild).catch(() => false);
+  const res = await createSchoolRole(team, supported, (payload) =>
+    fetch("https://discord.com/api/v10/guilds/" + guild + "/roles", {
       method: "POST",
       headers: {
         Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
         "Content-Type": "application/json",
         "X-Audit-Log-Reason": "Genesis%20new%20team",
       },
-      body: JSON.stringify(schoolRole(name)),
+      body: JSON.stringify(payload),
       redirect: "error",
       signal: AbortSignal.timeout(4000),
       cache: "no-store",
-    },
+    }),
   );
   if (!res.ok) throw Error(res.status === 403 ? "denied" : "retry");
   const created = await res.json();
@@ -240,11 +235,53 @@ async function runJob(
   return status;
 }
 
-export async function roleBoard(db: DB, room: SeasonData) {
+export async function auditMembers(
+  room: SeasonData,
+  claims: Seat[],
+  d: Directory,
+  read = getMember,
+) {
+  const linked = claims.filter((s) => !!s.discord);
+  const checks = new Map<number, string>();
+  for (let i = 0; i < linked.length; i += 3) {
+    await Promise.all(
+      linked.slice(i, i + 3).map(async (s) => {
+        const choice = lookup(room, s.team, d);
+        const mapped = room.discordTeamRoleIds?.[s.team];
+        const role =
+          choice.role ??
+          (mapped ? d.roles.find((r) => r.id === mapped) : undefined);
+        if (!role) {
+          checks.set(s.player, "Role not mapped");
+          return;
+        }
+        try {
+          const member = await read(d.guild, s.discord!);
+          checks.set(
+            s.player,
+            !member
+              ? "Waiting for server membership"
+              : member.roles.includes(role.id)
+                ? "Role confirmed"
+                : "Role missing on member",
+          );
+        } catch {
+          checks.set(s.player, "Discord check unavailable");
+        }
+      }),
+    );
+  }
+  return checks;
+}
+export async function roleBoard(db: DB, room: SeasonData, audit = false) {
   const [book, claims, d] = await Promise.all([
     tracker(db),
     readSeats(db, room),
     loadDirectory().catch(() => null),
+  ]);
+  const [icons, checks] = await Promise.all([
+    d ? iconSupport(d.guild).catch(() => null) : null,
+    d && audit ? auditMembers(room, claims, d) : null,
   ]);
   const status = room.players.map((p) => {
     const s = claims.find((x) => x.player === p.id);
@@ -259,12 +296,23 @@ export async function roleBoard(db: DB, room: SeasonData) {
     const issue = match?.issue;
     return {
       id: p.id,
-      label: labels[job.status],
+      label: checks?.get(p.id) ?? labels[job.status],
       linked: !!s.discord,
       issue: match?.detail ?? (issue ? labels[issue] : undefined),
     };
   });
-  return { status, manage: d?.manage ?? null };
+  return {
+    status,
+    manage: d?.manage ?? null,
+    icons,
+    audit: checks
+      ? {
+          confirmed: [...checks.values()].filter((v) => v === "Role confirmed")
+            .length,
+          linked: checks.size,
+        }
+      : null,
+  };
 }
 
 // Only the scheduled worker writes to Discord. Manual requests enqueue the

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { GENESIS_ROLE_ID } from "../lib/discordPvpThreads";
 import { directory, lookup, type Role, type Member } from "../lib/teamRoles";
 import { stage, seats, type Seat } from "../lib/roleTracker";
-import { applyTeam, schoolRole } from "../lib/roleSync";
+import { schoolRole } from "../lib/schoolRoles";
+import { applyTeam, auditMembers } from "../lib/roleSync";
 import type { SeasonData } from "../lib/season";
 const guild = "110000000000000001",
   bot = "110000000000000002",
@@ -210,6 +211,11 @@ test("create only a missing school role for a verified server member, with zero 
   };
   assert.deepEqual(schoolRole("Oregon"), {
     name: "Oregon",
+    colors: {
+      primary_color: 0x154733,
+      secondary_color: null,
+      tertiary_color: null,
+    },
     permissions: "0",
     mentionable: false,
     hoist: false,
@@ -278,4 +284,32 @@ test("ordinary shared server defaults do not obscure additional team permissions
   );
   fixture.roles[1].permissions = fixture.roles[0].permissions = "8";
   assert.match(lookup(room, "Baylor", fixture).detail ?? "", /Administrator/);
+});
+test("Discord membership check reads only linked members and distinguishes protected from missing", async () => {
+  const active = [
+    seat,
+    { ...seat, team: "LSU", player: 2, discord: "110000000000000004" },
+    { ...seat, player: 3, discord: undefined },
+  ];
+  const checks = await auditMembers(
+    room,
+    active,
+    {
+      ...d,
+      roles: d.roles.map((r) =>
+        r.id === a.id ? { ...r, permissions: "8" } : r,
+      ),
+    },
+    async (id, uid) => {
+      assert.equal(id, guild);
+      return { user: { id: uid }, roles: [a.id] };
+    },
+  );
+  assert.deepEqual(
+    [...checks],
+    [
+      [1, "Role confirmed"],
+      [2, "Role missing on member"],
+    ],
+  );
 });

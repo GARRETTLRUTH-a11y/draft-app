@@ -54,7 +54,11 @@ async function roster(req: Request, edit: boolean) {
     if (!edit)
       return reply({
         revision,
-        discord: await roleBoard(db, room).catch(() => null),
+        discord: await roleBoard(
+          db,
+          room,
+          new URL(req.url).searchParams.get("check") === "roles",
+        ).catch(() => null),
         players: room.players.map(({ name, id, team }) => ({
           name,
           id,

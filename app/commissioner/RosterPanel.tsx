@@ -21,26 +21,34 @@ type Change = Edit | { action: "syncRole"; id: number };
 type Roster = {
   discord?: {
     manage: boolean | null;
+    icons: boolean | null;
+    audit?: { confirmed: number; linked: number } | null;
     status: { id: number; label: string; linked: boolean; issue?: string }[];
   } | null;
   revision: string;
   players: Player[];
   history: CoachEvent[];
 };
-async function request(update?: { revision: string; edit: Change }) {
+async function request(
+  update?: { revision: string; edit: Change },
+  audit = false,
+) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw Error("Sign in as commissioner.");
-  const res = await fetch("/api/genesis/roster", {
-    method: update ? "PUT" : "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + session.access_token,
+  const res = await fetch(
+    "/api/genesis/roster" + (audit ? "?check=roles" : ""),
+    {
+      method: update ? "PUT" : "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + session.access_token,
+      },
+      body: update ? JSON.stringify(update) : undefined,
+      cache: "no-store",
     },
-    body: update ? JSON.stringify(update) : undefined,
-    cache: "no-store",
-  });
+  );
   const body = await res.json();
   if (!res.ok)
     throw Error(body.error || "Refresh the roster to verify changes.");
@@ -69,6 +77,21 @@ export function RosterPanel({ room }: { room: string }) {
       active = false;
     };
   }, []);
+  async function checkRoles() {
+    wait(true);
+    warn("");
+    tell("");
+    try {
+      const fresh: Roster = await request(undefined, true);
+      if (!fresh.discord?.audit)
+        throw Error("Discord role check unavailable. Try again shortly.");
+      set(fresh);
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Refresh and retry.");
+    } finally {
+      wait(false);
+    }
+  }
   const players = data?.players ?? [];
   const status = (p: Player) =>
     data?.discord?.status.find((r) => r.id === p.id);
@@ -132,10 +155,34 @@ export function RosterPanel({ room }: { room: string }) {
       </p>
       <div className="wp-row">
         <Link href={room + "#team-roles"}>Manage Discord Roles →</Link>
+        <button
+          type="button"
+          disabled={busy || !data || moving !== undefined}
+          onClick={checkRoles}
+        >
+          Check Discord Roles
+        </button>
         <button disabled={busy} onClick={() => window.location.reload()}>
           Refresh roster
         </button>
       </div>
+      {data?.discord && (
+        <p>
+          New roles use school colors.{" "}
+          {data.discord.icons === true
+            ? "Transparent school logos are enabled."
+            : data.discord.icons === false
+              ? "Discord hasn’t enabled role icons for this server. Logos will apply to new roles once available."
+              : "Role icon availability is unconfirmed."}
+        </p>
+      )}
+      {data?.discord?.audit && (
+        <p className="wp-receipt" role="status">
+          Discord confirmed the correct school role for{" "}
+          {data.discord.audit.confirmed} of {data.discord.audit.linked} linked
+          coaches. This check makes no changes.
+        </p>
+      )}
       {data && data.discord?.manage === false && (
         <p className="wp-alert">
           Discord setup required. Give the Genesis bot Manage Roles and move its

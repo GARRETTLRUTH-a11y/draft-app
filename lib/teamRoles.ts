@@ -80,6 +80,22 @@ export function lookup(
     mapped.some(([name, id]) => id === role.id && teamKey(name) !== key)
   )
     return { issue: "mapping" } as const;
+  // These abbreviations are valid only for IDs explicitly mapped by the commissioner.
+  const name = teamKey(role.name);
+  const alias =
+    ids.length > 0 &&
+    ((key === "virginiatech" &&
+      ["vt", "vatech", "vtech", "virginiatechhokies", "hokies"].includes(
+        name,
+      )) ||
+      (key === "georgiatech" &&
+        [
+          "gt",
+          "gatech",
+          "gtech",
+          "georgiatechyellowjackets",
+          "yellowjackets",
+        ].includes(name)));
   // Never use a league-wide, elevated, managed or unrelated role.
   if (
     role.id === d.guild ||
@@ -94,7 +110,7 @@ export function lookup(
         41, 43, 44, 50, 52,
       ],
     ) ||
-    teamKey(role.name) !== key
+    (name !== key && !alias)
   )
     return { issue: "protected" } as const;
   return {

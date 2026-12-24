@@ -243,3 +243,21 @@ test("create only a missing school role for a verified server member, with zero 
   );
   assert.equal(creates, 1);
 });
+test("school abbreviations need an explicit team mapping and pass the same role checks", () => {
+  const vt = role("VA Tech", 1),
+    gt = role("GT", 2);
+  const fixture = { ...d, roles: [vt, gt] };
+  const map = {
+    discordTeamRoleIds: { "Virginia Tech": vt.id, "Georgia Tech": gt.id },
+  };
+  assert.equal(lookup(map, "Virginia Tech", fixture).role?.id, vt.id);
+  assert.equal(lookup(map, "Georgia Tech", fixture).role?.id, gt.id);
+  assert.equal(lookup({}, "Virginia Tech", fixture).issue, "missing");
+  assert.equal(
+    lookup(map, "Georgia Tech", {
+      ...fixture,
+      roles: [{ ...gt, permissions: "8" }],
+    }).issue,
+    "protected",
+  );
+});

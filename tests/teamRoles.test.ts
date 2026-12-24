@@ -261,3 +261,21 @@ test("school abbreviations need an explicit team mapping and pass the same role 
     "protected",
   );
 });
+test("ordinary shared server defaults do not obscure additional team permissions", () => {
+  const permissions = String(BigInt(1) << BigInt(50));
+  const fixture = {
+    ...d,
+    roles: [
+      { ...a, permissions },
+      { ...base[0], permissions },
+    ],
+  };
+  assert.equal(lookup(room, "Baylor", fixture).issue, undefined);
+  fixture.roles[1].permissions = "0";
+  assert.match(
+    lookup(room, "Baylor", fixture).detail ?? "",
+    /Use External Apps/,
+  );
+  fixture.roles[1].permissions = fixture.roles[0].permissions = "8";
+  assert.match(lookup(room, "Baylor", fixture).detail ?? "", /Administrator/);
+});

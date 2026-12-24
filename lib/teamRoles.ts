@@ -54,6 +54,48 @@ export function directory(
     manage: grants.some((r) => has(r.permissions, [3, 28])),
   };
 }
+const elevated: Record<number, string> = {
+  1: "Kick Members",
+  2: "Ban Members",
+  3: "Administrator",
+  4: "Manage Channels",
+  5: "Manage Server",
+  7: "View Audit Log",
+  13: "Manage Messages",
+  17: "Mention Everyone",
+  19: "View Server Insights",
+  22: "Mute Members",
+  23: "Deafen Members",
+  24: "Move Members",
+  27: "Manage Nicknames",
+  28: "Manage Roles",
+  29: "Manage Webhooks",
+  30: "Manage Expressions",
+  33: "Manage Events",
+  34: "Manage Threads",
+  40: "Moderate Members",
+  41: "View Monetization Analytics",
+  43: "Create Expressions",
+  44: "Create Events",
+  50: "Use External Apps",
+  51: "Pin Messages",
+  52: "Bypass Slowmode",
+};
+export function roleWarnings(role: Role, d: Directory) {
+  if (role.managed !== false || role.tags) return ["Managed Discord role"];
+  if (!/^\d+$/.test(role.permissions)) return ["Unknown permissions"];
+  const everyone = d.roles.find((r) => r.id === d.guild)?.permissions ?? "0";
+  return Object.keys(elevated)
+    .map(Number)
+    .filter(
+      (p) =>
+        has(role.permissions, [p]) &&
+        // Some older school roles mirror ordinary server defaults. Only disregard
+        // creation and external-app permissions already available to every member.
+        !([43, 44, 50].includes(p) && has(everyone, [p])),
+    )
+    .map((p) => elevated[p]);
+}
 // Treat the commissioner's explicit map as authoritative. An absent mapping
 // can only fall back to a unique, exact school name.
 export function lookup(
@@ -100,19 +142,15 @@ export function lookup(
   if (
     role.id === d.guild ||
     role.id === GENESIS_ROLE_ID ||
-    role.managed !== false ||
-    role.tags ||
-    !/^\d+$/.test(role.permissions) ||
-    has(
-      role.permissions,
-      [
-        1, 2, 3, 4, 5, 7, 13, 17, 19, 22, 23, 24, 27, 28, 29, 30, 33, 34, 40,
-        41, 43, 44, 50, 52,
-      ],
-    ) ||
     (name !== key && !alias)
   )
-    return { issue: "protected" } as const;
+    return { issue: "protected", detail: "Check Discord role name" } as const;
+  const warnings = roleWarnings(role, d);
+  if (warnings.length)
+    return {
+      issue: "protected",
+      detail: "Review " + warnings.join(", "),
+    } as const;
   return {
     role,
     issue: !d.manage

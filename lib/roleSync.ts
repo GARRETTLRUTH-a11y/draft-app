@@ -255,12 +255,13 @@ export async function roleBoard(db: DB, room: SeasonData) {
       book.jobs.find((x) => x.player === s.player),
       !book.version,
     );
-    const issue = d ? lookup(room, s.team, d).issue : undefined;
+    const match = d ? lookup(room, s.team, d) : undefined;
+    const issue = match?.issue;
     return {
       id: p.id,
       label: labels[job.status],
       linked: !!s.discord,
-      issue: issue ? labels[issue] : undefined,
+      issue: match?.detail ?? (issue ? labels[issue] : undefined),
     };
   });
   return { status, manage: d?.manage ?? null };

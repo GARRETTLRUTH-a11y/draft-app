@@ -27,6 +27,32 @@ export function TeamStyle() {
     [mode, scope] = useState("tech"),
     [status, tell] = useState(""),
     [errors, warn] = useState<string[]>([]);
+  async function replaceFour() {
+    work(true);
+    tell("Verifying and replacing the four inactive school roles…");
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw Error();
+      const res = await fetch("/api/genesis/replace-four", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + session.access_token,
+        },
+        body: JSON.stringify({ action: "replace-four-inactive-schools" }),
+        cache: "no-store",
+      });
+      const body = await res.json();
+      tell(body.message);
+      if (body.ok) set(undefined);
+    } catch {
+      tell("Check the role review before resuming.");
+    } finally {
+      work(false);
+    }
+  }
   async function run(apply: boolean, choice = mode) {
     work(true);
     warn([]);
@@ -95,6 +121,26 @@ export function TeamStyle() {
       </p>
       {data && (
         <>
+          {data.issues.some(
+            (x) =>
+              x.startsWith("Boise State ") ||
+              x.startsWith("Colorado State ") ||
+              x.startsWith("Fresno State ") ||
+              x.startsWith("South Florida "),
+          ) && (
+            <details>
+              <summary>Replace Four Inactive Roles</summary>
+              <p>
+                Create clean roles for Colorado State, Fresno State, USF and
+                Boise State. Verify all four, update Genesis and permanently
+                delete the unused originals. Old mentions will lose their
+                original IDs.
+              </p>
+              <button type="button" disabled={busy} onClick={replaceFour}>
+                Replace Four Roles And Delete Originals
+              </button>
+            </details>
+          )}
           <strong>
             {data.branded} of {data.total} team styles verified across{" "}
             {data.schools} schools

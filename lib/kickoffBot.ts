@@ -1,6 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GENESIS_ROLE_ID } from "./discordPvpThreads";
 import type { GenesisPickMatchup as Game, SeasonData } from "./season";
+import { append, latest } from "./genesisStore";
+import {
+  hintCooldown,
+  hintDelay,
+  vagueKickoff,
+  kickoffHint,
+} from "./kickoffHint";
 import { genesisRoom } from "./genesisRelease";
 import { teamKey } from "./dynasty";
 import {
@@ -228,6 +235,65 @@ export async function recoverSender(
   return { ...g, kickoffProposal: { ...p, proposer: null } };
 }
 
+async function remindIfVague(
+  db: SupabaseClient,
+  g: Game,
+  guild: string,
+  candidates: Message[],
+  now: number,
+) {
+  const since = Math.max(g.watch!.kickoffSince!, now - 300000);
+  const msg = candidates.find(
+    (m) =>
+      !m.edited_timestamp &&
+      eligibleMessage(m, g, since) &&
+      vagueKickoff(m.content ?? "", Date.parse(m.timestamp)),
+  );
+  if (!msg || now - Date.parse(msg.timestamp) < hintDelay) return;
+  const key = "kickoff-hints/" + g.threadId;
+  const { version, value } = await latest<{ at: number }>(db, key);
+  if (value && now - value.at < hintCooldown) return;
+  const row = await readWagerRoom(db);
+  const live = row && uniqueGame(row.season_data, g.threadId);
+  if (
+    !row ||
+    !live ||
+    live.id !== g.id ||
+    live.awayTeam !== g.awayTeam ||
+    live.homeTeam !== g.homeTeam ||
+    live.scheduledKickoffAt ||
+    live.watch?.stream ||
+    live.kickoffProposal?.status === "pending" ||
+    live.kickoffProposal?.dirty ||
+    BigInt(live.kickoffProposal?.last ?? "0") >= BigInt(msg.id) ||
+    !schedulable(row.season_data, live, Date.now())
+  )
+    return;
+  if (!(await coachSide(db, row.season_data, live, guild, msg.author!.id)))
+    return;
+  // Claim before posting so overlapping scans and uncertain replies cannot
+  // produce duplicates. Only the cooldown timestamp is retained.
+  if (!(await append(db, key, version, { at: now }))) return;
+  const response = await fetch(
+    "https://discord.com/api/v10/channels/" + g.threadId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(kickoffHint(msg.id)),
+      redirect: "error",
+      signal: AbortSignal.timeout(4500),
+    },
+  );
+  if (!response.ok) throw Error("Kickoff reminder unavailable");
+  const sent = await response.json();
+  if (!snowflake(sent.id) || sent.channel_id !== g.threadId)
+    throw Error("Kickoff reminder unconfirmed");
+  console.info("Genesis kickoff reminder delivered");
+}
+
 export async function pollKickoff(
   db: SupabaseClient,
   room: SeasonData,
@@ -268,6 +334,14 @@ export async function pollKickoff(
     }
     if (next === g)
       next = await recoverSender(db, room, g, guild, messages, now);
+    if (
+      next === g &&
+      !g.watch.stream &&
+      !g.kickoffProposal?.dirty &&
+      g.kickoffProposal?.status !== "pending" &&
+      checked.size === 0
+    )
+      await remindIfVague(db, g, guild, candidates, now);
   }
   if (next !== g) {
     const row = await readWagerRoom(db);

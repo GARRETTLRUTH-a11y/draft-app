@@ -1,3 +1,5 @@
+import { syncSavedFinal } from "@/lib/discordFinal";
+import { receiptKind, receiptTarget, finishReceipt } from "@/lib/discordReceipt";
 import { reportDisconnect } from "@/lib/ruleGame";
 import { postReady } from "@/lib/readyNotice";
 import { cpuAt } from "@/lib/autopilot";
@@ -33,8 +35,6 @@ import {
 } from "@/lib/discordPvpThreads";
 import {
   genesisAvailableBankroll,
-  maybePostGenesisSeasonTrophies,
-  postGenesisFinalToThread,
   saveGenesisPick,
   settleGenesisMatchupByScore,
   syncGenesisKickoffScheduleMessage,
@@ -561,7 +561,8 @@ async function resolveActiveSeasonForUser(
 
 async function resolveGenesisMatchupForThread(
   admin: SupabaseClient,
-  threadId: string
+  threadId: string,
+  onlySeason?: string
 ): Promise<
   | {
       seasonId: string;
@@ -571,10 +572,10 @@ async function resolveGenesisMatchupForThread(
     }
   | ResolveError
 > {
-  const { data: seasons, error: seasonError } = await admin
-    .from("seasons")
-    .select("id, user_id, season_data")
-    .order("updated_at", { ascending: false });
+  const query = admin.from("seasons").select("id, user_id, season_data");
+  const { data: seasons, error: seasonError } = await (onlySeason
+    ? query.eq("id", onlySeason)
+    : query.order("updated_at", { ascending: false }));
 
   if (seasonError || !seasons?.length) {
     return { error: "Couldn't find the Genesis season for this game thread." };
@@ -608,6 +609,7 @@ async function resolveGenesisMatchupById(
 ): Promise<
   | {
       seasonId: string;
+      version: string;
       commissionerUserId: string;
       seasonData: SeasonData;
       matchup: NonNullable<SeasonData["genesisPicks"]>["matchups"][number];
@@ -616,7 +618,7 @@ async function resolveGenesisMatchupById(
 > {
   const { data: seasonRow, error: seasonError } = await admin
     .from("seasons")
-    .select("user_id, season_data")
+    .select("user_id, season_data, updated_at")
     .eq("id", seasonId)
     .maybeSingle();
 
@@ -635,6 +637,7 @@ async function resolveGenesisMatchupById(
 
   return {
     seasonId,
+    version: seasonRow.updated_at,
     commissionerUserId: seasonRow.user_id as string,
     seasonData,
     matchup,
@@ -937,6 +940,8 @@ async function postGenesisStreamStartAnnouncement(input: {
   return response.ok;
 }
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const publicKey = process.env.DISCORD_PUBLIC_KEY;
   if (!publicKey) {
@@ -984,6 +989,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ type: 8, data: { choices: [] } });
   }
 
+  // The signature is verified above. Don't wait for Discord or database
+  // round trips to acknowledge a check-in or completed score form.
+  const kind = receiptKind(interaction);
+  if (kind) {
+    const target = receiptTarget(interaction, timestamp);
+    if (!target) return ephemeral("This request expired. Please try again.");
+    after(() => finishReceipt(kind, target, () => dispatch(interaction, timestamp)));
+    return NextResponse.json({ type: 5, data: { flags: 64 } });
+  }
+  return dispatch(interaction, timestamp);
+}
+
+async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   const discordUser = interaction.member?.user ?? interaction.user;
   const discordUserId = discordUser?.id;
   const discordUsername = discordUser?.username;
@@ -1249,7 +1267,8 @@ export async function POST(request: Request) {
 
     const resolved = await resolveGenesisMatchupForThread(
       admin,
-      interaction.channel_id
+      interaction.channel_id,
+      memberRelease() ? genesisRoom : undefined
     );
     if ("error" in resolved) return respondToResolveError(resolved);
 
@@ -2090,6 +2109,9 @@ export async function POST(request: Request) {
       if (!roleAuth.ok) return ephemeral(roleAuth.error);
 
       const isCorrection = matchup.status === "settled";
+      if (isCorrection && matchup.finalAwayScore === awayScore && matchup.finalHomeScore === homeScore) {
+        return ephemeral(`✅ Already saved: **${matchup.awayTeam} ${awayScore} – ${matchup.homeTeam} ${homeScore}**.`);
+      }
       const settled = settleGenesisMatchupByScore(
         resolved.seasonData,
         matchupId,
@@ -2101,74 +2123,28 @@ export async function POST(request: Request) {
         return ephemeral(settled.error);
       }
 
-      let settledSeasonData = settled.seasonData;
-      const settledSummaryMatchup = settledSeasonData.genesisPicks?.matchups.find(
-        (item) => item.id === matchupId
-      );
-      if (settledSummaryMatchup) {
-        const pickSummary = await syncGenesisPickSummary(
-          settledSummaryMatchup,
-          { createIfMissing: false }
-        );
-        if (
-          pickSummary.matchup.pickSummaryMessageId !==
-          settledSummaryMatchup.pickSummaryMessageId
-        ) {
-          settledSeasonData = {
-            ...settledSeasonData,
-            genesisPicks: {
-              ...settledSeasonData.genesisPicks!,
-              matchups: settledSeasonData.genesisPicks!.matchups.map((item) =>
-                item.id === matchupId ? pickSummary.matchup : item
-              ),
-            },
-          };
-        }
+      // Commit first. Never announce an uncommitted score or overwrite a
+      // concurrent check-in with the snapshot from before Discord updates.
+      const saved = await saveSeason(admin, seasonId, settled.seasonData, undefined, resolved.version);
+      if (saved.error) {
+        return ephemeral("Couldn't confirm the final score. Check the game in Genesis before trying again.");
       }
 
-      const finalizedButtonMatchup =
-        settledSeasonData.genesisPicks?.matchups.find(
-          (item) => item.id === matchupId
-        );
-      if (finalizedButtonMatchup) {
-        await syncGenesisStarterButtons(seasonId, finalizedButtonMatchup);
-      }
-
-      const leaderboard = await syncGenesisLeaderboard(settledSeasonData);
-      let nextSeasonData = leaderboard.seasonData;
-      let trophyWarning: string | undefined;
-      const championshipMatchup = nextSeasonData.genesisPicks?.matchups.find(
-        (item) => item.id === matchupId
-      );
-      if (championshipMatchup) {
-        const trophies = await maybePostGenesisSeasonTrophies({
-          seasonData: nextSeasonData,
-          matchup: championshipMatchup,
-        });
-        nextSeasonData = trophies.seasonData;
-        trophyWarning = trophies.warning;
-      }
-
-      const { error: updateError } = await saveSeason(admin, seasonId, nextSeasonData);
-
-      if (updateError) {
-        return ephemeral("Couldn't save the Genesis final score. Try again.");
-      }
-
-      await postGenesisFinalToThread({
-        matchup: settled.matchup,
-        seasonData: nextSeasonData,
-        awayScore,
-        homeScore,
-        atsWinner: settled.atsWinner,
-        corrected: isCorrection,
+      const score = `**${matchup.awayTeam} ${awayScore} – ${matchup.homeTeam} ${homeScore}**`;
+      const confirmation = isCorrection
+        ? `✏️ Final corrected: ${score}. Genesis picks were re-graded.`
+        : `🏁 Final saved: ${score}. Genesis picks have been graded.`;
+      after(async () => {
+        const synced = await syncSavedFinal(admin, seasonId, {
+          matchup: settled.matchup,
+          seasonData: settled.seasonData,
+          awayScore, homeScore,
+          atsWinner: settled.atsWinner,
+          corrected: isCorrection,
+        }).catch(() => false);
+        if (!synced) console.warn("Genesis final saved but Discord updates incomplete");
       });
-
-      return ephemeral(
-        isCorrection
-          ? `✏️ Final corrected: **${matchup.awayTeam} ${awayScore} – ${matchup.homeTeam} ${homeScore}**. Genesis picks were re-graded, the leaderboard recalculated, and the corrected result saved for future lines.${trophyWarning ? ` Trophy warning: ${trophyWarning}` : ""}`
-          : `🏁 Final saved: **${matchup.awayTeam} ${awayScore} – ${matchup.homeTeam} ${homeScore}**. Genesis picks have been graded, the leaderboard updated, and the result saved for future lines.${trophyWarning ? ` Trophy warning: ${trophyWarning}` : ""}`
-      );
+      return ephemeral(confirmation);
     }
 
     if (customId.startsWith("genesis_stream_modal:")) {

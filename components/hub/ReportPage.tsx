@@ -10,6 +10,7 @@ import "./reports.css";
 
 const history = [
   ["/history", "Record books"],
+  ["/history/images", "ChatGPT Imaging"],
   ["/history#season-summary", "Season Summary"],
   ["/history#cfb-hall-of-fame", "CFB Hall of Fame"],
   ["/history#coach-graveyard", "Coach Graveyard"],
@@ -36,6 +37,7 @@ type Path =
   | "/coaches"
   | "/programs"
   | "/history"
+  | "/history/images"
   | "/stats"
   | "/legacy"
   | "/teams"
@@ -57,6 +59,7 @@ export function ReportPage({
     (!isGenesisPreview() ||
       [
         "/markets",
+        "/history/images",
         "/stats",
         "/awards",
         "/gameday",
@@ -91,6 +94,7 @@ export function ReportPage({
           checkIn={"/season/room/" + genesisRoom + "?view=player"}
         />
       ) : (
+        path !== "/history/images" &&
         path !== "/markets" &&
         path !== "/stats" &&
         path !== "/awards" &&

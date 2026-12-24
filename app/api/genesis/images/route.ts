@@ -1,0 +1,78 @@
+import { memberAccess } from "@/lib/memberAccess";
+import { genesisRoom } from "@/lib/genesisRelease";
+import { adminDB } from "@/lib/genesisStore";
+import {
+  galleryView,
+  readGallery,
+  writeGallery,
+  photoKey,
+  privateImages,
+} from "@/lib/galleryStore";
+import { editGallery, visibleImages } from "@/lib/imageGallery";
+import type { SeasonData } from "@/lib/season";
+
+const reply = (body: object, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+async function handle(request: Request, write: boolean) {
+  try {
+    const a = await memberAccess(request);
+    if (
+      !a ||
+      a.id !== genesisRoom ||
+      !("season_data" in a.data) ||
+      !a.data.season_data
+    )
+      return reply({ error: "Sign in to Genesis." }, 401);
+    const room = a.data.season_data as SeasonData;
+    if (
+      !a.owner &&
+      (write ||
+        !room.players.some(
+          (p) =>
+            p.team &&
+            p.name.trim().toLowerCase() === a.playerName?.trim().toLowerCase(),
+        ))
+    )
+      return reply({ error: "Genesis access required." }, 403);
+    const db = adminDB();
+    if (write) {
+      const body = await request.json().catch(() => null);
+      const { value, version } = await readGallery(db);
+      if (!value || version !== body?.revision)
+        return reply(
+          { error: "The gallery changed. Refresh before saving." },
+          409,
+        );
+      if (!editGallery(value, body.edit))
+        return reply({ error: "Check the image and tags." }, 400);
+      if (!(await writeGallery(db, version, value)))
+        return reply({ error: "Refresh and retry your change." }, 409);
+      return reply({ saved: true });
+    }
+    const id = new URL(request.url).searchParams.get("image");
+    if (id !== null) {
+      const g = (await readGallery(db)).value;
+      if (!g || !visibleImages(g, a.owner).some((p) => p.id === id))
+        return reply({}, 404);
+      const store = await privateImages(db);
+      const path = photoKey(id, true);
+      const { data } = await store.createSignedUrl(path, 600);
+      const download = await store.createSignedUrl(path, 600, {
+        download: "Genesis-" + id.slice(0, 12) + ".webp",
+      });
+      if (!data || !download.data) throw Error();
+      return reply({ url: data.signedUrl, download: download.data.signedUrl });
+    }
+    return reply(await galleryView(db, a.owner));
+  } catch {
+    return reply(
+      { error: "The image archive is unavailable. Please retry." },
+      503,
+    );
+  }
+}
+export const GET = (req: Request) => handle(req, false);
+export const PUT = (req: Request) => handle(req, true);

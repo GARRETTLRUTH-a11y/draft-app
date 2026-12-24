@@ -1,3 +1,4 @@
+import {retryGallery} from "@/lib/gallerySync";
 import { after } from "next/server";
 import { retryWarWeek } from "@/lib/warWeekly";
 import { sweepOperations } from "@/lib/opsDelivery";
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
     request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
   )
     return new Response(null, { status: 404 });
+  after(retryGallery);
   try {
     const db = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

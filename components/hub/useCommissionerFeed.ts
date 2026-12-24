@@ -12,6 +12,7 @@ export function useCommissionerFeed<Result>(
     | "/api/genesis/rulings"
     | "/api/genesis/home?weekly=1"
     | "/api/genesis/history"
+    | "/api/genesis/images"
     | "/api/genesis/stats"
     | "/api/genesis/gameday"
     | "/api/genesis/sportscenter"

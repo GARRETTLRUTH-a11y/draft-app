@@ -120,6 +120,7 @@ export function PlayerNav({
       "History",
       [
         ["Record books", "/history"],
+        ["ChatGPT Imaging", "/history/images"],
         ["Season Summary", "/history#season-summary"],
         ["CFB Hall of Fame", "/history#cfb-hall-of-fame"],
         ["Coach Graveyard", "/history#coach-graveyard"],

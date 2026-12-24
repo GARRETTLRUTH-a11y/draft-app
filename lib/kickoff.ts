@@ -35,7 +35,7 @@ export function senderConfirmation(
   return {
     author,
     proposer: source?.side ?? null,
-    // Only the other coach's click is a response for timing statistics.
+    // Only the other coach's confirmation is a response for timing statistics.
     votes: source && author && !time.choices ? { [source.side]: author } : {},
   };
 }
@@ -275,7 +275,7 @@ export function kickoffCard(g: Game) {
     pending
       ? p.votes.away || p.votes.home
         ? clean(p.votes.away ? g.homeTeam : g.awayTeam) +
-          ", tap **Confirm kickoff** or suggest another time."
+          ", tap **Confirm kickoff**, reply **sounds good** or **that works**, or suggest another time."
         : "Both coaches must confirm this time."
       : confirmed
         ? g.autoLockAtKickoff === false

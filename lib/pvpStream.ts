@@ -160,7 +160,10 @@ export async function scanStream(
     m.watch?.kickoffSince ?? Date.now(),
     Date.now() - 5 * 60000,
   );
-  if (discussion && !m.scheduledKickoffAt) {
+  const collect =
+    discussion &&
+    (!m.scheduledKickoffAt || m.kickoffProposal?.status === "pending");
+  if (collect) {
     const overlap = BigInt(Math.floor(floor) - 1420070400000) << BigInt(22);
     if (overlap < streamCursor) cursor = String(overlap);
   }
@@ -171,7 +174,7 @@ export async function scanStream(
     );
     if (!Array.isArray(messages)) throw Error("Cannot read thread");
     if (!messages.length) return null;
-    if (discussion && !m.scheduledKickoffAt)
+    if (discussion && collect)
       for (const msg of messages)
         if (
           snowflake(msg.id) &&

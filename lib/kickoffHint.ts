@@ -64,7 +64,7 @@ export function kickoffHint(messageId: string) {
     content: [
       "🏈 **What Time Works for Kickoff?**",
       "Send one specific time here, like **tonight at 8:30 PM ET**, **tomorrow at 9 PM CT** or **in 30 minutes**. You can also use **/schedule**.",
-      "I’ll post a kickoff card with your side confirmed. Your opponent just taps **Confirm kickoff**.",
+      "I’ll post a kickoff card with your side confirmed. Your opponent can reply **sounds good** or tap **Confirm kickoff**.",
     ].join("\n"),
     allowed_mentions: { parse: [] },
     flags: 4096,

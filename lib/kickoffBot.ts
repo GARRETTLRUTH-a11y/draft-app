@@ -1,3 +1,8 @@
+import {
+  replyCandidate,
+  kickoffAgreement,
+  addressesKickoff,
+} from "./kickoffReply";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GENESIS_ROLE_ID } from "./discordPvpThreads";
 import type { GenesisPickMatchup as Game, SeasonData } from "./season";
@@ -126,7 +131,8 @@ async function publish(db: SupabaseClient, thread: string, gameId: string) {
     await verifyThread(g);
     const existing = p.messageId ?? sent;
     if (existing && !snowflake(existing)) return false;
-    if (!existing && p.status !== "pending") return true;
+    if (!existing && p.status !== "pending" && p.status !== "confirmed")
+      return true;
     const response = await fetch(
       "https://discord.com/api/v10/channels/" +
         thread +
@@ -343,7 +349,12 @@ export async function pollKickoff(
     )
       await remindIfVague(db, g, guild, candidates, now);
   }
-  if (next !== g) {
+  // Process a specific counteroffer first, including when both messages
+  // arrived between ticks. Route the reply through the same vote as a click.
+  const reply = open ? replyCandidate(next, messages, now) : undefined;
+  const agreement =
+    reply?.author && kickoffAgreement(reply.content ?? "") ? reply : undefined;
+  if (next !== g || agreement) {
     const row = await readWagerRoom(db);
     const live = row && uniqueGame(row.season_data, g.threadId);
     if (
@@ -357,22 +368,43 @@ export async function pollKickoff(
       JSON.stringify(live.kickoffProposal) !== JSON.stringify(g.kickoffProposal)
     )
       return;
-    if (
-      next.kickoffProposal?.status === "pending" &&
-      !schedulable(row.season_data, live, Date.now())
-    )
-      return;
-    if (
-      !(await replace(
-        db,
-        row,
-        patchMatch(row.season_data, {
-          ...live,
-          kickoffProposal: next.kickoffProposal,
-        }),
-      ))
-    )
-      return;
+    const p = next.kickoffProposal;
+    const merged = { ...live, kickoffProposal: p };
+    let saved: Game = merged;
+    if (p?.status === "pending") {
+      if (
+        !schedulable(row.season_data, live, Date.now()) ||
+        live.watch?.stream ||
+        Date.parse(p.at) <= Date.now()
+      )
+        return;
+      if (agreement?.author) {
+        const user = agreement.author.id;
+        const side = await coachSide(db, row.season_data, live, guild, user);
+        if (side && side !== p.proposer && !p.votes[side]) {
+          const recent = await readDiscord(
+            "/channels/" + g.threadId + "/messages?limit=25",
+          );
+          if (
+            addressesKickoff(merged, agreement, recent) &&
+            schedulable(row.season_data, live, Date.now())
+          )
+            saved = vote(
+              merged,
+              "confirm",
+              user,
+              side,
+              p.id,
+              agreement.id,
+              Date.now(),
+            );
+        }
+      }
+    }
+    if (next !== g || saved !== merged) {
+      if (!(await replace(db, row, patchMatch(row.season_data, saved)))) return;
+      next = saved;
+    }
   }
   if (next.kickoffProposal?.dirty && !(await publish(db, g.threadId, g.id)))
     throw Error("Kickoff card pending");

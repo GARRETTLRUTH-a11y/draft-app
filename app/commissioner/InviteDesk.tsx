@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { JoinSettings } from "./JoinSettings";
 import { TeamEligibility } from "./TeamEligibility";
 import {
   describeLimits,
@@ -19,6 +20,7 @@ type Item = {
   expires: number;
   recipient: string;
   state: string;
+  reviewed: boolean;
   accepted?: { revision: number; at: number };
   name?: string;
   link?: string;
@@ -71,7 +73,16 @@ export function InviteDesk({
       .finally(() => {
         if (live) wait(false);
       });
+    function refreshReview() {
+      void call<Result>({ action: "list" }, account)
+        .then((result) => {
+          if (live) show(result);
+        })
+        .catch(() => {});
+    }
+    window.addEventListener("genesis-join-review", refreshReview);
     return () => {
+      window.removeEventListener("genesis-join-review", refreshReview);
       live = false;
     };
   }, [account]);
@@ -131,6 +142,7 @@ export function InviteDesk({
             Preview Onboarding →
           </button>
         </div>
+        <JoinSettings account={account} />
         {walk && (
           <OnboardingPreview
             account={account}
@@ -266,7 +278,13 @@ export function InviteDesk({
                 {i.name || i.recipient || "Private Link · " + i.id.slice(-6)}
                 {i.team ? " · " + i.team : ""}
               </strong>
-              <b className="ob-status">{i.state}</b>
+              <b className="ob-status">
+                {i.state === "Joined"
+                  ? i.reviewed
+                    ? "Joined · Reviewed"
+                    : "Joined · New"
+                  : i.state}
+              </b>
             </div>
             <p>
               {date(i.created)} · {describeLimits(i.cap, i.limits)}{" "}

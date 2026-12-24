@@ -1,4 +1,5 @@
 "use client";
+import type { GuideView } from "@/lib/joinGuide";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase, browserSession } from "@/lib/supabaseClient";
@@ -23,6 +24,8 @@ export type State = {
   | {
       step: "welcome";
       league: string;
+      guide: GuideView;
+      linked: boolean;
       method: "search" | "invite";
       team: string;
       stars: number;
@@ -205,10 +208,53 @@ function ContactCard({
 function Finish({
   data: d,
   finishPreview,
+  link,
+  busy,
+  reveal,
 }: {
   data: Extract<State, { step: "welcome" }>;
   finishPreview?: () => void;
+  busy: boolean;
+  link: () => void;
+  reveal?: () => Promise<string>;
 }) {
+  const [sampleLinked, simulate] = useState(false);
+  const [secret, setSecret] = useState(""),
+    [error, fail] = useState(""),
+    [working, wait] = useState(false);
+  const linked = d.linked || sampleLinked;
+  useEffect(() => {
+    if (!secret) return;
+    const hide = () => setSecret("");
+    const timer = setTimeout(hide, 30000);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [secret]);
+  async function toggle() {
+    if (secret) {
+      setSecret("");
+      return;
+    }
+    wait(true);
+    fail("");
+    try {
+      const value = finishPreview ? "Preview Only" : await reveal?.();
+      if (!value)
+        throw Error("The password changed. Refresh your welcome page.");
+      if (!document.hidden) setSecret(value);
+    } catch (e) {
+      fail(
+        e instanceof Error
+          ? e.message
+          : "Reopen your invite to refresh the instructions.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
   return (
     <>
       <div className="ob-pick">
@@ -217,63 +263,161 @@ function Finish({
           <h2>
             {d.team} · {d.stars} ★
           </h2>
-          <p>Welcome, {d.profile?.name}. Your website access is active.</p>
+          <p>
+            Welcome, {d.profile?.name}. Your website access is active and your
+            contact card is saved.
+          </p>
         </div>
       </div>
+      {(d.guide.description || d.instructions) && (
+        <div className="ob-note">
+          <b>From Your Commissioner</b>
+          {d.guide.description && (
+            <p className="ob-body" data-verbatim>
+              {d.guide.description}
+            </p>
+          )}
+          {d.instructions && (
+            <p className="ob-body" data-verbatim>
+              {d.instructions}
+            </p>
+          )}
+        </div>
+      )}
       <article>
-        <small>Console Setup</small>
+        <small>Step 1 · Discord</small>
+        <h2>{linked ? "✓ Discord Linked" : "Connect Your Discord"}</h2>
+        <p>
+          Use the same Discord account you used to sign in. Join the Genesis
+          server to schedule games and get advance updates.
+        </p>
+        <div className="ob-actions">
+          {d.guide.discordUrl &&
+            (finishPreview ? (
+              <button disabled>Join Genesis Discord</button>
+            ) : (
+              <a
+                className="ob-link"
+                href={d.guide.discordUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Join Genesis Discord ↗
+              </a>
+            ))}
+          {!linked && (
+            <button
+              type="button"
+              disabled={busy}
+              className="ob-try"
+              onClick={() => (finishPreview ? simulate(true) : link())}
+            >
+              Link Discord To Website
+            </button>
+          )}
+        </div>
+        {linked ? (
+          <p role="status">
+            The Genesis bot recognizes your account. You can use /rta in Discord
+            when you’re ready to advance.
+          </p>
+        ) : (
+          <p>
+            Link your account for bot commands. You can also run{" "}
+            <code>/link</code> in Genesis Discord, then open the private link
+            within 10 minutes while signed in.
+          </p>
+        )}
+      </article>
+      <article>
+        <small>
+          Step 2 · {d.profile?.platform === "PS" ? "PlayStation 5" : "Xbox"}
+        </small>
         <h2>Join The Online Dynasty</h2>
         <p>
-          Your school is reserved on Genesis. You still need to join in College
-          Football 27.
+          Open College Football 27 and go to Dynasty. Your team is reserved on
+          the website. You still need to join in the game.
         </p>
-        {d.instructions && (
-          <div className="ob-note">
-            <b>From Your Commissioner</b>
-            <p className="ob-body">{d.instructions}</p>
-          </div>
-        )}
-        <ol>
-          {d.method === "invite" ? (
+        <div className="ob-note">
+          <small>Dynasty Name</small>
+          <p>
+            <strong data-verbatim>{d.league}</strong>
+          </p>
+          <small>Your Team</small>
+          <p>
+            <strong>{d.team}</strong>
+          </p>
+          {d.guide.protected ? (
             <>
-              <li>
-                Watch for the commissioner’s in-game invitation to{" "}
-                <strong>{d.league}</strong>. They’ll use your EA ID{" "}
-                <strong>{d.profile?.dynastyName}</strong> or console ID{" "}
-                <strong>{d.profile?.tag}</strong>.
-              </li>
-              <li>
-                Open College Football 27 on{" "}
-                {d.profile?.platform === "PS" ? "PlayStation 5" : "Xbox"}, go to
-                Dynasty and accept the invitation for that league.
-              </li>
+              <button
+                type="button"
+                disabled={working || busy}
+                aria-expanded={!!secret}
+                onClick={toggle}
+              >
+                {secret ? "Hide" : "Show"} Dynasty Password
+              </button>
+              {secret && (
+                <>
+                  <p>
+                    <code
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        textTransform: "none",
+                        overflowWrap: "anywhere",
+                      }}
+                      data-verbatim
+                    >
+                      {secret}
+                    </code>
+                  </p>
+                  <p>
+                    Keep this password private. It hides automatically after 30
+                    seconds.
+                  </p>
+                </>
+              )}
+              {error && <p role="alert">{error}</p>}
             </>
           ) : (
-            <>
-              <li>
-                Open College Football 27 on{" "}
-                {d.profile?.platform === "PS" ? "PlayStation 5" : "Xbox"} and go
-                to Dynasty. Search for this online dynasty by its exact name.
-                <div className="ob-note">
-                  <strong data-verbatim>{d.league}</strong>
-                </div>
-              </li>
-              <li>
-                Request to join. Let the commissioner know you’ve submitted your
-                request and wait for approval.
-              </li>
-            </>
+            <p>If prompted for a password, ask the commissioner privately.</p>
+          )}
+        </div>
+        <ol>
+          {d.method === "invite" ? (
+            <li>
+              Accept the commissioner’s in-game invite for this dynasty. They’ll
+              use your EA ID{" "}
+              <strong data-verbatim>{d.profile?.dynastyName}</strong> or console
+              ID <strong data-verbatim>{d.profile?.tag}</strong>. Enter the
+              password if prompted.
+            </li>
+          ) : (
+            <li>
+              Search for the exact dynasty name above, enter the password if
+              prompted and request to join. Tell the commissioner when you’ve
+              submitted your request so they can approve it.
+            </li>
           )}
           <li>
             Choose <strong>{d.team}</strong> and create your coach according to
-            the rules. If the team is unavailable, stop and message the
+            the rules. If your team is unavailable, stop and message the
             commissioner.
           </li>
-          <li>
-            Confirm in Discord that you’re in. Check your first matchup and the
-            advance deadline on the League Desk.
-          </li>
         </ol>
+      </article>
+      <article>
+        <small>Step 3 · Game Week</small>
+        <h2>Get Ready For Your First Game</h2>
+        <p>
+          Confirm in Discord that you’re in. Check your matchup and advance
+          deadline on the League Desk. If you face another coach, use your PvP
+          thread to agree on a kickoff time and time zone.
+        </p>
+        <p>
+          Reopen your private invitation to return to this page while you hold
+          this team this season.
+        </p>
       </article>
       {finishPreview ? (
         <button className="ob-go" onClick={finishPreview}>
@@ -396,6 +540,14 @@ export function Welcome() {
       ready={ready}
       connect={connect}
       run={run}
+      reveal={async () =>
+        (
+          await call<{ password: string }>(
+            { action: "password", token: token.current },
+            account.current,
+          )
+        ).password
+      }
       edit={(value) => set(value)}
       scrollTop={() => window.scrollTo(0, 0)}
     />
@@ -413,6 +565,7 @@ export function PlayerSteps({
   run,
   edit,
   scrollTop,
+  reveal,
   finishPreview,
 }: {
   data?: State;
@@ -424,6 +577,7 @@ export function PlayerSteps({
   run: (action: string, body?: object) => void;
   edit: (value: State) => void;
   scrollTop: () => void;
+  reveal?: () => Promise<string>;
   finishPreview?: () => void;
 }) {
   const step = ["rules", "profile", "team", "welcome"].indexOf(
@@ -551,7 +705,14 @@ export function PlayerSteps({
         </>
       )}
       {data?.step === "welcome" && (
-        <Finish data={data} finishPreview={finishPreview} />
+        <Finish
+          key={data.guide.version}
+          data={data}
+          finishPreview={finishPreview}
+          busy={busy}
+          link={() => run("linkBot")}
+          reveal={reveal}
+        />
       )}
       {data && step < 3 && !finishPreview && (
         <footer>

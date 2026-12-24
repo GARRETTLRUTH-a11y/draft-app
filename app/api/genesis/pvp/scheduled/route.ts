@@ -1,3 +1,4 @@
+import { syncTitles } from "@/lib/pvpTitleSync";
 import { pollKickoff } from "@/lib/kickoffBot";
 import type { Message } from "@/lib/pvpStream";
 import { cpuMatch } from "@/lib/autopilot";
@@ -76,7 +77,11 @@ export async function GET(request: Request) {
         g.kickoffProposal?.status === "pending" ||
         g.kickoffProposal?.dirty),
   );
-  if (!games.length) return new Response(null, { status: 204 });
+  // Settled games leave the score watcher, but still need their Discord titles reconciled.
+  if (!games.length) {
+    await reconcileTitles(room);
+    return new Response(null, { status: 204 });
+  }
   let errors = 0,
     checked = 0,
     locks = 0,
@@ -159,6 +164,7 @@ export async function GET(request: Request) {
       console.warn("Genesis kickoff proposal deferred");
     }
   }
+  await reconcileTitles(next);
   const summary = {
     games: games.length,
     checked,
@@ -172,4 +178,11 @@ export async function GET(request: Request) {
     status: errors ? 503 : 200,
     headers: { "Cache-Control": "private, no-store" },
   });
+}
+
+// Title failures must not block wagers or repeat a final announcement.
+async function reconcileTitles(room: SeasonData) {
+  const result = await syncTitles(room).catch(() => null);
+  if (!result || result.verified || result.pending)
+    console.info("Genesis PvP titles", JSON.stringify(result));
 }

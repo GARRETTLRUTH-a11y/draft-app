@@ -43,6 +43,7 @@ export type Invite = {
   profile?: Contact;
   pending?: Receipt;
   joined?: Receipt;
+  reviewedAt?: number;
 };
 export type Claim = { user_id: string; player_name: string; role: string };
 const folder = "onboarding/" + genesisRoom + "/v1";

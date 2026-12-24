@@ -1,3 +1,4 @@
+import { botConnected, connectBot, guideStore } from "@/lib/joinGuide";
 import { walkthrough } from "@/lib/onboardingPreview";
 import { adminDB } from "@/lib/genesisStore";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -60,14 +61,21 @@ async function programs(
     league: feed.league.data.name,
   };
 }
-function welcome(i: Invite) {
+async function welcome(db: ReturnType<typeof adminDB>, i: Invite) {
+  const [{ view }, linked] = await Promise.all([
+    guideStore(db, i.owner),
+    botConnected(db, i.user!, i.discord!).catch(() => false),
+  ]);
+
   return reply({
     step: "welcome",
     year: i.year,
     profile: i.profile,
     team: i.joined!.team,
     stars: i.joined!.stars,
-    league: i.joined!.league,
+    league: view.name || i.joined!.league,
+    guide: view,
+    linked,
     instructions: i.instructions,
     method: i.method,
   });
@@ -88,7 +96,17 @@ export async function POST(request: Request) {
     if (!action || typeof action !== "string") return reply({}, 400);
     const db = adminDB();
     if (
-      ["list", "create", "revoke", "preview", "walkthrough"].includes(action)
+      [
+        "list",
+        "create",
+        "revoke",
+        "preview",
+        "walkthrough",
+        "guide",
+        "saveGuide",
+        "alerts",
+        "review",
+      ].includes(action)
     ) {
       const owner = await memberAccess(request);
       if (
@@ -98,6 +116,10 @@ export async function POST(request: Request) {
       )
         return reply({ error: "Commissioner access required." }, 403);
       const room = owner.data.season_data as SeasonData;
+      if (action === "guide" || action === "saveGuide") {
+        const store = await guideStore(db, owner.userId);
+        return reply(action === "guide" ? store.view : await store.save(input));
+      }
       // Preview requests return before the invitation ledger or any write path.
       if (action === "preview" || action === "walkthrough") {
         const { cap, method, instructions, limits } = inviteSettings({
@@ -108,22 +130,61 @@ export async function POST(request: Request) {
           const { schools, synced } = await programs(room, cap, limits);
           return reply({ schools, synced });
         }
-        return reply(
-          await walkthrough(
-            room,
-            { cap, method, instructions, limits },
-            input,
-            {
-              revision: () => latestRevision(db),
-              edition: (rev) => readEdition(db, rev),
-              claims: () => claimsFor(db),
-              programs: () => programs(room, cap, limits),
-            },
-          ),
+        const screen = await walkthrough(
+          room,
+          { cap, method, instructions, limits },
+          input,
+          {
+            revision: () => latestRevision(db),
+            edition: (rev) => readEdition(db, rev),
+            claims: () => claimsFor(db),
+            programs: () => programs(room, cap, limits),
+          },
         );
+        if (screen.step === "welcome" && "league" in screen) {
+          const { view } = await guideStore(db, owner.userId);
+          return reply({
+            ...screen,
+            league: view.name || screen.league,
+            guide: view,
+            linked: false,
+          });
+        }
+        return reply(screen);
       }
       const book = await openLedger(db);
+      if (action === "alerts") {
+        return reply({
+          alerts: book.invites
+            .filter(
+              (i) =>
+                i.owner === owner.userId &&
+                i.year === room.seasonYear &&
+                i.joined &&
+                !i.reviewedAt,
+            )
+            .map((i) => ({
+              id: i.id,
+              name: i.profile?.name,
+              team: i.joined!.team,
+              at: i.joined!.at,
+              method: i.method,
+              role: !!room.discordTeamRoleIds?.[i.joined!.team],
+            })),
+        });
+      }
       let notice = "";
+      if (action === "review") {
+        const item = book.invites.find(
+          (i) => i.id === input.id && i.owner === owner.userId && i.joined,
+        );
+        if (!item) throw new ReviewError("Refresh the invite tracker.");
+        if (!item.reviewedAt) {
+          item.reviewedAt = Date.now();
+          await book.save();
+        }
+        return reply({ reviewed: true });
+      }
       if (action === "create") {
         const item = createInvite(owner.userId, room.seasonYear, input);
         if (input.send === true && !item.recipient)
@@ -207,6 +268,7 @@ export async function POST(request: Request) {
               recipient: i.discord || i.recipient,
               state,
               accepted: i.accepted,
+              reviewed: !!i.reviewedAt,
               name: i.profile?.name,
               link:
                 active(i, room.seasonYear) && !i.pending
@@ -221,7 +283,9 @@ export async function POST(request: Request) {
       });
     }
     if (
-      !["view", "agree", "profile", "join"].includes(action) ||
+      !["view", "agree", "profile", "join", "password", "linkBot"].includes(
+        action,
+      ) ||
       typeof input.token !== "string" ||
       !/^[a-f0-9]{64}$/.test(input.token)
     )
@@ -259,7 +323,18 @@ export async function POST(request: Request) {
     if (receipt) {
       if (hasSeat(room, i, receipt) && hasClaim(claims, i)) {
         if (i.pending) await resolvePending(db, i, true);
-        return welcome({ ...i, joined: receipt });
+        if (
+          i.year !== room.seasonYear ||
+          i.user !== user.id ||
+          i.discord !== discord
+        )
+          throw new ReviewError("This onboarding period has ended.");
+        if (action === "password")
+          return reply({
+            password: (await guideStore(db, i.owner)).guide.password,
+          });
+        if (action === "linkBot") await connectBot(db, user, discord);
+        return await welcome(db, { ...i, joined: receipt });
       }
       if (
         i.pending &&
@@ -290,6 +365,8 @@ export async function POST(request: Request) {
       throw new ReviewError(
         "This account already has a seat or another invitation in progress.",
       );
+    if (action === "password" || action === "linkBot")
+      return reply({ error: "Finish joining the league first." }, 403);
     const revision = await latestRevision(db);
     const identity = user.identities?.find(
       (x) => x.provider === "discord",
@@ -365,7 +442,7 @@ export async function POST(request: Request) {
     i.pending = seat;
     await book.save();
     await admit(db, i, room, row.updated_at, next);
-    return welcome({ ...i, joined: seat });
+    return await welcome(db, { ...i, joined: seat });
   } catch (error) {
     return error instanceof ReviewError
       ? reply({ error: error.message }, 409)

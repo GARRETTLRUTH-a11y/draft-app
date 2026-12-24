@@ -69,6 +69,8 @@ export async function renameGenesisPvpThread(
 ) {
   const response = await discordApi(`/channels/${threadId}`, {
     method: "PATCH",
+    redirect: "error",
+    signal: AbortSignal.timeout(4000),
     body: JSON.stringify({ name: threadName.slice(0, 100) }),
   });
 

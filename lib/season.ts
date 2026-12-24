@@ -85,6 +85,7 @@ export type GenesisPick = {
 };
 
 export type GenesisPickMatchup = {
+  threadPlan?: "normal" | "sim" | "force";
   ruling?: import("./rulings").Ruling;
   previousRulings?: import("./rulings").Ruling[];
   cpuOnly?: boolean;

@@ -1,4 +1,6 @@
 "use client";
+import { JoinAlerts } from "./JoinSettings";
+import { PvpStatus } from "./PvpStatus";
 import { InviteDesk } from "./InviteDesk";
 import "../onboarding/onboarding.css";
 import { Operations } from "./Operations";
@@ -128,12 +130,14 @@ export function OwnerWeek() {
         <a className="ob-invite" href="#onboarding" aria-current={mode === "onboarding" ? "page" : undefined}>
           <span aria-hidden="true">＋</span> Invite New Player
         </a>
+        <JoinAlerts key={account} account={account} />
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
           {[
             "Weekly tools",
             "Operations",
             "War Room",
             "Inbox",
+            "PvP Status",
             "Rulings",
             "RTA",
             "Coaches",
@@ -145,6 +149,7 @@ export function OwnerWeek() {
               "operations",
               "war-room",
               "inbox",
+              "pvp-status",
               "rulings",
               "rta",
               "coaches",
@@ -178,6 +183,7 @@ export function OwnerWeek() {
           <WarRoom key={account} account={account} />
         )}
         {mode === "inbox" && <Inbox desk={desk} />}
+        {mode === "pvp-status" && <PvpStatus key={account} account={account} />}
         {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
         {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
         {visitedRules && (

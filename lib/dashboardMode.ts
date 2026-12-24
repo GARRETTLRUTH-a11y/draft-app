@@ -1,6 +1,6 @@
 // UI preference only. Every sensitive view and action still verifies ownership.
 const key = "genesis:dashboard:v1";
-const tabs = ["weekly", "operations", "onboarding", "war-room", "inbox", "rulings", "coaches", "rta", "rules", "draft"];
+const tabs = ["weekly", "operations", "onboarding", "pvp-status", "war-room", "inbox", "rulings", "coaches", "rta", "rules", "draft"];
 export function modeTab(value: string) {
   return tabs.includes(value) ? value : "weekly";
 }

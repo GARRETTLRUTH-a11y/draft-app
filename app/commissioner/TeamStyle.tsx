@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 type Failure = { id: string; message: string };
 type Review = {
+  counts: { name: string; count: number }[];
   gaps: string[];
   staff: string[];
   total: number;
@@ -62,8 +63,8 @@ export function TeamStyle() {
             !apply
               ? "Review complete. No changes made."
               : next.verified === next.total
-                ? "All team roles verified in Discord."
-                : "Update finished. Review remaining roles below. Permission changes pause on a Discord refusal.",
+                ? "All selected changes verified in Discord."
+                : "Update finished. Review the remaining permissions below.",
           );
           return;
         }
@@ -110,15 +111,25 @@ export function TeamStyle() {
             {data.extras} roles have extra permissions. Remove Mention Everyone,
             Create Expressions and Create Events for the selected teams.
           </p>
+          <p>
+            {data.counts.map((c) => c.name + " · " + c.count).join("  /  ")}
+          </p>
           {!!data.gaps.length && !!data.extras && (
             <p>
-              RTA Tool lacks {data.gaps.join(", ")}. Discord may require a
-              server admin to clear these permissions. Artwork is applied
-              separately.
+              RTA Tool lacks {data.gaps.join(", ")}. Only permissions the bot
+              holds can be cleared automatically. Review again after changing
+              Discord permissions.
             </p>
           )}
           {!!data.staff.length && (
-            <p>Extra staff permissions · {data.staff.join(" • ")}</p>
+            <details>
+              <summary>
+                School Roles With Staff Powers ({data.staff.length})
+              </summary>
+              {data.staff.map((s) => (
+                <p key={s}>{s}</p>
+              ))}
+            </details>
           )}
           {mode === "staff" && (
             <p>

@@ -4,6 +4,8 @@ import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { loadDirectory } from "@/lib/roleSync";
 import { lookup, type Role, roleSchool } from "@/lib/teamRoles";
 import {
+  authorizedStyle,
+  cleanupCounts,
   botGaps,
   inspectStyle,
   patchStyle,
@@ -69,15 +71,22 @@ export async function POST(req: Request) {
             Number(techTeams.includes(a.school)) ||
           a.school.localeCompare(b.school),
       );
-    const ready = rows.filter(
-      (r) => !r.blocked.length && !r.done && !body.skip.includes(r.role.id),
-    );
+    const ready = rows
+      .map(authorizedStyle)
+      .filter(
+        (r) =>
+          !r.blocked.length &&
+          !r.done &&
+          (!r.iconOk || !r.displayOk || r.patch.permissions !== undefined) &&
+          !body.skip.includes(r.role.id),
+      );
     const checks = [...new Set(rows.map((r) => r.school))].map((school) => ({
       school,
       ...lookup(room, school, d),
     }));
     const artwork = ready.filter((r) => !r.iconOk || !r.displayOk);
     const report = {
+      counts: cleanupCounts(rows),
       gaps: botGaps(d),
       staff: rows
         .filter((r) => r.staffFlags.length && !r.blocked.length)
@@ -109,7 +118,7 @@ export async function POST(req: Request) {
     if (state.until > Date.now())
       return reply({ ...report, wait: state.until - Date.now() });
     const batch = (artwork.length ? artwork : ready).slice(0, 10);
-    if (!(await iconSupport(d.guild)))
+    if (artwork.length && !(await iconSupport(d.guild)))
       return reply({ error: "Discord role icons are unavailable." }, 409);
     // Reserve one batch and retain its original Discord fields before any write.
     if (
@@ -145,8 +154,10 @@ export async function POST(req: Request) {
           if (result.error.includes("403") && !artwork.length) {
             for (const other of ready)
               if (
-                (BigInt(row.missingBits) & BigInt(other.missingBits)) !==
-                  BigInt(0) &&
+                (BigInt(row.role.permissions) ^
+                  BigInt(row.patch.permissions!)) ===
+                  (BigInt(other.role.permissions) ^
+                    BigInt(other.patch.permissions!)) &&
                 other.role.id !== row.role.id &&
                 other.patch.permissions !== undefined &&
                 !failed.some((f) => f.id === other.role.id)

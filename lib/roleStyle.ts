@@ -109,10 +109,39 @@ export function inspectStyle(
   };
 }
 export type StyleRow = NonNullable<ReturnType<typeof inspectStyle>>;
+// Keep every bit outside the bot's own permission set unchanged. A role
+// remains protected by lookup until all unsafe grants are actually gone.
+export function authorizedStyle(row: StyleRow) {
+  const requested = row.patch.permissions;
+  if (requested === undefined || row.missingBits === "0") return row;
+  const permissions = String(BigInt(requested) | BigInt(row.missingBits));
+  return {
+    ...row,
+    patch: {
+      ...row.patch,
+      permissions:
+        permissions === row.role.permissions ? undefined : permissions,
+    },
+  };
+}
+export function cleanupCounts(rows: StyleRow[]) {
+  return [17, 43, 44].map((bit) => ({
+    name: elevated[bit],
+    count: rows.filter(
+      ({ role }) =>
+        /^\d+$/.test(role.permissions) &&
+        (BigInt(role.permissions) & mask([bit])) !== BigInt(0),
+    ).length,
+  }));
+}
 export async function patchStyle(guild: string, row: StyleRow, icon?: string) {
   if (
     row.blocked.length ||
     row.done ||
+    (row.iconOk &&
+      row.displayOk &&
+      (row.patch.permissions === undefined ||
+        row.patch.permissions !== authorizedStyle(row).patch.permissions)) ||
     !validId(guild) ||
     !validId(row.role.id) ||
     (!icon && !row.iconOk)

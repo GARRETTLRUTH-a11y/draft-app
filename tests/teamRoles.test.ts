@@ -341,7 +341,7 @@ test("member checker pauses for Discord limits and retries the same coach", asyn
   assert.ok(waits[0] >= 2000 && waits[1] >= 3000);
 });
 
-import { inspectStyle, patchStyle } from "../lib/roleStyle";
+import { authorizedStyle, inspectStyle, patchStyle } from "../lib/roleStyle";
 test("school style changes use exact college roles and preserve unrelated flags", () => {
   const extras = 2 ** 17 + 2 ** 43 + 2 ** 44;
   for (const name of ["Georgia Tech", "Virginia Tech", "Baylor"]) {
@@ -445,7 +445,38 @@ test("artwork, ordinary cleanup and legacy staff cleanup are independent", async
   });
   const first = await patchStyle(guild, remove, "test");
   assert.ok(first.receipt);
-  const second = inspectStyle(saved, d, true, first.receipt, true)!;
+  const second = inspectStyle(
+    saved,
+    { ...d, botPermissions: "8" },
+    true,
+    first.receipt,
+    true,
+  )!;
   assert.ok((await patchStyle(guild, second)).receipt);
   assert.equal(n, 2);
+});
+
+test("only clear available permissions and keep inaccessible flags protected", async () => {
+  const bits = 2 ** 17 + 2 ** 43 + 2 ** 44 + 1024;
+  const server = { ...d, botPermissions: String(2 ** 17 + 2 ** 28) };
+  const r = {
+    ...role("Virginia Tech", 2, String(bits)),
+    colors: schoolRole("Virginia Tech").colors,
+    icon: "logo",
+    hoist: false,
+    mentionable: true,
+  };
+  const receipt = { school: r.name, icon: "logo" };
+  const row = inspectStyle(r, server, true, receipt)!;
+  await assert.rejects(patchStyle(guild, row));
+  const approved = authorizedStyle(row);
+  assert.equal(approved.patch.permissions, String(bits - 2 ** 17));
+  const next = { ...r, permissions: approved.patch.permissions! };
+  assert.equal(
+    lookup({}, r.name, { ...server, roles: [next] }).issue,
+    "protected",
+  );
+  const pending = inspectStyle(next, server, true, receipt)!;
+  assert.equal(authorizedStyle(pending).patch.permissions, undefined);
+  assert.equal(pending.done, false);
 });

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { refreshBoard, gameState } from "@/lib/readyNotice";
 import { deadline } from "@/lib/rtaActions";
 import { audit } from "@/lib/opsJournal";
 import { createClient } from "@supabase/supabase-js";
@@ -54,6 +56,7 @@ export async function POST(req: Request) {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
     let ready: number[] | undefined;
+    let syncTime = 0;
     if (input.action === "status") {
       const league = Number(process.env.GENESIS_LEAGUE_ID);
       try {
@@ -63,8 +66,10 @@ export async function POST(req: Request) {
           true,
         );
         const week = weeklyBundle(room, snapshot, league);
-        if (week?.stage === room.currentWeek && week.year === room.seasonYear)
+        if (week?.stage === room.currentWeek && week.year === room.seasonYear) {
           ready = week.gameReady;
+          syncTime = Date.parse(week.syncedAt);
+        }
       } catch {
         /* Require explicit consent before falling back to website check-ins. */
       }
@@ -85,7 +90,22 @@ export async function POST(req: Request) {
       !(await replace(db, { season_data: room, updated_at: version }, next))
     )
       return conflict();
-    const sent = await sendDiscordMessage(post).catch(() => ({ ok: false }));
+    const board = input.action === "change" || input.action === "status";
+    const sent = board
+      ? {
+          ok: ["posted", "already"].includes(
+            await refreshBoard(db, next || room, {
+              create: true,
+              game: ready ? gameState(room, ready, syncTime) : undefined,
+              roomOnly: input.action === "status" && !ready,
+            }),
+          ),
+        }
+      : await sendDiscordMessage(post).catch(() => ({ ok: false }));
+    if (next && !board)
+      after(async () => {
+        await refreshBoard(db, next);
+      });
     await audit(
       next || room,
       "RTA · " +
@@ -109,7 +129,9 @@ export async function POST(req: Request) {
     return reply({
       saved: !!next,
       posted: sent.ok,
-      summary: post.embeds[0]?.title ?? "Next advance · " + deadline(next || room),
+      summary: board
+        ? "RTA board · " + deadline(next || room)
+        : (post.embeds[0]?.title ?? "Next advance · " + deadline(next || room)),
       roomOnly: input.action === "status" && !ready,
     });
   } catch (e) {

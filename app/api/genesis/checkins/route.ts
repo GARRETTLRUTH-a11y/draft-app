@@ -44,10 +44,7 @@ async function board(request: Request, write: boolean) {
     );
     const saved = await saveSeason(db, owner.id, next, undefined, version);
     if (!saved.data?.length || saved.error) return conflict();
-    const notice =
-      edit.field === "ready" && edit.enabled
-        ? await postReady(db, next, edit.player)
-        : undefined;
+    const notice = await postReady(db, next, edit.player);
     await audit(
       next,
       edit.team +

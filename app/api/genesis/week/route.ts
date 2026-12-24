@@ -1,3 +1,5 @@
+import { sweepReady } from "@/lib/readyNotice";
+import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
 import { after } from "next/server";
 import { retryWarWeek } from "@/lib/warWeekly";
@@ -224,6 +226,10 @@ async function prepare(
   } else if (save && !state) {
     try {
       const trigger = await publishWeek(plan, input.revision, save);
+      if (plan.data.check.include)
+        after(async () => {
+          await sweepReady(adminDB(), plan.target, snap, league);
+        });
       if (trigger) after(() => archivePending(undefined, trigger));
     } catch (e) {
       if (e instanceof ReviewError) throw e;

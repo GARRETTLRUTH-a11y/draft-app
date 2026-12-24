@@ -14,7 +14,7 @@ import { leagueOrigin } from "@/lib/leagueShare";
 import { createHash } from "node:crypto";
 import { buildWeeklyPreview } from "./weeklyPreview";
 import { buildBook } from "./bookSnapshot";
-import { buildDiscordMessage } from "./discordMessages";
+import { boardMessage } from "./rtaBoard";
 import { GENESIS_ROLE_ID } from "./discordPvpThreads";
 import { applyReview, ReviewError, teamKey } from "./dynasty";
 import {
@@ -23,7 +23,6 @@ import {
   withGenesisAwayLine,
 } from "./genesisLines";
 import { signedAwayLine } from "./genesisPicks";
-import { genesisRoom } from "./genesisRelease";
 import { overlay, sameMatch, startWeek, type Patch } from "./roomPreview";
 import {
   formatAdvanceWindow,
@@ -249,16 +248,13 @@ export function prepareWeek({
     schedule: false,
   });
   const book = buildBook(effective, snap, league, now);
-  const message = buildDiscordMessage({
-    type: "nudge",
-    seasonId: genesisRoom,
-    periodHeading: heading,
-    plannedAdvanceTime:
-      needsPlan && !window
-        ? "Choose an advance time or message above"
-        : formatAdvanceWindow(target.advanceWindow),
-    pingEveryone: false,
-  })!;
+  const message = boardMessage(
+    effective,
+    review.rows.filter((r) => r.eaReady && !r.autoPilot).map((r) => r.id),
+    needsPlan && !window
+      ? "Choose an advance time or message above"
+      : undefined,
+  );
   let recap: RecapCard | null = null;
   const nextWeek = d.ahead === 1 && stage > 1;
   const coverage = !patch && sendPrompt && options.coverage !== false;

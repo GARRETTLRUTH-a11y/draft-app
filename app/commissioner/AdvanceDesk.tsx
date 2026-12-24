@@ -101,7 +101,7 @@ function ChangePlan({
           className="ad-approve"
           disabled={busy || !confirmed || !result.window}
         >
-          Save &amp; post to Discord
+          Save &amp; Update Board
         </button>
         <button type="button" disabled={busy} onClick={() => show(false)}>
           Cancel
@@ -305,8 +305,8 @@ export function AdvanceDesk({
       </div>
       <h2>Advance &amp; Discord</h2>
       <p>
-        Check-ins and timing updates go to #advance-time. Changing the time here
-        also posts the update.
+        Changing the advance time updates the weekly board in place. Repost
+        Advance Time sends a separate reminder.
       </p>
       <div className="ad-grid">
         <article>
@@ -315,7 +315,7 @@ export function AdvanceDesk({
           <small>
             {feed
               ? "Website, Discord and game check-ins"
-              : "Website and Discord only · Checking game sync when you post"}
+              : "Website and Discord only · Checking game sync when you refresh"}
           </small>
           <small>
             {summary.ready.length} checked in · {summary.away.length} away ·{" "}
@@ -327,13 +327,13 @@ export function AdvanceDesk({
             onClick={() => {
               if (
                 window.confirm(
-                  "Post the full team status and advance time to Discord? Genesis will check the current in-game status before posting.",
+                  "Refresh the weekly board in #advance-time? Genesis will check in-game status and create a board only if none exists.",
                 )
               )
                 void run({ action: "status" });
             }}
           >
-            Post RTA status to Discord
+            Refresh Discord Board
           </button>
         </article>
         <article>

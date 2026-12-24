@@ -1,173 +1,221 @@
-import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cpuAt } from "./autopilot";
-import { teamKey } from "./dynasty";
+import { weeklyRelease } from "./genesisRelease";
+import { latest } from "./genesisStore";
+import { updateStore } from "./opsJournal";
+import { leagueServer } from "./leagueGuild";
+import { discoverWeekChannels } from "./discordWeekChannels";
+import { readWagerRoom } from "./wagerStore";
 import { weeklyBundle } from "./memberWeek";
-import { buildDiscordMessage } from "./discordMessages";
-import { sendDiscordMessage } from "./discordSend";
-import { readyPlayerIdsForWeek, type SeasonData } from "./season";
+import {
+  boardMessage,
+  boardKey,
+  selectBoard,
+  type BoardPost,
+} from "./rtaBoard";
+import type { SeasonData } from "./season";
 
-const bucket = "genesis-rta-notices";
-const options = {
-  contentType: "application/json",
-  upsert: false,
-  cacheControl: "0",
-};
 type Snapshot = Parameters<typeof weeklyBundle>[1];
 type Result = "posted" | "pending" | "already" | "skipped";
-const period = (room: SeasonData) =>
-  "week-" + room.seasonYear + "-" + room.currentWeek;
+type GameState = { at: number; teams: [number, string][] };
+type RecordState = { message?: string; game?: GameState };
+const valid = (id?: string): id is string =>
+  !!id && /^[1-9]\d{15,20}$/.test(id);
 
-function candidates(room: SeasonData, inGame: number[]) {
-  const week = room.currentWeek;
-  const saved = new Set(readyPlayerIdsForWeek(room, week));
-  return room.players.flatMap((p) => {
-    if (!p.team || !teamKey(p.team) || cpuAt(room, p.team, week)) return [];
-    if (!saved.has(p.id) && !inGame.includes(p.id)) return [];
-    const source = saved.has(p.id)
-      ? (room.readySourcesByWeek?.[week]?.[p.id] ?? "League")
-      : "In game";
-    const nonce = createHash("sha256")
-      .update("genesis-rta:" + period(room) + ":" + teamKey(p.team))
-      .digest("hex")
-      .slice(0, 24);
-    return [{ player: p, source, nonce }];
-  });
-}
-
-async function baseline(db: SupabaseClient) {
-  const { data, error } = await db.storage.from(bucket).download("start.json");
-  if (error || !data) throw Error("No RTA baseline");
-  const ids: unknown = JSON.parse(await data.text());
-  if (
-    !Array.isArray(ids) ||
-    !ids.every((s) => typeof s === "string" && /^[a-f0-9]{24}$/.test(s))
-  )
-    throw Error("Invalid RTA baseline");
-  return ids as string[];
-}
-
-// Production build only. Cover existing room AND console check-ins once,
-// so switching this on never turns an old slate into a batch announcement.
-export async function seedReadyNotices(
-  db: SupabaseClient,
+export function gameState(
   room: SeasonData,
-  snap: Snapshot | undefined,
-  league: number,
-) {
-  const store = db.storage;
-  if (!(await store.getBucket(bucket)).data) {
-    await store.createBucket(bucket, {
-      public: false,
-      allowedMimeTypes: ["application/json"],
-      fileSizeLimit: 16384,
-    });
-  }
-  if ((await store.getBucket(bucket)).data?.public !== false)
-    throw Error("Cannot verify private RTA storage");
-  const files = store.from(bucket);
-  const list = await files.list("", { search: "start.json" });
-  if (list.error || !list.data) throw Error("Cannot verify RTA startup");
-  if (!list.data.some((x) => x.name === "start.json")) {
-    const week = snap && weeklyBundle(room, snap, league);
-    if (
-      !week ||
-      week.year !== room.seasonYear ||
-      week.stage !== room.currentWeek
+  ready: number[],
+  at: number,
+): GameState {
+  return {
+    at,
+    teams: room.players
+      .filter((p) => p.team && ready.includes(p.id))
+      .map((p) => [p.id, p.team!]),
+  };
+}
+export function inGame(room: SeasonData, snap?: GameState, now = Date.now()) {
+  if (!snap || now - snap.at > 3600000) return undefined;
+  return room.players
+    .filter((p) =>
+      snap.teams.some(([id, team]) => id === p.id && team === p.team),
     )
-      throw Error("Wait for an aligned Dynasty sync to start RTA notices");
-    const seed = candidates(room, week.gameReady).map((c) => c.nonce);
-    await files.upload(
-      "start.json",
-      Buffer.from(JSON.stringify(seed)),
-      options,
-    );
-  }
-  return (await baseline(db)).length;
+    .map((p) => p.id);
 }
 
-type Candidate = ReturnType<typeof candidates>[number];
-async function deliver(
+function discord(channel: string, token: string, request = fetch) {
+  return async (method: string, suffix: string, body?: object) => {
+    const r = await request(
+      "https://discord.com/api/v10/channels/" + channel + "/messages" + suffix,
+      {
+        method,
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(4500),
+        headers: {
+          Authorization: "Bot " + token,
+          "Content-Type": "application/json",
+        },
+        body: body && JSON.stringify(body),
+      },
+    );
+    if (!r.ok)
+      throw Error("Discord board " + method + " failed (" + r.status + ")");
+    return r.json();
+  };
+}
+
+type Delivery = {
+  app: string;
+  channel: string;
+  token: string;
+  message?: string;
+  allowCreate?: boolean;
+  ready?: number[];
+};
+// A periodic sync may only edit this week's own bot message. Never turn a
+// read failure into a POST. Only explicit commissioner actions can create.
+export async function deliverBoard(
+  room: SeasonData,
+  options: Delivery,
+  request = fetch,
+) {
+  const { app, channel, message, token, allowCreate, ready } = options;
+  if (!valid(app) || !valid(channel) || !token || (message && !valid(message)))
+    throw Error("Board settings");
+  const api = discord(channel, token, request);
+  let messages: BoardPost[];
+  if (message) {
+    try {
+      messages = [await api("GET", "/" + message)];
+      if (
+        messages[0]?.id !== message ||
+        !selectBoard(messages, room, app, channel)
+      )
+        throw Error("Unexpected weekly board");
+    } catch (e) {
+      if (!(e instanceof Error && e.message.endsWith("(404)"))) throw e;
+      messages = await api("GET", "?limit=100");
+    }
+  } else messages = await api("GET", "?limit=100");
+  const prior = selectBoard(messages, room, app, channel);
+  if (!prior && !allowCreate) return { status: "skipped" as const };
+  const payload = boardMessage(room, ready);
+  if (prior && prior.content === payload.content && !prior.embeds?.length)
+    return { status: "already" as const, id: prior.id };
+  const result: BoardPost = prior
+    ? await api("PATCH", "/" + prior.id, {
+        content: payload.content,
+        embeds: [],
+        components: payload.components,
+        allowed_mentions: payload.allowed_mentions,
+      })
+    : await api("POST", "", payload);
+  if (
+    !valid(result.id) ||
+    result.channel_id !== channel ||
+    result.author?.id !== app ||
+    (prior && prior.id !== result.id) ||
+    result.content !== payload.content ||
+    result.embeds?.length
+  )
+    throw Error("Discord board unconfirmed");
+  return { status: "posted" as const, id: result.id };
+}
+
+export async function refreshBoard(
   db: SupabaseClient,
   room: SeasonData,
-  rows: Candidate[],
-  send: typeof sendDiscordMessage,
+  options: { game?: GameState; roomOnly?: boolean; create?: boolean } = {},
 ): Promise<Result> {
-  if (!rows.length) return "skipped";
-  const files = db.storage.from(bucket);
-  const folder = period(room);
-  const [seed, entries] = await Promise.all([
-    baseline(db),
-    files.list(folder, { limit: 200 }),
-  ]);
-  if (entries.error || !entries.data || entries.data.length >= 200)
-    throw Error("Cannot verify RTA receipts");
-  const done = new Set([
-    ...seed,
-    ...entries.data.map((e) => e.name.replace(/\.json$/, "")),
-  ]);
-  let count = 0;
-  for (const { player, source, nonce } of rows) {
-    if (done.has(nonce)) continue;
-    const message = buildDiscordMessage({
-      type: "ready",
-      seasonTitle: room.seasonTitle + " · " + source,
-      playerName: player.name,
-      team: player.team,
-      week: room.currentWeek,
-      period: room.periodLabel || undefined,
-    });
-    if (!message) continue;
-    // Discord enforces the same nonce for racing requests. The durable receipt
-    // covers retries outside Discord's short deduplication window.
-    const sent = await send({ ...message, nonce, enforce_nonce: true });
-    if (!sent.ok) return "pending";
-    const path = folder + "/" + nonce + ".json";
-    const receipt = Buffer.from(
-      JSON.stringify({ at: new Date().toISOString(), source }),
-    );
-    const result = await files.upload(path, receipt, options);
-    if (result.error) {
-      const retry = await files.upload(path, receipt, {
-        ...options,
-        upsert: true,
+  if (!weeklyRelease()) return "skipped";
+  try {
+    const app = process.env.DISCORD_APPLICATION_ID?.trim(),
+      channel = process.env.DISCORD_CHANNEL_ID?.trim(),
+      token = process.env.DISCORD_BOT_TOKEN?.trim();
+    if (!valid(app) || !valid(channel) || !token)
+      throw Error("Missing Discord settings");
+    const guild = await leagueServer();
+    if (
+      !guild ||
+      (await discoverWeekChannels(guild, token)).advance !== channel
+    )
+      throw Error("Unverified advance channel");
+    const path = "rta-board/" + channel + "/" + boardKey(room);
+    const game = options.game;
+    if (game)
+      await updateStore<RecordState>(db, path, (old) =>
+        old?.game && old.game.at >= game.at ? null : { ...old, game },
+      );
+    // Fetch the current roster after resolving the channel. If two coaches
+    // check in together, reconcile once more after the edit before returning.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const [row, record] = await Promise.all([
+        readWagerRoom(db),
+        latest<RecordState>(db, path),
+      ]);
+      if (!row || boardKey(row.season_data) !== boardKey(room))
+        return "skipped";
+      const state = record.value;
+      const result = await deliverBoard(row.season_data, {
+        app,
+        channel,
+        token,
+        message: state?.message,
+        allowCreate: options.create,
+        ready: options.roomOnly
+          ? undefined
+          : inGame(row.season_data, state?.game),
       });
-      if (retry.error) throw Error("Could not persist RTA receipt");
+      if (!result.id) return result.status;
+      if (result.id !== state?.message)
+        await updateStore<RecordState>(db, path, (old) => ({
+          ...old,
+          message: result.id,
+        }));
+      if (result.status === "already") return "already";
+      const [current, updated] = await Promise.all([
+        readWagerRoom(db),
+        latest<RecordState>(db, path),
+      ]);
+      if (
+        current?.updated_at === row.updated_at &&
+        updated.value?.game?.at === state?.game?.at
+      ) {
+        console.info(
+          "Genesis RTA board updated in #advance-time",
+          boardKey(room),
+        );
+        return "posted";
+      }
     }
-    done.add(nonce);
-    if (++count === 5) break;
+  } catch (e) {
+    console.warn(
+      "Genesis RTA board refresh deferred",
+      e instanceof Error &&
+        /^Discord board (PATCH|GET|POST) failed \(\d+\)$/.test(e.message)
+        ? e.message
+        : "",
+    );
   }
-  return count ? "posted" : "already";
+  return "pending";
 }
 
 export async function postReady(
   db: SupabaseClient,
   room: SeasonData,
   id: number,
-  send = sendDiscordMessage,
 ): Promise<Result> {
-  try {
-    return await deliver(
-      db,
-      room,
-      candidates(room, []).filter((c) => c.player.id === id),
-      send,
-    );
-  } catch {
-    return "pending";
-  }
+  if (!room.players.some((p) => p.id === id)) return "skipped";
+  return refreshBoard(db, room);
 }
 
-// A failed Discord call never rolls back a check-in. Revisit only teams
-// still ready in the active week, including verified EA-only check-ins.
 export async function sweepReady(
   db: SupabaseClient,
   room: SeasonData,
   snap: Snapshot | undefined,
   league: number,
-  send = sendDiscordMessage,
 ): Promise<Result> {
-  let ids: number[] = [];
+  let game: GameState | undefined;
   try {
     const week = snap && weeklyBundle(room, snap, league);
     if (
@@ -175,13 +223,9 @@ export async function sweepReady(
       week.year === room.seasonYear &&
       week.stage === room.currentWeek
     )
-      ids = week.gameReady;
+      game = gameState(room, week.gameReady, Date.parse(week.syncedAt));
   } catch {
-    /* A week transition must not suppress saved room check-ins. */
+    /* Retain the last aligned same-week snapshot during a brief outage. */
   }
-  try {
-    return await deliver(db, room, candidates(room, ids), send);
-  } catch {
-    return "pending";
-  }
+  return refreshBoard(db, room, { game });
 }

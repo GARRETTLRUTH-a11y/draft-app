@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { boardMessage, selectBoard, type BoardPost } from "../lib/rtaBoard";
+import { deliverBoard, gameState, inGame } from "../lib/readyNotice";
+import { rtaPost } from "../lib/rtaPosts";
+import { matchPrompt } from "../lib/rtaPrompt";
+import { genesisRoom } from "../lib/genesisRelease";
+import type { SeasonData } from "../lib/season";
+const app = "123456789012345678",
+  channel = "223456789012345678",
+  id = "323456789012345678";
+const opts = { app, channel, token: "fake", ready: [1, 14, 20] };
+const legacy: BoardPost = {
+  id,
+  channel_id: channel,
+  author: { id: app },
+  content: "",
+  embeds: [{ title: "Week 4 2029 · RTA update · 5 left" }],
+  components: [{ components: [{ custom_id: "ready:" + genesisRoom }] }],
+};
+function room() {
+  return {
+    seasonYear: 2029,
+    currentWeek: 5,
+    periodLabel: "Week 4",
+    readyPlayerIdsByWeek: { 5: Array.from({ length: 13 }, (_, i) => i + 1) },
+    extensionRequests: [],
+    players: Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1,
+      name: ["Garrett"][i] || "Coach " + (i + 1),
+      team: i === 19 ? "Houston" : i === 0 ? "Baylor" : "School " + (i + 1),
+    })),
+    cpuTerms: [{ season: 2029, from: 5, team: "Houston" }],
+    advanceWindow: {
+      startsAt: "2026-12-25T00:00:00.000Z",
+      exactAt: "2026-12-25T03:00:00.000Z",
+    },
+  } as unknown as SeasonData;
+}
+test("One spaced roster with two sources, a prominent advance window and no CPU in the count", () => {
+  const r = room(),
+    b = boardMessage(r, opts.ready);
+  assert.deepEqual(b.embeds, []);
+  assert.deepEqual(b.allowed_mentions, { parse: [] });
+  assert.equal(b.flags, 4096);
+  assert.equal(
+    b.content.match(/⏰ Next Advance · <t:\d+:f> – <t:\d+:f>/g)?.length,
+    2,
+  );
+  assert.match(b.content, /14 of 19 ready · 5 waiting/);
+  assert.match(b.content, /🟢 \*\*Garrett\*\* · Baylor/);
+  assert.match(b.content, /🔴 \*\*Coach 16\*\*/);
+  assert.match(b.content, /⚪ \*\*Coach 20\*\* · Houston/);
+  assert.equal(b.content.match(/🟢/gu)?.length, 14);
+  assert.ok(b.content.includes("\n\n### Ready · 14\n"));
+  assert.deepEqual(rtaPost(r, "status", undefined, opts.ready), b);
+  const timestamp = "2026-12-24T10:00:00Z";
+  assert.deepEqual(
+    matchPrompt([{ ...legacy, content: b.content, timestamp }], app, r),
+    { postedAt: timestamp },
+  );
+});
+test("Away, unresponsive and custom plans remain clear, names cannot ping, and long rosters fit", () => {
+  const r = room();
+  r.players[14].onVacation = true;
+  r.players[15].noResponse24h = true;
+  r.advanceWindow!.customText = "After the game @everyone";
+  r.players[16].name = "a**\n<@12345>";
+  const b = boardMessage(r);
+  assert.match(b.content, /🔵 \*\*Coach 15/);
+  assert.match(b.content, /No Response 24h\+ · 1\n🔴/);
+  assert.match(b.content, /Next Advance · After the game/);
+  assert.doesNotMatch(b.content, /@|<t:/);
+  for (const p of r.players) {
+    p.name = "Very long coach".repeat(4);
+    p.team = "Very long team".repeat(5);
+  }
+  const text = boardMessage(r).content;
+  assert.ok(text.length <= 2000);
+  assert.ok((text.match(/Very long coach/g)?.length ?? 0) >= 20);
+});
+test("In-game check-ins expire and never transfer with a change of team", () => {
+  const r = room(),
+    g = gameState(r, [1, 3], 200);
+  r.players[2].team = "New school";
+  assert.deepEqual(inGame(r, g, 201), [1]);
+  assert.equal(inGame(r, g, 3600201), undefined);
+});
+test("Convert the current yellow status once, then edit the same ID on check-in, clear and time change", async () => {
+  let prior = legacy;
+  const edits: string[] = [];
+  const request: typeof fetch = async (url, init) => {
+    if (init?.method === "GET")
+      return Response.json(String(url).endsWith(id) ? prior : [prior]);
+    assert.equal(init?.method, "PATCH");
+    assert.ok(String(url).endsWith("/" + id));
+    edits.push(String(url));
+    const body = JSON.parse(String(init.body));
+    assert.deepEqual(body.embeds, []);
+    assert.deepEqual(body.allowed_mentions.parse, []);
+    prior = { ...prior, ...body };
+    return Response.json(prior);
+  };
+  const r = room();
+  assert.deepEqual(await deliverBoard(r, opts, request), {
+    status: "posted",
+    id,
+  });
+  const stored = { ...opts, message: id };
+  assert.equal((await deliverBoard(r, stored, request)).status, "already");
+  r.readyPlayerIdsByWeek[5].push(15);
+  await deliverBoard(r, stored, request);
+  assert.match(prior.content!, /15 of 19 ready/);
+  r.readyPlayerIdsByWeek[5].pop();
+  await deliverBoard(r, stored, request);
+  assert.match(prior.content!, /14 of 19 ready/);
+  r.advanceWindow!.customText = "After Baylor";
+  await deliverBoard(r, { ...stored, allowCreate: true }, request);
+  assert.match(prior.content!, /After Baylor/);
+  assert.equal(edits.length, 4);
+});
+test("No duplicate posts on a failed read, no adoption of other weeks, users or channels", async () => {
+  const r = room(),
+    wrong = { ...legacy, author: { id: channel } };
+  assert.equal(
+    selectBoard(
+      [
+        wrong,
+        { ...legacy, channel_id: app },
+        { ...legacy, components: [] },
+        { ...legacy, embeds: [{ title: "Week 3 2029 · RTA update · 4 left" }] },
+      ],
+      r,
+      app,
+      channel,
+    ),
+    undefined,
+  );
+  assert.equal(
+    (await deliverBoard(r, opts, async () => Response.json([]))).status,
+    "skipped",
+  );
+  const manual = { ...opts, allowCreate: true };
+  await assert.rejects(
+    deliverBoard(r, manual, async () => new Response(null, { status: 503 })),
+    /GET failed/,
+  );
+  await assert.rejects(
+    deliverBoard(r, { ...manual, message: id }, async () =>
+      Response.json(wrong),
+    ),
+    /Unexpected weekly board/,
+  );
+  const calls: string[] = [];
+  const result = await deliverBoard(r, manual, async (_, init) => {
+    calls.push(init!.method!);
+    if (init?.method === "GET") return Response.json([]);
+    const b = JSON.parse(String(init?.body));
+    assert.equal(b.flags, 4096);
+    assert.equal(b.enforce_nonce, true);
+    assert.ok(b.nonce);
+    return Response.json({ ...legacy, ...b });
+  });
+  assert.deepEqual(calls, ["GET", "POST"]);
+  assert.equal(result.id, id);
+});

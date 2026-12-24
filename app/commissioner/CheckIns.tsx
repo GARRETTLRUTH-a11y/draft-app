@@ -88,12 +88,16 @@ export function CheckIns({ refreshInbox }: { refreshInbox: () => unknown }) {
       if (result.posted)
         tell(
           result.summary +
-            " · Posted to Discord" +
+            (input.action === "status" || input.action === "change"
+              ? " · Discord board refreshed"
+              : " · Posted to Discord") +
             (result.roomOnly ? " · RTA only" : ""),
         );
       else
         warn(
-          "Saved. Discord delivery unconfirmed. Use Retry notice or Repost advance time.",
+          input.action === "change" || input.action === "status"
+            ? "Discord update unconfirmed. Use Refresh Discord Board to check again."
+            : "Saved. Discord delivery unconfirmed. Use Retry notice or Repost advance time.",
         );
       if (result.saved) void refreshInbox();
       return true;
@@ -170,9 +174,9 @@ export function CheckIns({ refreshInbox }: { refreshInbox: () => unknown }) {
                 : "No response 24h+") + (enabled ? " enabled" : " cleared");
       const delivery =
         next.notice === "posted"
-          ? " · Silent Discord post sent"
+          ? " · Discord board updated"
           : next.notice === "already"
-            ? " · Already counted this week"
+            ? " · Discord board current"
             : next.notice === "pending"
               ? " · Saved. Discord retry pending"
               : "";
@@ -196,8 +200,9 @@ export function CheckIns({ refreshInbox }: { refreshInbox: () => unknown }) {
   return (
     <section className="rt-console" aria-label="Commissioner RTA">
       <p>
-        Each team’s first RTA of the week posts silently to Discord. Clearing
-        and rechecking a team won’t send a second post.
+        Check-ins update one weekly message in #advance-time. Green marks ready
+        coaches and red marks those still waiting. In-game check-ins appear
+        after the next Dynasty sync.
       </p>
       <div className="rt-feedback">
         <span role={error ? "alert" : "status"}>

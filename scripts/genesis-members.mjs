@@ -14,7 +14,7 @@ import {generateWarWeek} from "../lib/warWeekly.ts";
 import {bindWarOwner} from "../lib/warOwner.ts";
 import {prepareVault} from "../lib/genesisStore.ts";
 import { importHistory,preserveFiles } from "./history-import.mjs";
-import { seedReadyNotices } from "../lib/readyNotice.ts";
+import { boardMessage, selectBoard } from "../lib/rtaBoard.ts";
 import {loadDesk,signPhotos,signFiles} from "../lib/historyDeskStore.ts";
 import {visible} from "../lib/historyDesk.ts";
 import { provisionCoachUploads, prepareUploads, verifyUploads } from "../lib/coachUploads.ts";
@@ -119,7 +119,16 @@ export async function verifyMembers(env) {
       named:!!snap.league.data.name
     }));
   } catch { console.warn("Genesis onboarding check waiting for sync"); }
-  console.log("Genesis RTA silent baseline",await seedReadyNotices(admin,room,snap,Number(env.GENESIS_LEAGUE_ID)));
+  // Read-only check for a current bot-owned weekly board or a legacy prompt.
+  try {
+    const channel = env.DISCORD_CHANNEL_ID.trim();
+    const messages = await readDiscord("/channels/"+channel+"/messages?limit=100");
+    const existing = selectBoard(messages,room,env.DISCORD_APPLICATION_ID.trim(),channel);
+    console.log("Genesis RTA board check", JSON.stringify({
+      current: !!existing, live: !!existing?.content?.includes("**RTA · "),
+      oldEmbed: !!existing?.embeds?.length, length: boardMessage(room).content.length,
+    }));
+  } catch { console.warn("Genesis RTA channel read deferred"); }
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),
     rosterLinks(admin, genesisRoom, room),

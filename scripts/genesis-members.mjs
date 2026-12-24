@@ -1,3 +1,4 @@
+import {eligibleSchools} from "../lib/onboardingTeams.ts";
 import {checkDailyGallery} from "../lib/galleryDaily.ts";
 import {syncGallery} from "../lib/gallerySync.ts";
 import {discoverWeekChannels} from "../lib/discordWeekChannels.ts";
@@ -79,6 +80,16 @@ export async function verifyMembers(env) {
   if(directory) console.log("Genesis member contacts", JSON.stringify({count:directory.rows.length,missing:directory.rows.filter(x=>!x.tag).map(x=>x.team),linked:directory.rows.filter(x=>x.discord).length,reachable:directory.rows.filter(x=>x.tag||x.discord||x.dynastyName).length}));
   else console.warn("Genesis member contacts unavailable");
   const snap = await checkFeeds(room, env).catch(() => console.warn("Genesis member reports unavailable"));
+  if (snap?.standings) try {
+    const schools = eligibleSchools(room,snap,3.5,Number(env.GENESIS_LEAGUE_ID));
+    console.log("Genesis onboarding check",JSON.stringify({
+      total:snap.standings.data.length,
+      stars:[...new Set(snap.standings.data.map(s=>s.prestige_stars))].sort().slice(0,15),
+      eligible:schools.length,
+      mapped:schools.filter(s=>room.discordTeamRoleIds?.[s.name]).length,
+      named:!!snap.league.data.name
+    }));
+  } catch { console.warn("Genesis onboarding check waiting for sync"); }
   console.log("Genesis RTA silent baseline",await seedReadyNotices(admin,room,snap,Number(env.GENESIS_LEAGUE_ID)));
   const [bot, links, board, week] = await Promise.all([
     checkBot(env),

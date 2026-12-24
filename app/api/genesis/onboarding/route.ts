@@ -1,0 +1,335 @@
+import { adminDB } from "@/lib/genesisStore";
+import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
+import { memberAccess } from "@/lib/memberAccess";
+import { resolveIdentity } from "@/lib/coachAccess";
+import { latestRevision, readEdition } from "@/lib/handbookStore";
+import { ReviewError } from "@/lib/dynasty";
+import { readSnapshot } from "@/lib/readDynasty";
+import { eligibleSchools } from "@/lib/onboardingTeams";
+import { listGenesisDiscordRoles } from "@/lib/discordPvpThreads";
+import type { SeasonData } from "@/lib/season";
+import {
+  active,
+  admit,
+  checkInvite,
+  claimsFor,
+  createInvite,
+  hasClaim,
+  hasSeat,
+  inviteLink,
+  openLedger,
+  prepareCoach,
+  requireRules,
+  resolvePending,
+  sendInvitation,
+  validateProfile,
+  type Invite,
+} from "@/lib/onboarding";
+
+const reply = (body: object, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+async function programs(room: SeasonData, cap: number) {
+  const league = Number(process.env.GENESIS_LEAGUE_ID);
+  const feed = await readSnapshot(
+    league,
+    process.env.DYNASTY_API_KEY!.trim(),
+    true,
+  ).catch(() => null);
+  if (!feed?.league.data.name?.trim())
+    throw new ReviewError(
+      "Dynasty is unavailable. Refresh to try again. Your progress is saved.",
+    );
+  return {
+    schools: eligibleSchools(room, feed, cap, league),
+    synced: feed.league.data.last_sync_at,
+    league: feed.league.data.name,
+  };
+}
+function welcome(i: Invite) {
+  return reply({
+    step: "welcome",
+    year: i.year,
+    profile: i.profile,
+    team: i.joined!.team,
+    stars: i.joined!.stars,
+    league: i.joined!.league,
+    instructions: i.instructions,
+    method: i.method,
+  });
+}
+export async function POST(request: Request) {
+  try {
+    const auth = request.headers.get("authorization");
+    if (!weeklyRelease() || !auth || !/^Bearer \S+$/i.test(auth))
+      return reply({ error: "Sign in with Discord." }, 401);
+    if (
+      request.headers.get("content-type")?.split(";")[0] !==
+        "application/json" ||
+      Number(request.headers.get("content-length")) > 8192
+    )
+      return reply({}, 400);
+    const input = await request.json().catch(() => null);
+    const action = input?.action;
+    if (!action || typeof action !== "string") return reply({}, 400);
+    const db = adminDB();
+    if (["list", "create", "revoke", "preview"].includes(action)) {
+      const owner = await memberAccess(request);
+      if (
+        !owner?.owner ||
+        owner.id !== genesisRoom ||
+        !("season_data" in owner.data)
+      )
+        return reply({ error: "Commissioner access required." }, 403);
+      const room = owner.data.season_data as SeasonData;
+      if (action === "preview") {
+        const { cap } = createInvite(owner.userId, room.seasonYear, input);
+        const { schools, synced } = await programs(room, cap);
+        return reply({ schools, synced });
+      }
+      const book = await openLedger(db);
+      let notice = "";
+      if (action === "create") {
+        const item = createInvite(owner.userId, room.seasonYear, input);
+        if (input.send === true && !item.recipient)
+          throw new ReviewError(
+            "Enter a Discord user ID for a direct message.",
+          );
+        if (
+          item.recipient &&
+          book.invites.some(
+            (x) =>
+              active(x, room.seasonYear) &&
+              [x.recipient, x.discord].includes(item.recipient),
+          )
+        )
+          throw new ReviewError(
+            "An invite already exists for this account. Copy it below or revoke it first.",
+          );
+        book.invites.unshift(item);
+        await book.save();
+        notice = "Invite created. Copy the private link below.";
+        if (input.send === true) {
+          try {
+            await sendInvitation(item);
+            notice = "Invitation sent by Discord DM.";
+          } catch {
+            notice =
+              "Discord delivery could not be confirmed. Copy the same private link below and send it directly.";
+          }
+        }
+      }
+      if (action === "revoke") {
+        const item = book.invites.find(
+          (x) => x.id === input.id && x.owner === owner.userId,
+        );
+        if (!item || !active(item, room.seasonYear) || item.pending)
+          throw new ReviewError(
+            "This invite can no longer be revoked. Refresh the list.",
+          );
+        item.revoked = Date.now();
+        await book.save();
+        notice = "Invite revoked.";
+      }
+      return reply({
+        notice,
+        year: room.seasonYear,
+        items: book.invites
+          .filter((i) => i.owner === owner.userId)
+          .map((i) => {
+            const done = i.joined ?? i.pending;
+            const state = i.joined
+              ? "Joined"
+              : i.pending
+                ? "Confirming"
+                : i.revoked
+                  ? "Revoked"
+                  : !active(i, room.seasonYear)
+                    ? "Expired"
+                    : i.profile
+                      ? "Choosing Team"
+                      : i.accepted
+                        ? "Contact Details"
+                        : "Invited";
+            return {
+              id: i.id,
+              cap: i.cap,
+              created: i.created,
+              expires: i.expires,
+              recipient: i.discord || i.recipient,
+              state,
+              accepted: i.accepted,
+              name: i.profile?.name,
+              link:
+                active(i, room.seasonYear) && !i.pending
+                  ? inviteLink(i)
+                  : undefined,
+              team: done?.team,
+              contact: done ? i.profile : undefined,
+              role: done && !!room.discordTeamRoleIds?.[done.team],
+              method: i.method,
+            };
+          }),
+      });
+    }
+    if (
+      !["view", "agree", "profile", "join"].includes(action) ||
+      typeof input.token !== "string" ||
+      !/^[a-f0-9]{64}$/.test(input.token)
+    )
+      return reply({ error: "Open your private invitation link." }, 400);
+    const {
+      data: { user },
+      error,
+    } = await db.auth.getUser(auth.slice(7));
+    if (error || !user || user.is_anonymous)
+      return reply({ error: "Sign in with Discord." }, 401);
+    const { discord } = await resolveIdentity(db, genesisRoom, user);
+    if (!discord)
+      return reply(
+        { error: "Use Discord sign-in to accept your invitation." },
+        403,
+      );
+    const book = await openLedger(db);
+    const i = book.invites.find((x) => x.token === input.token);
+    if (!i)
+      throw new ReviewError(
+        "Check your invitation link or ask the commissioner for another.",
+      );
+    const { data: row, error: issue } = await db
+      .from("seasons")
+      .select("user_id,season_data,updated_at")
+      .eq("id", genesisRoom)
+      .single();
+    if (issue || !row?.season_data) throw Error();
+    const room = row.season_data as SeasonData;
+    if (row.user_id !== i.owner || user.id === row.user_id)
+      throw new ReviewError("This invitation is for a new coach.");
+    checkInvite(i, room.seasonYear, user.id, discord);
+    const claims = await claimsFor(db);
+    const receipt = i.joined ?? i.pending;
+    if (receipt) {
+      if (hasSeat(room, i, receipt) && hasClaim(claims, i)) {
+        if (i.pending) await resolvePending(db, i, true);
+        return welcome({ ...i, joined: receipt });
+      }
+      if (
+        i.pending &&
+        Date.now() - Date.parse(receipt.at) > 90000 &&
+        !room.coachEvents?.some(
+          (e) => e.at === receipt.at && e.player === receipt.player,
+        ) &&
+        !claims.some((c) => c.user_id === user.id)
+      ) {
+        await resolvePending(db, i, false);
+        throw new ReviewError(
+          "The save was interrupted. Refresh and choose again.",
+        );
+      }
+      throw new ReviewError(
+        "This seat needs verification. Refresh or contact your commissioner.",
+      );
+    }
+    if (
+      claims.some((c) => c.user_id === user.id) ||
+      book.invites.some(
+        (x) =>
+          x !== i &&
+          (x.user === user.id || x.discord === discord) &&
+          (x.pending || active(x, room.seasonYear)),
+      )
+    )
+      throw new ReviewError(
+        "This account already has a seat or another invitation in progress.",
+      );
+    const revision = await latestRevision(db);
+    const identity = user.identities?.find(
+      (x) => x.provider === "discord",
+    )?.identity_data;
+    const common = {
+      cap: i.cap,
+      year: i.year,
+      expires: i.expires,
+      revision,
+      handle: identity?.preferred_username || identity?.user_name || "",
+    };
+    if (action === "agree") {
+      if (input.accepted !== true || input.revision !== revision || !revision)
+        throw new ReviewError(
+          "Review the current rulebook and confirm your agreement.",
+        );
+      i.user = user.id;
+      i.discord = discord;
+      i.accepted = { revision, at: Date.now() };
+      await book.save();
+      return reply({ ...common, step: "profile", profile: i.profile });
+    }
+    if (action === "view" && i.accepted?.revision !== revision)
+      return reply({
+        ...common,
+        step: "rules",
+        changed: !!i.accepted,
+        book: await readEdition(db, revision),
+      });
+    requireRules(i, revision);
+    if (i.user !== user.id || i.discord !== discord)
+      throw new ReviewError("Use the original Discord account.");
+    if (action === "profile") {
+      i.profile = validateProfile(input.profile, room, claims);
+      await book.save();
+    }
+    if (!i.profile) {
+      if (action !== "view")
+        throw new ReviewError("Complete your contact details first.");
+      return reply({ ...common, step: "profile" });
+    }
+    const { schools, synced, league } = await programs(room, i.cap);
+    if (action !== "join")
+      return reply({
+        ...common,
+        step: "team",
+        schools,
+        synced,
+        profile: i.profile,
+        version: book.version + (action === "profile" ? 1 : 0),
+      });
+    const school = schools.find((s) => s.name === input.team);
+    if (
+      !school ||
+      school.stars !== input.stars ||
+      input.version !== book.version ||
+      book.invites.some((x) => x.pending?.team === input.team)
+    )
+      throw new ReviewError(
+        "Availability or your invitation changed. Refresh your choices before confirming.",
+      );
+    const roles = room.discordTeamRoleIds?.[school.name]
+      ? []
+      : await listGenesisDiscordRoles().catch(() => []);
+    const { room: next, receipt: seat } = prepareCoach(
+      room,
+      validateProfile(i.profile, room, claims),
+      school,
+      league,
+      roles,
+    );
+    requireRules(i, await latestRevision(db));
+    checkInvite(i, room.seasonYear, user.id, discord);
+    i.pending = seat;
+    await book.save();
+    await admit(db, i, room, row.updated_at, next);
+    return welcome({ ...i, joined: seat });
+  } catch (error) {
+    return error instanceof ReviewError
+      ? reply({ error: error.message }, 409)
+      : reply(
+          {
+            error:
+              "Could not verify the latest league data. Refresh before trying again.",
+          },
+          503,
+        );
+  }
+}

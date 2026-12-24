@@ -1,4 +1,6 @@
 "use client";
+import { InviteDesk } from "./InviteDesk";
+import "../onboarding/onboarding.css";
 import { Operations } from "./Operations";
 import dynamic from "next/dynamic";
 import { Rulings } from "./Rulings";
@@ -123,6 +125,9 @@ export function OwnerWeek() {
       <>
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
+        <a className="ob-invite" href="#onboarding" aria-current={mode === "onboarding" ? "page" : undefined}>
+          <span aria-hidden="true">＋</span> Invite New Player
+        </a>
         <div className="gd-modes" role="group" aria-label="Commissioner tools">
           {[
             "Weekly tools",
@@ -167,6 +172,7 @@ export function OwnerWeek() {
             );
           })}
         </div>
+        {mode === "onboarding" && <InviteDesk key={account} account={account} room={room} />}
         {mode === "operations" && <Operations />}
         {mode === "war-room" && personal && (
           <WarRoom key={account} account={account} />

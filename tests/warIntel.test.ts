@@ -407,3 +407,98 @@ test("Private forecasts freeze at signing and only unambiguous freshmen get OVR"
   assert.equal(freshmen(signed, [p])[1].ovr, 77);
   assert.equal(updateLog(log, [], { ...d, stale: true })[1].dev, undefined);
 });
+
+import { threeStars, rivalChange } from "../lib/threeStars";
+const weeklyPicks = (d: WarData) => threeStars(evaluate(assess(d), d), d);
+test("Weekly scouts prefer light competition in pipelines and cap the list at ten with reasons", () => {
+  const d = three();
+  const cb = d.rows[1];
+  d.rows.push({
+    ...cb,
+    id: 100,
+    state: "CT",
+    schools: cb.schools.map((s) => ({
+      ...s,
+      name: s.name === "Texas" ? "Ohio" : s.name,
+    })),
+  });
+  d.rows.push({
+    ...cb,
+    id: 101,
+    state: "TX",
+    name: "Athlete",
+    home: "Waco",
+    pos: "ATH",
+    archetype: "Lurker",
+    schools: cb.schools.map((s) => ({
+      ...s,
+      name: s.name === "Texas" ? "Ohio" : s.name,
+    })),
+  });
+  const report = weeklyPicks(d)!;
+  assert.equal(report.pool, 12);
+  assert.equal(report.pipelines, 11);
+  assert.equal(report.picks.length, 10);
+  assert.ok(
+    report.picks.every(
+      (p) =>
+        p.id !== 100 &&
+        p.id !== 11 &&
+        p.focus &&
+        p.reason &&
+        p.price &&
+        p.offer,
+    ),
+  );
+  const first = report.picks[0];
+  assert.equal(first.id, 101);
+  assert.match(first.fit, /unconfirmed/);
+  assert.match(first.focus, /zone coverage/);
+  assert.equal(first.users, 0);
+  assert.match(first.offer, /Confirm/);
+  assert.deepEqual(weeklyPicks(d), report);
+  assert.equal(weeklyPicks({ ...d, stale: true }), undefined);
+});
+test("The live list replaces graded, offered and inaccessible prospects and separates dominant leads", () => {
+  const d = three();
+  const opening = weeklyPicks(d)!;
+  d.notes.cards = {
+    1: { ...emptyCard(), tag: "Normal" },
+    2: { ...emptyCard(), offer: "Already offered" },
+    3: { ...emptyCard(), tag: "Bust" },
+    4: { ...emptyCard(), tag: "Gem" },
+  };
+  d.rows[4].schools[0].influence = 180;
+  Object.assign(d.rows[5], { open: false, baylor: null, schools: [] });
+  d.rows[6].schools = [];
+  d.notes.offers[8] = { period: d.period, week: d.week, status: "none" };
+  d.rows[8].deal = "Playing Time";
+  d.notes.cards[9] = { ...emptyCard(), pt: "F" };
+  const report = weeklyPicks(d)!;
+  assert.deepEqual(
+    report.protect.map((r) => r.id),
+    [5],
+  );
+  assert.deepEqual(
+    report.picks.map((p) => p.id),
+    [8, 10, 7],
+  );
+  assert.match(report.picks[0].offer, /verified zero/);
+  assert.equal(report.picks[2].users, null);
+  assert.equal(opening.picks.length, 10);
+  d.intel!.users = [];
+  assert.ok(weeklyPicks(d)!.picks.every((p) => p.users === null));
+});
+test("Compare rival totals across the same stage and schools without trusting copied weekly totals", () => {
+  const r = three().rows[0];
+  const before = structuredClone(r);
+  r.schools[1].gain = r.schools[1].influence;
+  assert.deepEqual(rivalChange(r, before), { active: 0, peak: 0 });
+  before.schools[1].influence = 55;
+  assert.deepEqual(rivalChange(r, before), { active: 1, peak: 10 });
+  assert.equal(rivalChange(r, { ...before, stage: "Top 5" }), undefined);
+  assert.equal(rivalChange(r, { ...before, id: 300 }), undefined);
+  assert.equal(rivalChange(r, { ...before, schools: [] }), undefined);
+  before.schools[1].influence = 77;
+  assert.equal(rivalChange(r, before), undefined);
+});

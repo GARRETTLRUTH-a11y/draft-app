@@ -1,5 +1,6 @@
 import { readWar } from "@/lib/readWar";
-import { privatePath, reportPath, syncClass } from "@/lib/warWeekly";
+import type { WeeklyThree } from "@/lib/threeStars";
+import { privatePath, reportPath, threePath, syncClass } from "@/lib/warWeekly";
 import type { SnapshotPlan } from "@/lib/warIntel";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -73,10 +74,20 @@ async function handle(request: Request, write: boolean) {
       leagueId,
       process.env.DYNASTY_API_KEY!.trim(),
     );
-    const [data, savedPlan] = await Promise.all([
+    const [data, savedPlan, shortlist] = await Promise.all([
       readWar(source, room, notes, saved.version),
       latest<SnapshotPlan>(db, reportPath(path, week)).catch(() => null),
+      latest<WeeklyThree>(db, threePath(path, week)).catch(() => null),
     ]);
+    const list = shortlist?.value;
+    if (
+      !data.stale &&
+      list?.period === data.period &&
+      list.year === year &&
+      list.week === week &&
+      Array.isArray(list.picks)
+    )
+      data.threeSnapshot = list;
     if (savedPlan?.value?.period === data.period && !data.stale)
       data.snapshot = savedPlan.value;
     await syncClass(db, leagueId, access.userId, data).catch(() =>

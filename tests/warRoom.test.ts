@@ -338,3 +338,129 @@ test("The private owner record is never replaced on a later deployment", async (
   open = true;
   assert.equal(await matchesWarOwner(db, "original"), false);
 });
+
+import { generateWarWeek, privatePath, threePath } from "../lib/warWeekly";
+test("Late feeds retry, the first aligned shortlist persists privately and the next advance gets a new one", async (t) => {
+  const old = { ...process.env };
+  Object.assign(process.env, {
+    VERCEL_ENV: "production",
+    VERCEL_GIT_COMMIT_REF: "main",
+    GENESIS_RELEASE_MODE: "members",
+    GENESIS_WEEK_PUBLISH: "enabled",
+    GENESIS_ROOM_ID: genesisRoom,
+    GENESIS_LEAGUE_ID: "1234",
+    DYNASTY_API_KEY: "fixture",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture",
+    NEXT_PUBLIC_SUPABASE_URL: "https://fixture.invalid",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
+    DISCORD_CHANNEL_ID: "fixture",
+    DISCORD_BOT_TOKEN: "fixture",
+    DISCORD_APPLICATION_ID: "fixture",
+    DISCORD_PUBLIC_KEY: "fixture",
+    CRON_SECRET: "fixture",
+  });
+  t.after(() => {
+    process.env = old;
+  });
+
+  const files = new Map<string, string>();
+  const room = {
+    seasonYear: 2029,
+    currentWeek: 6,
+    players: [{ team: "Baylor" }, { team: "Texas" }],
+  };
+  let reads = 0;
+  let roster = false;
+  let host = "owner";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init: RequestInit = {}) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/seasons"))
+        return Response.json({ user_id: host, season_data: room });
+      if (path.includes("/bucket/")) return Response.json({ public: false });
+      if (path.endsWith("/owner-v1.json"))
+        return Response.json({ room: genesisRoom, owner: "owner" });
+      if (path.includes("/object/list/")) {
+        const prefix = JSON.parse(String(init.body)).prefix + "/";
+        return Response.json(
+          [...files.keys()]
+            .filter((k) => k.startsWith(prefix))
+            .sort()
+            .reverse()
+            .map((k) => ({ name: k.slice(prefix.length) })),
+        );
+      }
+      if (path.includes("/object/genesis-league-desk/")) {
+        const key = path.split("genesis-league-desk/")[1];
+        if (init.method === "POST") {
+          if (files.has(key)) return Response.json({}, { status: 409 });
+          files.set(key, String(init.body));
+          return Response.json({ Key: key });
+        }
+        return new Response(files.get(key));
+      }
+      const current = {
+        ...period,
+        id: period.id + reads,
+        season_text: "Week " + (4 + reads),
+      };
+      const api = { ...ids, season: 2029, period: current, data: [] };
+      if (path.endsWith("/league"))
+        return Response.json({
+          ...league,
+          data: {
+            ...league.data,
+            season_text: current.season_text,
+            current_period: current,
+          },
+        });
+      if (path.endsWith("/members"))
+        return Response.json({
+          ...api,
+          data: ["Baylor", "Texas"].map((team_name, i) => ({
+            team_name,
+            user_id: i + 1,
+            team_key: i + 1,
+          })),
+        });
+      if (path.endsWith("/recruits"))
+        return Response.json({
+          ...sample({ stars: 3, class: "HS" }),
+          period: current,
+        });
+      if (path.includes("/roster") && roster)
+        return Response.json({
+          ...api,
+          data: [
+            { team_key: 1, position: "QB", overall: 75, class_year: "SO" },
+          ],
+        });
+      return Response.json(api);
+    },
+  );
+  const key = (w: number) =>
+    threePath(privatePath(1234, "owner", 2029), w) + "/000000000001.json";
+  assert.equal(await generateWarWeek(), undefined);
+  assert.equal(files.size, 0);
+  reads++;
+  assert.equal((await generateWarWeek())?.saved, false);
+  assert.ok(!files.has(key(6)));
+  roster = true;
+  assert.equal((await generateWarWeek())?.recommendations, 1);
+  const original = files.get(key(6))!;
+  assert.equal(JSON.parse(original).picks[0].name, prospect.name);
+  const size = files.size;
+  assert.equal((await generateWarWeek())?.recommendations, 1);
+  assert.equal(files.size, size);
+  reads++;
+  room.currentWeek++;
+  host = "another";
+  assert.equal(await generateWarWeek(), undefined);
+  assert.ok(!files.has(key(7)));
+  host = "owner";
+  assert.equal((await generateWarWeek())?.recommendations, 1);
+  assert.equal(JSON.parse(files.get(key(7))!).label, "Week 6");
+  assert.equal(files.get(key(6)), original);
+});

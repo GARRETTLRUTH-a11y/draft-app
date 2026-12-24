@@ -5,8 +5,8 @@ import { readWar } from "./readWar";
 import { connectDynasty } from "./readDynasty";
 import { assess, actionPlan, type SnapshotPlan } from "./warIntel";
 import { blankNotes, type Notes } from "./warRoom";
-import { formatWeekLabel, type SeasonData } from "./season";
-import { weekNumber } from "./dynasty";
+import type { SeasonData } from "./season";
+import { threeStars, type WeeklyThree } from "./threeStars";
 
 export function privatePath(league: number, owner: string, year: number) {
   return ["war-room", genesisRoom, league, owner, year].join("/");
@@ -17,6 +17,8 @@ export const reportPath = (path: string, week: number) =>
 import { updateLog, recordClass, freshmen } from "./scoutLog";
 import { evaluate } from "./scoutModel";
 import type { WarData } from "./warRoom";
+export const threePath = (path: string, week: number) =>
+  reportPath(path, week) + "-three-v1";
 export async function syncClass(
   db: ReturnType<typeof adminDB>,
   league: number,
@@ -52,10 +54,17 @@ export async function generateWarWeek() {
   const league = Number(process.env.GENESIS_LEAGUE_ID);
   const path = privatePath(league, row.user_id, room.seasonYear);
   const plans = reportPath(path, room.currentWeek);
+  // The saved shortlist doubles as the completion marker. Legacy reports
+  // lacking a shortlist get one on the next run without replacing the plan.
+  const marker = threePath(path, room.currentWeek);
+  const existing = (await latest<WeeklyThree>(db, marker)).value;
+  if (
+    existing?.year === room.seasonYear &&
+    existing.week === room.currentWeek &&
+    Array.isArray(existing.picks)
+  )
+    return { saved: true, recommendations: existing.picks.length };
   const planned = (await latest<SnapshotPlan>(db, plans)).value;
-  // One class sync per period, including the first signing window.
-  const marker = plans + "-scout";
-  if ((await latest(db, marker)).value) return { saved: true };
   const saved = await latest<Notes>(db, path);
   const data = await readWar(
     await connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
@@ -63,42 +72,41 @@ export async function generateWarWeek() {
     saved.value ?? blankNotes(),
     saved.version,
   );
-  const w = weekNumber(data.label, data.year);
-  const aligned =
-    w !== null
-      ? w === room.currentWeek - 1
-      : data.label.trim().toLowerCase() ===
-        (room.periodLabel || formatWeekLabel(room.currentWeek))
-          .trim()
-          .toLowerCase();
-  if (data.stale || !aligned) return;
+  if (data.stale) return;
   const rated = assess(data);
   await syncClass(db, league, row.user_id, data, rated);
-  if (planned || !rated.length) {
-    await append(db, marker, 0, { period: data.period });
-    return {
-      saved: true,
-      rows: rated.length,
-      three: rated.filter((r) => r.stars === 3).length,
+  if (!planned && rated.length) {
+    const plan: SnapshotPlan = {
+      period: data.period,
+      label: data.label,
+      at: new Date().toISOString(),
+      actions: actionPlan(rated),
     };
+    await append(db, plans, 0, plan);
+    const stored = (await latest<SnapshotPlan>(db, plans)).value;
+    if (stored?.period !== data.period || !Array.isArray(stored.actions))
+      throw Error("Private report delayed");
   }
-  const plan: SnapshotPlan = {
-    period: data.period,
-    label: data.label,
-    at: new Date().toISOString(),
-    actions: actionPlan(rated),
-  };
-  // Create once. Concurrent runs cannot replace the original weekly plan.
-  await append(db, plans, 0, plan);
-  const stored = (await latest<SnapshotPlan>(db, plans)).value;
-  if (stored?.period !== data.period || !Array.isArray(stored.actions))
-    throw Error("Private report delayed");
-  await append(db, marker, 0, { period: data.period });
+  const report = threeStars(evaluate(rated, data), data);
+  // Never freeze an incomplete user list or a missing depth chart as a
+  // low-competition week. The dashboard can still show a provisional list.
+  if (
+    !report ||
+    !rated.length ||
+    !data.intel?.users.length ||
+    !data.intel.depth.length
+  )
+    return { saved: false };
+  await append(db, marker, 0, report);
+  const savedReport = (await latest<WeeklyThree>(db, marker)).value;
+  if (savedReport?.period !== data.period || !Array.isArray(savedReport.picks))
+    throw Error("Private shortlist delayed");
   return {
     saved: true,
     week: data.label,
     rows: rated.length,
-    actions: stored.actions.length,
+    recommendations: savedReport.picks.length,
+    actions: planned?.actions.length ?? actionPlan(rated).length,
     userTeams: data.intel?.users.length,
     signals: {
       pace: rated.filter((r) => r.pace !== null).length,

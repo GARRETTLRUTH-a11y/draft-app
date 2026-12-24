@@ -188,6 +188,7 @@ export type WarData = {
   freshmen?: { name: string; pos: string; ovr: number; dev: string }[];
   archive?: import("./scoutLog").Log;
 
+  threeSnapshot?: import("./threeStars").WeeklyThree;
   snapshot?: SnapshotPlan;
   rows: ReturnType<typeof nationalBoard>;
   year: number;

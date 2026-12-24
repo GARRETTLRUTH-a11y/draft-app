@@ -1,3 +1,5 @@
+import { rivalChange } from "./threeStars";
+import { formatWeekLabel } from "./season";
 import { type connectDynasty } from "./readDynasty";
 import { teamKey, weekNumber } from "./dynasty";
 import { cpuAt } from "./autopilot";
@@ -75,7 +77,12 @@ export async function readWar(
   const weekIndex = weekNumber(label, year);
   const stale =
     current.id !== feed.period.id ||
-    (weekIndex !== null && weekIndex + 1 !== room.currentWeek);
+    (weekIndex !== null
+      ? weekIndex + 1 !== room.currentWeek
+      : label.trim().toLowerCase() !==
+        (room.periodLabel || formatWeekLabel(room.currentWeek))
+          .trim()
+          .toLowerCase());
   const d: WarData = {
     rows,
     year,
@@ -165,6 +172,13 @@ export async function readWar(
     intel.reopened = reopenings(events.data, d, cal.label);
   else intel.warnings.push("Decommitment feed unavailable");
   if (previous) {
+    const last = new Map(previous.map((r) => [r.id, r]));
+    intel.changes = {};
+    for (const r of rows) {
+      if (r.stars !== 3) continue;
+      const change = rivalChange(r, last.get(r.id));
+      if (change) intel.changes[r.id] = change;
+    }
     for (const r of previous) {
       const { gap } = race(target(r, d));
       if (gap != null) intel.previous[r.id] = gap;

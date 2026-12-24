@@ -14,6 +14,7 @@ export type Intel = {
   grades: Record<number, Pitch>;
   reopened: Record<number, { from: string; when: string; fresh: boolean }>;
   previous: Record<number, number>;
+  changes?: Record<number, { active: number; peak: number }>;
   warnings: string[];
   synced: string;
 };

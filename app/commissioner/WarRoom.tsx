@@ -11,6 +11,7 @@ import {
   type WarData,
 } from "@/lib/warRoom";
 import "./warRoom.css";
+import ThreeStarBoard from "./ThreeStarBoard";
 import ScoutDesk from "./ScoutDesk";
 import { evaluate } from "@/lib/scoutModel";
 import { Brief, Forecast, Metrics, lenses, type Lens } from "./WarBrief";
@@ -247,12 +248,29 @@ export default function WarRoom({ account }: { account: string }) {
               />
             ))}
           {tab === "report" && !d.stale && (
-            <Brief
-              rows={rows}
-              data={d}
-              open={openLens}
-              focus={(id) => board({ id })}
-            />
+            <>
+              <ThreeStarBoard
+                key={d.period}
+                rows={rows}
+                data={d}
+                race={(id) => board({ id })}
+                scout={(id) => {
+                  selectScout(id);
+                  switchTab("scout");
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById("wi-tabs")
+                      ?.scrollIntoView({ block: "start" }),
+                  );
+                }}
+              />
+              <Brief
+                rows={rows}
+                data={d}
+                open={openLens}
+                focus={(id) => board({ id })}
+              />
+            </>
           )}
           {tab === "depth" && (
             <Forecast data={d} find={(unit) => board({ unit })} />

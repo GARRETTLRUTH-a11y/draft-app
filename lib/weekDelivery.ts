@@ -1,3 +1,4 @@
+import { queueArchive } from "./pvpArchive";
 import { randomUUID } from "node:crypto";
 import {
   type Plan,
@@ -121,6 +122,7 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
     if (!result.ok) throw Error("Discord check-in unconfirmed");
     await record(plan.checkKey, "posted");
   }
+  const posted: string[] = [];
   for (const job of plan.jobs) {
     await record(job.key, "reserved");
     const id = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -147,14 +149,22 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
       watch: { since: Date.now(), kickoffSince: Date.now() },
     };
     const picks = current.genesisPicks ?? { matchups: [] };
-    await record(job.key, "posted", {
+    posted.push(game.threadId);
+    const saved = {
       ...current,
       genesisPicks: {
         ...picks,
         bankrollStartedAt: picks.bankrollStartedAt || time,
         matchups: [...picks.matchups, game],
       },
-    });
+    };
+    // Commit the archive request with the final successful thread, never
+    // during preview, check-in only, or an incomplete batch.
+    await record(
+      job.key,
+      "posted",
+      posted.length === plan.jobs.length ? queueArchive(saved, posted) : saved,
+    );
   }
   // The approved RTA post and matchups take priority over the newsletter.
   if (weeklyChannel)
@@ -182,4 +192,5 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
     }
   if (!plan.data.check.include && !plan.jobs.length && plan.data.move)
     await save(current);
+  return posted[0];
 }

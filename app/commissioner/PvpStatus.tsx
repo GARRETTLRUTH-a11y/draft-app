@@ -62,6 +62,20 @@ export function PvpStatus({ account }: { account: string }) {
           These controls only edit the title. Handle the game on the console and
           use <a href="#rulings">Rulings</a> for official results and wagers.
         </p>
+        <p>
+          When a new week’s PvP threads are posted, Genesis archives completed
+          games from the previous PvP week. Threads stay unlocked and their
+          messages remain available in Discord. Unfinished games stay open.
+        </p>
+        {board?.archive && (
+          <p className="ob-note" role="status">
+            Previous PvP Week · {board.archive.archived} archived
+            {board.archive.pending > 0 &&
+              " · " + board.archive.pending + " pending"}
+            {board.archive.skipped > 0 &&
+              " · " + board.archive.skipped + " skipped"}
+          </p>
+        )}
         {error && (
           <p role="alert" className="ob-error">
             {error}

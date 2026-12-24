@@ -1,3 +1,4 @@
+import { archivePending } from "@/lib/pvpArchiveSync";
 import { after } from "next/server";
 import { retryWarWeek } from "@/lib/warWeekly";
 import { discoverWeekChannels } from "@/lib/discordWeekChannels";
@@ -222,7 +223,8 @@ async function prepare(
     }
   } else if (save && !state) {
     try {
-      await publishWeek(plan, input.revision, save);
+      const trigger = await publishWeek(plan, input.revision, save);
+      if (trigger) after(() => archivePending(undefined, trigger));
     } catch (e) {
       if (e instanceof ReviewError) throw e;
       return reply(

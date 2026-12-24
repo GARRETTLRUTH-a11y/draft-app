@@ -9,7 +9,7 @@ import { markedTitle, marker, titleGames } from "./pvpTitles";
 import type { GenesisPickMatchup as Game, SeasonData } from "./season";
 import { weeklyRelease } from "./genesisRelease";
 
-type Channel = {
+export type Channel = {
   id: string;
   name: string;
   parent_id: string;
@@ -18,7 +18,12 @@ type Channel = {
   owner_id: string;
   thread_metadata?: { archived?: boolean; locked?: boolean };
 };
-export function safeTitle(g: Game, c: Channel, guild: string, bot: string) {
+export function matchingThread(
+  g: Game,
+  c: Channel,
+  guild: string,
+  bot: string,
+) {
   if (
     !snowflake(guild) ||
     !snowflake(bot) ||
@@ -28,8 +33,7 @@ export function safeTitle(g: Game, c: Channel, guild: string, bot: string) {
     c.guild_id !== guild ||
     c.owner_id !== bot ||
     ![11, 12].includes(c.type) ||
-    c.thread_metadata?.archived !== false ||
-    c.thread_metadata?.locked ||
+    !c.thread_metadata ||
     !c.name
   )
     return null;
@@ -39,6 +43,15 @@ export function safeTitle(g: Game, c: Channel, guild: string, bot: string) {
     ![g.awayTeam, g.homeTeam].every(
       (t) => clean(t) && clean(c.name).includes(clean(t)),
     )
+  )
+    return null;
+  return true;
+}
+export function safeTitle(g: Game, c: Channel, guild: string, bot: string) {
+  if (
+    !matchingThread(g, c, guild, bot) ||
+    c.thread_metadata?.archived !== false ||
+    c.thread_metadata?.locked
   )
     return null;
   return markedTitle(g, c.name);

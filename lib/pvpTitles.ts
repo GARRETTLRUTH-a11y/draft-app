@@ -1,3 +1,4 @@
+import { archiveReport } from "./pvpArchive";
 import { cpuMatch } from "./autopilot";
 import { scored } from "./modelReport";
 import { thisWeek } from "./playerWeek";
@@ -42,6 +43,7 @@ export function titleGames(room: SeasonData) {
 }
 export function titleBoard(room: SeasonData, version: string) {
   return {
+    archive: archiveReport(room),
     year: room.seasonYear,
     week: room.periodLabel?.trim() || "Week " + (room.currentWeek - 1),
     version,

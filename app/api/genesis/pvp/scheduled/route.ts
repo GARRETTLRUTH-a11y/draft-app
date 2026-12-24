@@ -1,3 +1,5 @@
+import { archivePending, due } from "@/lib/pvpArchiveSync";
+import { activeBatch } from "@/lib/pvpArchive";
 import { after } from "next/server";
 import { processRoles } from "@/lib/roleSync";
 import { syncTitles } from "@/lib/pvpTitleSync";
@@ -76,6 +78,7 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
+  if (due(activeBatch(room), now)) after(() => archivePending(db));
   const games = (room.genesisPicks?.matchups || []).filter(
     (g) =>
       thisWeek(room, g) &&

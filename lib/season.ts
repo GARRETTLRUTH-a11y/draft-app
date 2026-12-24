@@ -231,6 +231,7 @@ export type CoachEvent = {
   afterFinal: boolean;
 };
 export type SeasonData = {
+  pvpArchive?: import("./pvpArchive").Batch;
   coachEvents?: CoachEvent[];
   contactEdits?: Record<number,string>;
   cpuTerms?: { team: string; season: number; from: number; until?: number }[];

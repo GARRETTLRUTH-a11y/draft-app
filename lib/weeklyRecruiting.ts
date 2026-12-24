@@ -90,7 +90,7 @@ export function recruitingReport(
     sections.push({
       name:
         (major && group.length
-          ? "Four- And Five-Star Hard Commits"
+          ? "4★ and 5★ Hard Commits"
           : major || !commits.some((e) => e.stars >= 4)
             ? "Hard Commits"
             : "Other Hard Commits") +

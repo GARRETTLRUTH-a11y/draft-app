@@ -82,7 +82,16 @@ export function gameFlow(box: Record<string, unknown>, away: Side, home: Side) {
             (l.score - other) +
             " after the break.",
         );
-      else if (b[3] > a[3])
+      else if (half === three && other === opp)
+        out.push(
+          w.name +
+            " led " +
+            half +
+            "–" +
+            other +
+            " at the half. Neither team scored in the third quarter.",
+        );
+      else if (b[3] > a[3] && b[3] - a[3] >= 3)
         out.push(
           l.name +
             " cut a " +
@@ -136,9 +145,9 @@ export function gameFlow(box: Record<string, unknown>, away: Side, home: Side) {
     out.push(
       x.turnovers === y.turnovers
         ? x.turnovers
-          ? "Each side turned it over " +
-            x.turnovers +
-            (x.turnovers === 1 ? " time." : " times.")
+          ? x.turnovers === 1
+            ? "Each team turned it over once."
+            : "Each side had " + x.turnovers + " turnovers."
           : "Neither team turned it over."
         : w.name +
             " committed " +

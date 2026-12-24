@@ -8,7 +8,7 @@ const titles = [
   "🚨 Tier 4 · Genesis Chaos",
 ];
 type Team = NonNullable<News["opening"]>[number];
-function takeaway(team: Team) {
+function takeaway(team: Team, next: Team | undefined | null, week: number) {
   const games = team.schedule,
     name = plain(team.name);
   if (!games.length) return "Still waiting on a first final.";
@@ -20,6 +20,160 @@ function takeaway(team: Team) {
     against = games.reduce((s, g) => s + g.them, 0);
   const tight = games.filter((g) => Math.abs(g.us - g.them) <= 8);
   const hits = games.filter((g) => g.us >= 50);
+  if (next && !team.auto && !next.auto && next.schedule.length) {
+    const rival = plain(next.name);
+    const allowed = next.schedule.reduce((s, g) => s + g.them, 0);
+    const avg = Number((allowed / next.schedule.length).toFixed(1));
+    const otherPPG = Number(
+      (
+        next.schedule.reduce((s, g) => s + g.us, 0) / next.schedule.length
+      ).toFixed(1),
+    );
+    if (!next.losses && team.losses)
+      return (
+        name +
+        " can hand " +
+        rival +
+        " its first loss. The catch? " +
+        rival +
+        " is averaging " +
+        otherPPG +
+        " points a game."
+      );
+    if (!team.losses && team.wins && next.losses && last.week !== week)
+      return (
+        "An idle week kept " +
+        name +
+        " at " +
+        team.wins +
+        "–0. " +
+        rival +
+        " has allowed " +
+        avg +
+        " a game. Can it keep " +
+        name +
+        " below its " +
+        Number((forTotal / games.length).toFixed(1)) +
+        " average?"
+      );
+    if (against <= games.length * 14 && otherPPG > 35)
+      return (
+        name +
+        " has given up " +
+        against +
+        " points all year. " +
+        rival +
+        " averages " +
+        otherPPG +
+        " in a single game."
+      );
+    if (last.us > avg + 20)
+      return (
+        name +
+        " just put up " +
+        last.us +
+        ". " +
+        rival +
+        " allows " +
+        avg +
+        " a game. Something has to give."
+      );
+  }
+  if (
+    tight.length > 0 &&
+    !team.wins &&
+    team.losses >= 2 &&
+    last.us > 0 &&
+    previous &&
+    previous.us === 0
+  )
+    return (
+      "From a shutout loss to " +
+      last.us +
+      " points against " +
+      plain(last.opponent) +
+      ". Still no win. " +
+      name +
+      " has lost " +
+      tight.length +
+      " by one score or less."
+    );
+  if (previous && last.won && previous.won && !previous.them)
+    return (
+      "Two wins, one shutout and a combined " +
+      (last.us + previous.us) +
+      "–" +
+      last.them +
+      " score over the last two games."
+    );
+  if (
+    last.pvp &&
+    last.won &&
+    previous &&
+    !previous.pvp &&
+    last.them < previous.them
+  )
+    return (
+      name +
+      " held " +
+      plain(last.opponent) +
+      " to " +
+      last.them +
+      " after giving up " +
+      previous.them +
+      " against " +
+      plain(previous.opponent) +
+      "."
+    );
+  if (last.pvp && !last.won && gap <= 8 && previous && previous.won)
+    return (
+      "A " +
+      (previous.us - previous.them) +
+      "-point win over " +
+      plain(previous.opponent) +
+      " last time out. Now a " +
+      gap +
+      "-point loss to " +
+      plain(last.opponent) +
+      ". " +
+      name +
+      " is " +
+      team.pvpWins +
+      "–" +
+      team.pvpLosses +
+      " in PvP."
+    );
+  if (last.pvp && last.won && gap <= 3)
+    return (
+      name +
+      " has won " +
+      tight.filter((g) => g.won).length +
+      " of " +
+      tight.length +
+      " one-score games. " +
+      (gap === 3
+        ? "A field goal was the entire margin this time."
+        : "The margin this time was " + gap + ".")
+    );
+  if (
+    !last.pvp &&
+    last.won &&
+    gap <= 8 &&
+    previous &&
+    !previous.won &&
+    previous.them - previous.us < 14
+  )
+    return (
+      "Back on the right side of a close one. " +
+      name +
+      " followed a loss to " +
+      plain(previous.opponent) +
+      " with a " +
+      gap +
+      "-point win over " +
+      plain(last.opponent) +
+      "."
+    );
   if (!last.won && !last.us)
     return (
       "Zero points. " +
@@ -198,7 +352,13 @@ export function weeklyTiers(news: News) {
         g.us +
         "–" +
         g.them
-      : "No confirmed final";
+      : news.fixtures.some(
+            (f) =>
+              f.week === news.week - 1 &&
+              (f.awayName === t.name || f.homeName === t.name),
+          )
+        ? "No confirmed final"
+        : "Open date";
     const opponents = new Set(
       news.fixtures
         .filter(
@@ -232,7 +392,7 @@ export function weeklyTiers(news: News) {
         news.week +
         " · " +
         next,
-      takeaway(t),
+      takeaway(t, other, news.week - 1),
     ]
       .filter(Boolean)
       .join("\n");

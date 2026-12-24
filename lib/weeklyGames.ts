@@ -45,11 +45,13 @@ export function gameReport(
             " in a game that produced " +
             (w.score + l.score) +
             " points.");
-  const story = [result];
+  const story: string[] = [];
   const next: string[] = [];
   const stars = awards?.gameStars?.find(
     (s) => s.away === g.away.key && s.home === g.home.key,
   );
+  if (!stars?.flow?.length || g.disconnect || g.upset || (g.pvp && capsule))
+    story.push(result);
   if (!g.disconnect && stars?.flow?.length)
     story.push(...stars.flow.map(plain));
   const through = (key: number) =>
@@ -121,7 +123,9 @@ export function gameReport(
     );
     if (opponents.size !== 1) {
       next.push(
-        name + " · No verified Week " + n + " opponent on the schedule.",
+        opponents.size
+          ? name + " · Schedule under review."
+          : name + " has an open date on the schedule.",
       );
       continue;
     }
@@ -194,7 +198,8 @@ export function gameReport(
           "⭐ " +
           plain(s)
             .replace(/^([A-Z])\.(?=[A-Z])/, "$1. ")
-            .replace(/\b1 sacks\b/g, "1 sack"),
+            .replace(/\b1 sacks\b/g, "1 sack")
+            .replace(/\b1 fumbles\b/g, "1 fumble"),
       ),
     ].join("\n"),
     next,

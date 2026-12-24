@@ -7,6 +7,7 @@ import { ReviewError } from "@/lib/dynasty";
 import { saveSeason } from "@/lib/saveSeason";
 import type { SeasonData } from "@/lib/season";
 
+export const maxDuration = 60;
 const reply = (data: object, status = 200) =>
   Response.json(data, {
     status,

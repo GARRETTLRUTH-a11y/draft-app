@@ -4,7 +4,7 @@ import { GENESIS_ROLE_ID } from "../lib/discordPvpThreads";
 import { directory, lookup, type Role, type Member } from "../lib/teamRoles";
 import { stage, seats, type Seat } from "../lib/roleTracker";
 import { schoolRole } from "../lib/schoolRoles";
-import { applyTeam, auditMembers } from "../lib/roleSync";
+import { applyTeam, auditMembers, memberReader } from "../lib/roleSync";
 import type { SeasonData } from "../lib/season";
 const guild = "110000000000000001",
   bot = "110000000000000002",
@@ -312,4 +312,31 @@ test("Discord membership check reads only linked members and distinguishes prote
       [2, "Role missing on member"],
     ],
   );
+});
+test("member checker pauses for Discord limits and retries the same coach", async (t) => {
+  const waits: number[] = [],
+    ids: string[] = [];
+  process.env.DISCORD_BOT_TOKEN = "test-only";
+  const read = memberReader(async (ms) => {
+    waits.push(ms);
+  });
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    const id = url.split("/").at(-1)!;
+    ids.push(id);
+    if (ids.length === 1)
+      return Response.json({ retry_after: 2 }, { status: 429 });
+    return Response.json(
+      { user: { id }, roles: [a.id] },
+      {
+        headers: {
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset-after": "3",
+        },
+      },
+    );
+  });
+  assert.equal((await read(guild, user))?.roles[0], a.id);
+  await read(guild, bot);
+  assert.deepEqual(ids, [user, user, bot]);
+  assert.ok(waits[0] >= 2000 && waits[1] >= 3000);
 });

@@ -45,10 +45,64 @@ async function getMember(guild: string, id: string): Promise<Member | null> {
       throw e;
     },
   );
+  return parseMember(member, id);
+}
+function parseMember(member: Member | null, id: string) {
   if (!member || member.pending) return null;
   if (member.user?.id !== id || member.user.bot || !Array.isArray(member.roles))
     throw Error();
   return member;
+}
+// A full-roster check shares a Discord rate-limit bucket with bot lookups.
+// Respect its reset time instead of treating a busy API as a missing role.
+export function memberReader(
+  wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+) {
+  const deadline = Date.now() + 45000;
+  let next = 0;
+  return async (guild: string, id: string): Promise<Member | null> => {
+    if (!validId(guild) || !validId(id)) throw Error();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (Math.max(next, Date.now()) > deadline)
+        throw Error("Discord check deferred");
+      const pause = next - Date.now();
+      if (pause > 0) await wait(pause);
+      const result = await fetch(
+        "https://discord.com/api/v10/guilds/" + guild + "/members/" + id,
+        {
+          headers: {
+            Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
+          },
+          signal: AbortSignal.timeout(4000),
+          redirect: "error",
+          cache: "no-store",
+        },
+      );
+      if (result.status === 429) {
+        const data = await result.json().catch(() => null);
+        const retry = Number(
+          result.headers.get("retry-after") ??
+            data?.retry_after ??
+            result.headers.get("x-ratelimit-reset-after") ??
+            5,
+        );
+        next =
+          Date.now() +
+          (Number.isFinite(retry) && retry >= 0
+            ? Math.ceil(1000 * retry)
+            : 5000) +
+          200;
+        continue;
+      }
+      const reset = Number(result.headers.get("x-ratelimit-reset-after"));
+      if (result.headers.get("x-ratelimit-remaining") === "0" && reset > 0)
+        next = Date.now() + Math.ceil(1000 * reset) + 200;
+      if (result.status === 404) return null;
+      if (!result.ok) throw Error("Discord member unavailable");
+      return parseMember(await result.json(), id);
+    }
+    throw Error("Discord check deferred");
+  };
 }
 async function editRole(
   guild: string,
@@ -239,37 +293,33 @@ export async function auditMembers(
   room: SeasonData,
   claims: Seat[],
   d: Directory,
-  read = getMember,
+  read = memberReader(),
 ) {
   const linked = claims.filter((s) => !!s.discord);
   const checks = new Map<number, string>();
-  for (let i = 0; i < linked.length; i += 3) {
-    await Promise.all(
-      linked.slice(i, i + 3).map(async (s) => {
-        const choice = lookup(room, s.team, d);
-        const mapped = room.discordTeamRoleIds?.[s.team];
-        const role =
-          choice.role ??
-          (mapped ? d.roles.find((r) => r.id === mapped) : undefined);
-        if (!role) {
-          checks.set(s.player, "Role not mapped");
-          return;
-        }
-        try {
-          const member = await read(d.guild, s.discord!);
-          checks.set(
-            s.player,
-            !member
-              ? "Waiting for server membership"
-              : member.roles.includes(role.id)
-                ? "Role confirmed"
-                : "Role missing on member",
-          );
-        } catch {
-          checks.set(s.player, "Discord check unavailable");
-        }
-      }),
-    );
+  for (const s of linked) {
+    const choice = lookup(room, s.team, d);
+    const mapped = room.discordTeamRoleIds?.[s.team];
+    const role =
+      choice.role ??
+      (mapped ? d.roles.find((r) => r.id === mapped) : undefined);
+    if (!role) {
+      checks.set(s.player, "Role not mapped");
+      continue;
+    }
+    try {
+      const member = await read(d.guild, s.discord!);
+      checks.set(
+        s.player,
+        !member
+          ? "Waiting for server membership"
+          : member.roles.includes(role.id)
+            ? "Role confirmed"
+            : "Role missing on member",
+      );
+    } catch {
+      checks.set(s.player, "Discord check unavailable");
+    }
   }
   return checks;
 }
@@ -309,6 +359,9 @@ export async function roleBoard(db: DB, room: SeasonData, audit = false) {
       ? {
           confirmed: [...checks.values()].filter((v) => v === "Role confirmed")
             .length,
+          unavailable: [...checks.values()].filter(
+            (v) => v === "Discord check unavailable",
+          ).length,
           linked: checks.size,
         }
       : null,

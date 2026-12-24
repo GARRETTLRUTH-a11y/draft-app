@@ -22,7 +22,7 @@ type Roster = {
   discord?: {
     manage: boolean | null;
     icons: boolean | null;
-    audit?: { confirmed: number; linked: number } | null;
+    audit?: { confirmed: number; linked: number; unavailable: number } | null;
     status: { id: number; label: string; linked: boolean; issue?: string }[];
   } | null;
   revision: string;
@@ -80,13 +80,15 @@ export function RosterPanel({ room }: { room: string }) {
   async function checkRoles() {
     wait(true);
     warn("");
-    tell("");
+    tell("Checking each linked coach in Discord…");
     try {
       const fresh: Roster = await request(undefined, true);
       if (!fresh.discord?.audit)
         throw Error("Discord role check unavailable. Try again shortly.");
       set(fresh);
+      tell("");
     } catch (e) {
+      tell("");
       warn(e instanceof Error ? e.message : "Refresh and retry.");
     } finally {
       wait(false);
@@ -180,7 +182,12 @@ export function RosterPanel({ room }: { room: string }) {
         <p className="wp-receipt" role="status">
           Discord confirmed the correct school role for{" "}
           {data.discord.audit.confirmed} of {data.discord.audit.linked} linked
-          coaches. This check makes no changes.
+          coaches.{" "}
+          {data.discord.audit.unavailable
+            ? data.discord.audit.unavailable +
+              " could not be checked. Try again shortly. "
+            : ""}
+          This check makes no changes.
         </p>
       )}
       {data && data.discord?.manage === false && (

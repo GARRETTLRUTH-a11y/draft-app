@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { embeddedBrowser, recentAttempts } from "../lib/browserGuide";
-import { notice } from "../lib/browserAnnouncement";
+
 import { gameDayChat } from "../lib/galleryDaily";
 test("Warn only on recognizable embedded browsers, never standalone apps", () => {
   for (const ua of [
@@ -26,7 +26,7 @@ test("Two recent login attempts trigger help and old or malformed entries expire
   assert.deepEqual(recentAttempts("[1,2]", 1000000), []);
   assert.deepEqual(recentAttempts("broken", 1000000), []);
 });
-test("Browser announcement targets one main chat with no mentions or private links", () => {
+test("Gameday channel matching rejects ambiguous channels and threads", () => {
   const guild = "123456789012345678",
     chat = {
       id: "234567890123456789",
@@ -37,7 +37,4 @@ test("Browser announcement targets one main chat with no mentions or private lin
   assert.equal(gameDayChat(guild, [chat]), chat);
   assert.equal(gameDayChat(guild, [chat, chat]), undefined);
   assert.equal(gameDayChat(guild, [{ ...chat, type: 11 }]), undefined);
-  assert.deepEqual(notice.allowed_mentions.parse, []);
-  assert.ok(notice.enforce_nonce && notice.content.length < 2000);
-  assert.doesNotMatch(notice.content, /@|invite=|token=/);
 });

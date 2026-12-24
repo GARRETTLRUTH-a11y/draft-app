@@ -52,7 +52,9 @@
 .gb-steps details {
   margin: 10px 0;
 }
+.gb-banner .gb-copy,
 .gb-help .gb-copy {
+  margin-top: 6px;
   background: #f4d28b;
   border-radius: 6px;
   font-size: 14px;
@@ -61,6 +63,7 @@
   cursor: pointer;
   padding: 10px 14px;
 }
+.gb-banner input,
 .gb-help input {
   display: block;
   width: 100%;

@@ -33,7 +33,8 @@ export function attempts(action: "read" | "add" | "clear" = "read") {
   const now = Date.now();
   let list = recentAttempts(JSON.stringify(fallback), now);
   try {
-    list = recentAttempts(window.sessionStorage.getItem(key), now);
+    const saved = window.sessionStorage.getItem(key);
+    if (saved !== null) list = recentAttempts(saved, now);
   } catch {}
   if (action === "clear") list = [];
   if (action === "add") list = [...list, now].slice(-2);

@@ -74,9 +74,11 @@ function CopyHome() {
 export function BrowserHelp({
   invite = false,
   expanded = false,
+  copyAbove = false,
 }: {
   invite?: boolean;
   expanded?: boolean;
+  copyAbove?: boolean;
 }) {
   return (
     <details className="gb-help" open={expanded || undefined}>
@@ -93,7 +95,7 @@ export function BrowserHelp({
             The homepage link below does not include your invite.
           </p>
         )}
-        <CopyHome />
+        {!copyAbove && <CopyHome />}
         <BrowserSteps />
         <p>
           <strong>Still Getting Signed Out?</strong> Use a regular tab with site
@@ -162,7 +164,9 @@ export function BrowserNotice() {
             ? "Open your original private invite in Safari or Chrome and stay in that tab."
             : "For a more reliable sign-in, open Genesis in Safari or Chrome."}
         </p>
+        {path !== "/onboarding" && <CopyHome />}
         <BrowserHelp
+          copyAbove={path !== "/onboarding"}
           key={mode}
           invite={path === "/onboarding"}
           expanded={mode === "repeat"}

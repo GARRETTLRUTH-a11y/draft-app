@@ -1,4 +1,3 @@
-import { announceBrowser } from "@/lib/browserAnnouncement";
 import { archivePending, due } from "@/lib/pvpArchiveSync";
 import { activeBatch } from "@/lib/pvpArchive";
 import { after } from "next/server";
@@ -67,13 +66,6 @@ export async function GET(request: Request) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
-  after(async () => {
-    try {
-      await announceBrowser(db);
-    } catch {
-      console.warn("Genesis browser notice unconfirmed");
-    }
-  });
   // Reconcile new claims and account links independently of game activity.
   after(async () => {
     try {

@@ -1,4 +1,4 @@
-import {directory,lookup} from "../lib/teamRoles.ts";
+import {directory as roleDirectory,lookup} from "../lib/teamRoles.ts";
 import {CFB_TEAMS} from "../lib/cfbTeams.ts";
 import {readDiscord} from "../lib/pvpStream.ts";
 import {eligibleSchools} from "../lib/onboardingTeams.ts";
@@ -111,13 +111,14 @@ export async function verifyMembers(env) {
     try {
       const botId=env.DISCORD_APPLICATION_ID.trim(), path="/guilds/"+bot.guildId;
       const [roles,self]=await Promise.all([readDiscord(path+"/roles"),readDiscord(path+"/members/"+botId)]);
-      const d=directory(bot.guildId,roles,self,botId);
+      const d=roleDirectory(bot.guildId,roles,self,botId);
       const count=teams=>teams.reduce((result,t)=>{
         const key=lookup(room,t,d).issue??"ready";
         result[key]=(result[key]||0)+1;
         return result;
       },{});
-      console.log("Genesis team role readiness", JSON.stringify({manage:d.manage,active:count(room.players.map(p=>p.team).filter(Boolean)),schools:count(CFB_TEAMS.map(t=>t.name)),events:(room.coachEvents||[]).length}));
+      const live=roles.filter(r=>Object.values(room.discordTeamRoleIds??{}).includes(r.id));
+      console.log("Genesis team role readiness", JSON.stringify({manage:d.manage,lower:live.filter(r=>r.position<d.top).length,linked:links.filter(l=>l.source==="Bot link").length,active:count(room.players.map(p=>p.team).filter(Boolean)),schools:count(CFB_TEAMS.map(t=>t.name)),events:(room.coachEvents||[]).length}));
     } catch {console.warn("Genesis team role readiness unavailable");}
     const routes=await discoverWeekChannels(bot.guildId,env.DISCORD_BOT_TOKEN).catch(()=>({advance:null,weekly:null}));
     console.log("Genesis Discord routes", JSON.stringify({

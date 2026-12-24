@@ -1,4 +1,5 @@
 "use client";
+import { attempts } from "@/lib/browserGuide";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { remembered } from "@/lib/dashboardMode";
@@ -42,6 +43,7 @@ export function MemberHub({
     let generation = 0;
     let account: string | undefined;
     let timerId: number | undefined;
+    let stableLogin: number | undefined;
     let observed: { id: string; version: string } | undefined;
     function forceRefresh() {
       if (loading) {
@@ -137,6 +139,12 @@ export function MemberHub({
         return;
       }
       setError("");
+      // Keep the retry signal through an immediate bounce back to login.
+      if (genesis && attempts() && stableLogin === undefined)
+        stableLogin = window.setTimeout(() => {
+          if (active && run === generation) attempts("clear");
+          stableLogin = undefined;
+        }, 60000);
       const version = season.data.updated_at;
       observed = { id, version };
       const playerName = participant?.data?.player_name;
@@ -230,6 +238,7 @@ export function MemberHub({
     return () => {
       active = false;
       subscription.unsubscribe();
+      window.clearTimeout(stableLogin);
       window.clearTimeout(timerId);
       window.clearInterval(timer);
       window.removeEventListener("genesis:refresh", forceRefresh);

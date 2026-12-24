@@ -1,4 +1,6 @@
 "use client";
+import { BrowserHelp } from "@/components/BrowserGuide";
+import { attempts } from "@/lib/browserGuide";
 
 import { destination, returnKey, callbackPath } from "@/lib/previewLogin";
 import Link from "next/link";
@@ -133,6 +135,7 @@ function LoginPageContent({ preview, genesis }: Props) {
     setIsLoading(true);
     setMessage("");
 
+    if (genesis && !preview) attempts("add");
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -167,6 +170,7 @@ function LoginPageContent({ preview, genesis }: Props) {
       window.location.origin,
     );
 
+    if (genesis && !preview) attempts("add");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
       options: {
@@ -240,6 +244,7 @@ function LoginPageContent({ preview, genesis }: Props) {
               storage enabled.
             </p>
           )}
+          {genesis && !preview && <BrowserHelp />}
           {checking ? (
             <p role="status">Checking saved sign-in…</p>
           ) : userEmail ? (

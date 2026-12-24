@@ -1,4 +1,5 @@
 "use client";
+import { BrowserHelp, HomeScreenSteps } from "@/components/BrowserGuide";
 import { useEffect, useState } from "react";
 import { TeamLogo } from "@/components/School";
 import { featuredStreams } from "@/lib/broadcast";
@@ -23,17 +24,13 @@ export function Install() {
       void navigator.serviceWorker.register("/genesis-sw.js").catch(() => {});
   }, []);
   return (
-    <details className="gs-install">
-      <summary>Add Genesis To Home Screen</summary>
-      <p>
-        On iPhone, open Genesis in Safari, tap Share, then Add to Home Screen.
-        Enable Open as Web App if shown.
-      </p>
-      <p>
-        On Android, open the browser menu and choose Install app or Add to Home
-        screen.
-      </p>
-    </details>
+    <>
+      <details className="gs-install">
+        <summary>Add Genesis To Home Screen</summary>
+        <HomeScreenSteps />
+      </details>
+      <BrowserHelp />
+    </>
   );
 }
 export function Broadcasts({

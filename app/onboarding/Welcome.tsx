@@ -1,4 +1,6 @@
 "use client";
+import { BrowserHelp, BrowserSteps } from "@/components/BrowserGuide";
+import { attempts } from "@/lib/browserGuide";
 import type { GuideView } from "@/lib/joinGuide";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -46,7 +48,8 @@ function Rules({
   agree: () => void;
 }) {
   const [index, jump] = useState(0),
-    [accepted, check] = useState(false);
+    [accepted, check] = useState(false),
+    [reviewed, review] = useState(false);
   const sections = Array.from(new Set(book.articles.map((a) => a.section)));
   const move = (n: number) => {
     jump(n);
@@ -71,6 +74,17 @@ function Rules({
         ))}
       {index === sections.length - 1 ? (
         <>
+          <article>
+            <BrowserSteps />
+            <label className="ob-agree">
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(e) => review(e.target.checked)}
+              />
+              <span>I reviewed how to open Genesis in my browser.</span>
+            </label>
+          </article>
           <label className="ob-agree">
             <input
               type="checkbox"
@@ -84,7 +98,7 @@ function Rules({
           </label>
           <button
             className="ob-go"
-            disabled={!accepted || busy}
+            disabled={!accepted || !reviewed || busy}
             onClick={agree}
           >
             Accept Rules &amp; Continue →
@@ -451,6 +465,7 @@ export function Welcome() {
         account.current,
       );
       if (seq.current !== n) return;
+      attempts("clear");
       set(result);
       window.scrollTo(0, 0);
     } catch (e) {
@@ -517,6 +532,7 @@ export function Welcome() {
     wait(true);
     fail("");
     try {
+      attempts("add");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "discord",
         options: {
@@ -620,6 +636,7 @@ export function PlayerSteps({
           )}
         </div>
       )}
+      {!data && !busy && <BrowserHelp invite />}
       {!data && ready && !busy && (
         <>
           <p>

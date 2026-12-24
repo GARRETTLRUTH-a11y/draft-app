@@ -1,0 +1,74 @@
+.gb-banner {
+  background: #111923;
+  color: #f5f7fa;
+  border-bottom: 1px solid #cba458;
+  padding: 14px 18px;
+  font:
+    15px/1.55 var(--font-geist-sans),
+    Arial,
+    sans-serif;
+}
+.gb-banner > div {
+  max-width: 810px;
+  margin: auto;
+}
+.gb-banner strong,
+.gb-steps strong {
+  color: #f4d28b;
+}
+.gb-banner .gb-close {
+  float: right;
+  line-height: 36px;
+  width: 40px;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  background: #263345;
+  border-radius: 8px;
+}
+.gb-help,
+.gb-steps {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: #e8edf4;
+  text-align: left;
+}
+.gb-help {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid #435163;
+  border-radius: 10px;
+  background: #141d27;
+}
+.gb-help summary {
+  font-weight: 700;
+  color: #f4d28b;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.gb-steps p,
+.gb-steps > div,
+.gb-steps details {
+  margin: 10px 0;
+}
+.gb-help .gb-copy {
+  background: #f4d28b;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #14202a;
+  font-weight: 750;
+  cursor: pointer;
+  padding: 10px 14px;
+}
+.gb-help input {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  background: #070c14;
+  color: white;
+  user-select: all;
+}
+.gb-steps > div.gb-steps {
+  border-block: 1px solid #405064;
+}

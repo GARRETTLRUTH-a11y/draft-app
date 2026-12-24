@@ -10,6 +10,16 @@ export type Role = {
   position: number;
   managed: boolean;
   tags?: unknown;
+  icon?: string | null;
+  unicode_emoji?: string | null;
+  color?: number;
+  colors?: {
+    primary_color: number;
+    secondary_color: number | null;
+    tertiary_color: number | null;
+  };
+  hoist?: boolean;
+  mentionable?: boolean;
 };
 export type Member = {
   user: { id: string; bot?: boolean };
@@ -96,6 +106,19 @@ export function roleWarnings(role: Role, d: Directory) {
     )
     .map((p) => elevated[p]);
 }
+// Exact school labels used in the league's Discord server.
+const roleSchools = new Map(CFB_TEAMS.map((t) => [teamKey(t.name), t.name]));
+for (const [label, school] of Object.entries({
+  ecu: "East Carolina",
+  fau: "Florida Atlantic",
+  jmu: "James Madison",
+  samhoustonstate: "Sam Houston",
+  southernmississippi: "Southern Miss",
+  uofohio: "Ohio",
+  usf: "South Florida",
+}))
+  roleSchools.set(label, school);
+export const roleSchool = (name: string) => roleSchools.get(teamKey(name));
 // Treat the commissioner's explicit map as authoritative. An absent mapping
 // can only fall back to a unique, exact school name.
 export function lookup(
@@ -111,7 +134,7 @@ export function lookup(
   if (!key || !CFB_TEAMS.some((t) => teamKey(t.name) === key) || ids.length > 1)
     return { issue: "mapping" } as const;
   const choices = d.roles.filter((r) =>
-    ids.length ? r.id === ids[0][1] : teamKey(r.name) === key,
+    ids.length ? r.id === ids[0][1] : teamKey(roleSchool(r.name)) === key,
   );
   if (!choices.length)
     return { issue: ids.length ? "mapping" : "missing" } as const;
@@ -123,7 +146,7 @@ export function lookup(
   )
     return { issue: "mapping" } as const;
   // These abbreviations are valid only for IDs explicitly mapped by the commissioner.
-  const name = teamKey(role.name);
+  const name = teamKey(roleSchool(role.name) ?? role.name);
   const alias =
     ids.length > 0 &&
     ((key === "virginiatech" &&

@@ -12,7 +12,7 @@ export function schoolRole(name: string) {
   return {
     name,
     permissions: "0",
-    mentionable: false,
+    mentionable: true,
     hoist: false,
     colors: { primary_color, secondary_color: null, tertiary_color: null },
   };

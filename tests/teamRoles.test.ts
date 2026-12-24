@@ -217,7 +217,7 @@ test("create only a missing school role for a verified server member, with zero 
       tertiary_color: null,
     },
     permissions: "0",
-    mentionable: false,
+    mentionable: true,
     hoist: false,
   });
   await applyTeam(room, job, fresh, {
@@ -339,4 +339,75 @@ test("member checker pauses for Discord limits and retries the same coach", asyn
   await read(guild, bot);
   assert.deepEqual(ids, [user, user, bot]);
   assert.ok(waits[0] >= 2000 && waits[1] >= 3000);
+});
+
+import { inspectStyle, patchStyle } from "../lib/roleStyle";
+test("school style changes use exact college roles and preserve unrelated flags", () => {
+  const extras = 2 ** 17 + 2 ** 43 + 2 ** 44;
+  for (const name of ["Georgia Tech", "Virginia Tech", "Baylor"]) {
+    const r = role(name, 2, String(extras + 1024));
+    const row = inspectStyle(r, d, false)!;
+    assert.equal(row.patch.permissions, name === "Baylor" ? undefined : "1024");
+    assert.equal(inspectStyle(r, d, true)?.patch.permissions, "1024");
+    assert.equal(row.patch.mentionable, true);
+    assert.equal(row.patch.hoist, false);
+    const changed = { ...r, ...row.patch, icon: "verified" };
+    assert.ok(
+      inspectStyle(changed, d, false, { school: name, icon: "verified" })?.done,
+    );
+    assert.ok(
+      !inspectStyle(changed, d, false, { school: name, icon: "old" })?.done,
+    );
+  }
+  for (const r of [
+    staff,
+    role("Colts", 2),
+    role("new role", 2),
+    { ...a, id: GENESIS_ROLE_ID },
+    { ...a, id: guild },
+  ])
+    assert.equal(inspectStyle(r, d, true), undefined);
+  for (const r of [
+    { ...a, permissions: "8" },
+    { ...a, managed: true },
+    { ...a, position: d.top },
+  ])
+    assert.ok(inspectStyle(r, d, true)?.blocked.length);
+});
+test("legacy labels resolve uniquely and duplicate Tennessee stays ambiguous", () => {
+  const rows = [
+    role("Tennessee", 2),
+    role("Tennessee", 3),
+    role("U of Ohio", 1),
+    role("JMU", 4),
+  ];
+  const server = { ...d, roles: rows };
+  assert.equal(lookup({}, "Tennessee", server).issue, "mapping");
+  assert.equal(lookup({}, "Ohio", server).role?.id, rows[2].id);
+  assert.equal(lookup({}, "James Madison", server).role?.id, rows[3].id);
+  assert.deepEqual(
+    rows.map((r) => inspectStyle(r, d, false)?.school),
+    ["Tennessee", "Tennessee", "Ohio", "James Madison"],
+  );
+});
+test("patch is limited to approved fields and pauses on rate limit", async (t) => {
+  process.env.DISCORD_BOT_TOKEN = "test-only";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, options: RequestInit) => {
+      assert.ok(url.endsWith("/roles/" + a.id));
+      assert.equal(options.method, "PATCH");
+      assert.deepEqual(Object.keys(JSON.parse(String(options.body))).sort(), [
+        "colors",
+        "hoist",
+        "icon",
+        "mentionable",
+      ]);
+      return Response.json({ retry_after: 2 }, { status: 429 });
+    },
+  );
+  const row = inspectStyle(a, d, false)!;
+  await assert.rejects(patchStyle(guild, row));
+  assert.ok((await patchStyle(guild, row, "test")).delay >= 2000);
 });

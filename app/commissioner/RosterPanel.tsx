@@ -1,4 +1,5 @@
 "use client";
+import { TeamStyle } from "./TeamStyle";
 import { ContactEditor } from "./ContactEditor";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -178,6 +179,7 @@ export function RosterPanel({ room }: { room: string }) {
               : "Role icon availability is unconfirmed."}
         </p>
       )}
+      {data?.discord && <TeamStyle />}
       {data?.discord?.audit && (
         <p className="wp-receipt" role="status">
           Discord confirmed the correct school role for{" "}

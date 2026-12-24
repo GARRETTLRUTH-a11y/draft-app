@@ -42,10 +42,7 @@ function useDesk() {
     [problem, warn] = useState(""),
     [saving, wait] = useState(false);
   const savingNow = useRef(false);
-  async function save(
-    action: DeskAction | { action: "publishCoaches" },
-    success: string,
-  ) {
+  async function save(action: DeskAction, success: string) {
     if (savingNow.current || !feed.result) return false;
     savingNow.current = true;
     wait(true);
@@ -138,6 +135,8 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
     /^(Cause of Death|Manner of Death|Last Words):[ \t]*/gim,
   );
   const film = item.film && view.films?.[item.film];
+  // A background refresh can rotate the signed URL during playback.
+  const [playing, setPlaying] = useState("");
   const [failed, setFailed] = useState("");
   return (
     <div className={item.film ? "ar-film-layout" : undefined}>
@@ -171,8 +170,13 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
               playsInline
               preload="metadata"
               poster={film.poster}
-              src={film.url}
-              onError={() => setFailed(film.url)}
+              src={playing || film.url}
+              onPlay={() => setPlaying(playing || film.url)}
+              onEnded={() => setPlaying("")}
+              onError={() => {
+                setFailed(playing || film.url);
+                setPlaying("");
+              }}
             />
           ) : (
             <p>Refresh the archive to reload this video.</p>
@@ -927,20 +931,6 @@ export function Inbox({ desk }: { desk: DeskHook }) {
                   <h2>{sections[kind]}</h2>
                   <a href={paths[kind]}>View tab →</a>
                 </div>
-                {kind === "graveyard" && posts.length === 7 && (
-                  <button
-                    className="ar-gold"
-                    disabled={desk.saving}
-                    onClick={() =>
-                      void desk.save(
-                        { action: "publishCoaches" },
-                        "Published six coach entries and attached the recording.",
-                      )
-                    }
-                  >
-                    Publish Six Coach Entries With Video
-                  </button>
-                )}
                 {posts.length > 0 && (
                   <>
                     <p>

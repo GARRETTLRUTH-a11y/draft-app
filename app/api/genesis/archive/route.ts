@@ -1,4 +1,3 @@
-import { publishCoaches } from "@/lib/coachArchiveImport";
 import { audit } from "@/lib/opsJournal";
 import { pendingRuling } from "@/lib/rulings";
 import { createClient } from "@supabase/supabase-js";
@@ -117,15 +116,7 @@ async function handle(request: Request, write: boolean) {
     if (write) {
       if (input.action !== "submit" && desk.version !== input.version)
         throw new Changed("The inbox changed. Refresh and review again.");
-      if (input.action === "publishCoaches" && actor.owner) {
-        const next = publishCoaches(desk);
-        const preview = visible(next, { id: "member", name: "", owner: false });
-        await signFilms(db, preview);
-        const film = preview.stories.find((s) => s.film)?.film;
-        if (!film || !preview.films?.[film]?.url)
-          throw new Invalid("Check the saved video before publishing.");
-        desk = next;
-      } else desk = apply(desk, actor, input);
+      desk = apply(desk, actor, input);
       await saveDesk(db, desk);
       if (actor.owner) await audit(room, "History · " + input.action);
     }

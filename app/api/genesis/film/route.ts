@@ -1,3 +1,4 @@
+import { filmWindow, publication } from "@/lib/filmWindow";
 import { after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { memberAccess } from "@/lib/memberAccess";
@@ -48,7 +49,7 @@ async function serve(request: Request) {
     const voter = active(room, access.playerName),
       now = Date.now(),
       season = room.seasonYear,
-      week = room.currentWeek - 1;
+      { week, votingWeek, afterTitle } = filmWindow(room.currentWeek);
     const query = new URL(request.url).searchParams;
     const owner = access.owner && query.get("manage") === "1";
     if (query.has("manage") && !owner)
@@ -79,6 +80,8 @@ async function serve(request: Request) {
         teams,
         season,
         week,
+        votingWeek,
+        afterTitle,
         draws: owner
           ? years.flatMap((year) => {
               const d = nextRound(state, year);
@@ -125,7 +128,12 @@ async function serve(request: Request) {
       input.week >= 0 &&
       input.week <= week &&
       input.season === season;
+    const timing = publication(room.currentWeek, input.week);
     if (op === "submit") {
+      requireFilm(
+        timing === "schedule" || timing === "publish",
+        "Select the current game week or the previous voting week.",
+      );
       const p = room.players.find((p) => p.team && p.team === input.team);
       const title = clean(input.title, 90);
       requireFilm(
@@ -179,6 +187,14 @@ async function serve(request: Request) {
     }
     if (op === "approve") {
       requireFilm(
+        timing === "schedule" || timing === "publish",
+        "Only last week's ballot or the next scheduled ballot can be approved.",
+      );
+      requireFilm(
+        input.wait === (timing === "schedule"),
+        "The voting window changed. Refresh and review the publication time.",
+      );
+      requireFilm(
         validWeek &&
           Array.isArray(input.ids) &&
           typeof input.wait === "boolean" &&
@@ -191,7 +207,7 @@ async function serve(request: Request) {
           input.ids,
           season,
           input.week,
-          input.wait && input.week === week,
+          timing === "schedule",
           Date.now(),
         ),
       );
@@ -217,7 +233,7 @@ async function serve(request: Request) {
     });
     return json({
       message:
-        op === "approve" && input.wait && input.week === week
+        op === "approve" && timing === "schedule"
           ? "Approved for the next advance."
           : "Saved. Approved deliveries run in the background.",
     });

@@ -1,3 +1,4 @@
+import { filmWeekName } from "./filmWindow";
 export type Clip = {
   id: string;
   season: number;
@@ -48,7 +49,7 @@ export function status(b: Ballot, now: number) {
 }
 export const stage = (b: Pick<Ballot, "round" | "pair" | "week">) =>
   !b.round
-    ? "Week " + b.week + " · Play of the Week"
+    ? filmWeekName(b.week) + " · Play of the Week"
     : b.round === 2
       ? "Play of the Year"
       : (b.round === 4

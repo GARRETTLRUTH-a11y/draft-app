@@ -15,10 +15,13 @@ import {
   type nextRound,
   type publicView,
 } from "@/lib/filmBallot";
+import { filmWeekName } from "@/lib/filmWindow";
 type Data = ReturnType<typeof publicView> & {
   teams: string[];
   season: number;
   week: number;
+  votingWeek: number;
+  afterTitle: boolean;
   draws: { year: number; draw: NonNullable<ReturnType<typeof nextRound>> }[];
 };
 type Play = Data["clips"][number];
@@ -130,7 +133,8 @@ function Movie({
       )}
       <div>
         <small>
-          {clip.season} / WEEK {clip.week} · <SchoolName name={clip.team} />
+          {clip.season} / {filmWeekName(clip.week)} ·{" "}
+          <SchoolName name={clip.team} />
         </small>
         <h3>{clip.title}</h3>
         <p>{[clip.player, clip.match].filter(Boolean).join(" · ")}</p>
@@ -174,6 +178,18 @@ function Upload({
       const m = e.data.info;
       if (!m || !Object.keys(empty).every((k) => typeof m[k] === "string"))
         return;
+      if (
+        (Number.isInteger(e.data.week) &&
+          e.data.week >= 0 &&
+          e.data.week !== week) ||
+        (Number.isInteger(e.data.year) && e.data.year !== data.season)
+      ) {
+        setError(
+          "The recording and shortlist dates differ. Check the season and nomination week before sending again.",
+        );
+        window.opener.postMessage("genesis-check-week", e.origin);
+        return;
+      }
       setFile(e.data.file);
       setInfo({
         ...m,
@@ -185,7 +201,7 @@ function Upload({
     }
     window.addEventListener("message", accept);
     return () => window.removeEventListener("message", accept);
-  }, [data.teams]);
+  }, [data.teams, data.season, week]);
   useEffect(() => {
     if (!file) return;
     const u = URL.createObjectURL(file);
@@ -301,7 +317,7 @@ function Upload({
             ))}
           </div>
           <button className="fv-primary" disabled={busy} onClick={save}>
-            {busy ? "Verifying…" : "Save Privately · Week " + week}
+            {busy ? "Verifying…" : "Save Privately · " + filmWeekName(week)}
           </button>
         </>
       )}
@@ -338,7 +354,6 @@ export default function Vault({
     [busy, setBusy] = useState(false),
     [week, setWeek] = useState<number>(),
     [selected, choose] = useState<string[]>([]),
-    [wait, hold] = useState(false),
     [team, setTeam] = useState(""),
     [search, query] = useState("");
   const refresh = useCallback(async () => {
@@ -352,7 +367,7 @@ export default function Vault({
           w ??
           (q && /^\d+$/.test(q) && Number(q) <= d.week
             ? Number(q)
-            : Math.max(0, d.week - 1))
+            : Math.max(0, d.votingWeek))
         );
       });
     } catch (e) {
@@ -413,7 +428,20 @@ export default function Vault({
               href={{
                 pathname: "/login",
                 query: {
-                  redirect: "/film-vault" + (manage ? "?manage=1" : ""),
+                  redirect:
+                    "/film-vault" +
+                    (manage
+                      ? "?manage=1" +
+                        (/^\d+$/.test(
+                          new URLSearchParams(location.search).get("week") ??
+                            "",
+                        )
+                          ? "&week=" +
+                            Number(
+                              new URLSearchParams(location.search).get("week"),
+                            )
+                          : "")
+                      : ""),
                 },
               }}
             >
@@ -425,6 +453,8 @@ export default function Vault({
         )}
       </div>
     );
+  const wait = !data.afterTitle && ws === data.week && ws >= 0;
+  const canReview = wait || (ws >= 0 && ws === data.votingWeek);
   const clip = (id: string) => data.clips.find((c) => c.id === id)!;
   const entries = [...data.ballots]
     .reverse()
@@ -495,17 +525,35 @@ export default function Vault({
           </button>
         </p>
       )}
+      {(tab === "Review" || tab === "Ballots") && (
+        <p className="fv-panel">
+          {data.votingWeek < 0
+            ? "Voting starts after Week 0."
+            : data.afterTitle
+              ? "CFP National Championship · Final weekly ballot. Voting lasts 48 hours after publication."
+              : "Voting for " +
+                filmWeekName(data.votingWeek) +
+                " · Collecting plays for " +
+                filmWeekName(data.week) +
+                "."}
+          {tab === "Review" &&
+            (wait
+              ? " Approval schedules this ballot for the next advance."
+              : canReview
+                ? " Approval publishes this ballot now."
+                : " This week is view-only.")}
+        </p>
+      )}
       {tab === "Review" ? (
         <>
           <div className="fv-actions">
             <label>
               Nomination Week{" "}
               <select
-                value={ws}
+                value={data.week < 0 ? -1 : ws}
                 onChange={(e) => {
                   setWeek(Number(e.target.value));
                   choose([]);
-                  hold(false);
                 }}
               >
                 {Array.from(
@@ -513,7 +561,7 @@ export default function Vault({
                   (_, i) => data.week - i,
                 ).map((n) => (
                   <option key={n} value={n}>
-                    {year} · Week {n}
+                    {year} · {filmWeekName(n)}
                   </option>
                 ))}
               </select>
@@ -527,8 +575,9 @@ export default function Vault({
               </button>
             )}
           </div>
-          {!taken ? (
+          {!canReview ? null : !taken ? (
             <Upload
+              key={year + "-" + ws}
               data={data}
               week={ws}
               done={(m) => {
@@ -544,7 +593,7 @@ export default function Vault({
           <div className="fv-grid">
             {pending.map((c) => (
               <Movie clip={c} owner key={c.id}>
-                {!c.rejected && !taken && (
+                {canReview && !c.rejected && !taken && (
                   <button
                     disabled={!selected.includes(c.id) && selected.length >= 5}
                     aria-pressed={selected.includes(c.id)}
@@ -560,7 +609,7 @@ export default function Vault({
                   </button>
                 )}
                 <button
-                  disabled={busy || selected.includes(c.id)}
+                  disabled={busy || !canReview || selected.includes(c.id)}
                   onClick={() =>
                     act({ op: c.rejected ? "restore" : "reject", id: c.id })
                   }
@@ -570,9 +619,9 @@ export default function Vault({
               </Movie>
             ))}
           </div>
-          {!taken && (
+          {canReview && !taken && (
             <section className="fv-panel">
-              <h2>Approve Ballot · Week {ws}</h2>
+              <h2>Approve Ballot · {filmWeekName(ws)}</h2>
               <p>
                 Select 2–5 clips. Approval locks the list and authorizes the bot
                 to publish the ballot and announce its winner. Ties come back to
@@ -585,16 +634,6 @@ export default function Vault({
                   </li>
                 ))}
               </ol>
-              {ws === data.week && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={wait}
-                    onChange={(e) => hold(e.target.checked)}
-                  />{" "}
-                  Wait for the next advance
-                </label>
-              )}
               <button
                 className="fv-primary"
                 disabled={busy || selected.length < 2}
@@ -610,8 +649,8 @@ export default function Vault({
                     },
                     "Approve these " +
                       selected.length +
-                      " nominees for Week " +
-                      ws +
+                      " nominees for " +
+                      filmWeekName(ws) +
                       "? Genesis will publish in #play-of-the-week " +
                       (wait ? "after the advance" : "now") +
                       " and announce the winner in #gameday-chat.",

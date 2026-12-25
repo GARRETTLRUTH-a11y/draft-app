@@ -1,3 +1,4 @@
+import { readyForDelivery } from "./filmWindow";
 import { leagueServer } from "./leagueGuild";
 import { gameDayChat } from "./galleryDaily";
 import { weeklyRelease } from "./genesisRelease";
@@ -195,12 +196,7 @@ export async function deliverFilm() {
   );
   if (!due.length) return;
   const room = await filmRoom();
-  const b = due.find(
-    (t) =>
-      !t.wait ||
-      t.season < room.seasonYear ||
-      (t.season === room.seasonYear && t.week < room.currentWeek - 1),
-  );
+  const b = due.find((t) => readyForDelivery(t, room));
   if (!b) return;
   await editFilm((s) => {
     requireFilm((s.lease ?? 0) <= Date.now(), "A delivery is already running.");
@@ -212,6 +208,7 @@ export async function deliverFilm() {
     if (
       !current ||
       !eligible(before, current) ||
+      !readyForDelivery(current, room) ||
       current.announced ||
       status(current, Date.now()) === "Open"
     )

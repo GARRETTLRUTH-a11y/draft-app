@@ -1,3 +1,5 @@
+import {active,editFilm} from "@/lib/filmStorage";
+import {FilmError,vote as castFilmVote} from "@/lib/filmBallot";
 import { syncSavedFinal } from "@/lib/discordFinal";
 import { receiptKind, receiptTarget, finishReceipt } from "@/lib/discordReceipt";
 import { reportDisconnect } from "@/lib/ruleGame";
@@ -1427,6 +1429,17 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   if (interaction.type === 3 && typeof interaction.data?.custom_id === "string") {
     const customId = interaction.data.custom_id;
 
+    if(customId.startsWith("film:")){
+      if(!memberRelease()||!discordUserId||!interaction.channel_id||!interaction.guild_id||interaction.guild_id!==await leagueServer())return ephemeral("Use the original Genesis ballot.")
+      const resolved=await resolvePlayer(admin,discordUserId,genesisRoom)
+      if("error" in resolved)return respondToResolveError(resolved)
+      const [,bid,id]=customId.split(":")
+      const voter=active(resolved.seasonData,resolved.player.name)
+      try{
+        const selected=await editFilm(s=>castFilmVote(s,bid,id,voter,Date.now(),interaction.channel_id))
+        return ephemeral("Vote saved for "+selected.team+". Vote again to change your selection before closing.")
+      }catch(e){return ephemeral(e instanceof FilmError?e.message:"Unable to save your vote. Please retry.")}
+    }
     if (customId === "link_account") {
       return createLinkToken(admin, discordUserId, discordUsername);
     }

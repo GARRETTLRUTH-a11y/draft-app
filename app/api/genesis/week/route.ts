@@ -1,3 +1,4 @@
+import {filmSummary} from "@/lib/filmStorage";
 import { inspectWeekly,replaceWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
@@ -175,6 +176,7 @@ async function prepare(
       : undefined;
   const plan = prepareWeek({
     weeklyChannel: routes?.weekly ?? null,
+    film: save && input.purpose!=="lines" ? await filmSummary(room.seasonYear,stage-1).catch(()=>"") : "",
     stats,
     purpose: input.purpose,
     room,

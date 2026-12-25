@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Genesis • Nomination Desk</title>
+<style>
+*{box-sizing:border-box}body{background:#08111d;color:#f5f8ff;max-width:1140px;margin:auto;padding:32px;font:16px/1.5 system-ui}header,b,small,a{color:#f6cd7a}h1{font-size:42px;line-height:1;margin:10px 0}p{color:#b3c4dc}main{display:grid;grid-template-columns:1fr 1.3fr;gap:24px}button,select,article{color:white;font:inherit;padding:14px;border:1px solid #2c4058;background:#132338;border-radius:12px;margin:6px 0;max-width:100%}button{cursor:pointer;font-weight:650}button:hover,button.selected{border-color:#f6cd7a}#rows button{text-align:left;width:100%}#rows{max-height:65vh;overflow:auto}small{display:block;letter-spacing:.06em}#send{background:#087947}#send:disabled{opacity:.4}article{align-self:start}video{width:100%;background:#080d16;aspect-ratio:16/9}a{display:inline-block;margin:8px} @media(max-width:750px){main{display:flex;flex-direction:column-reverse}body{padding:14px}}
+</style>
+<header>GENESIS &nbsp; / &nbsp; FILM ROOM &nbsp; / &nbsp; LOCAL REVIEW</header>
+<h1>Play of the Week</h1>
+<p>Open a saved cut. The assistant weighs timing, score, down, gains, takeaways and editor picks. Verify the team and clock before sending. Nothing goes to Discord from here.</p>
+<select id="game" aria-label="Saved cut"></select> <button onclick="location.reload()">Refresh Cuts</button>
+<label><input id="kept" type="checkbox"> Kept Plays Only</label>
+<main><section id="rows"></section><article><video controls loop playsinline></video><h2>Review a Play</h2>
+<p id="message">Loading your saved Film Room cuts…</p>
+<button id="send" disabled>Nominate for Play of the Week</button><a id="save" hidden download="Genesis-Play.mp4">Save MP4</a>
+<p>Nominate opens your private commissioner queue. Confirm the week there and choose Save Privately. Keep the full recording until the clip has been verified.</p></article></main>
+<script>
+const $=s=>document.querySelector(s),originSite="https://genesiscfb.vercel.app",msg=s=>$("#message").textContent=s;
+let chosen,blob,rows=[],version=0,job;
+function reset(){version++;clearInterval(job);$("#send").disabled=true;$("#save").style.display="none";const v=$("video");if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute("src");v.load();blob=null}
+function list(){
+ reset();$("#rows").replaceChildren();let count=0;
+ for(const r of rows.filter(x=>x.label===$("#game").value&&(!$("#kept").checked||x.kept)).sort((a,b)=>b.rating-a.rating)){
+ const b=document.createElement("button"),label=document.createElement("small"),why=document.createElement("p");
+ label.textContent=(++count<=5?"★  ":"")+r.info.team+"  ·  "+r.rating+" pts  ·  "+r.length+"s";
+ why.textContent=r.info.note;b.append(label,document.createTextNode([r.info.title,r.info.player].filter(Boolean).join(" · ")),why);
+ b.onclick=async()=>{reset();const n=version;chosen=r;document.querySelectorAll(".selected").forEach(t=>t.classList.remove("selected"));b.className="selected";msg("Cutting this play locally…");
+ try{const f=await fetch(r.id);if(!f.ok)throw Error(await f.text());const bytes=await f.blob();if(n!==version)return;
+ blob=new File([bytes],"Genesis-Play.mp4",{type:"video/mp4"});const url=URL.createObjectURL(blob);$("video").src=url;$("#save").href=url;$("#save").style.display="inline-block";$("#send").disabled=false;$("h2").textContent=r.info.title;msg(r.info.match+" · "+(blob.size/1e6).toFixed(1)+" MB · Check the clip before nominating.")}
+ catch(e){if(n===version)msg(e.message)}};
+ $("#rows").append(b)}
+ msg(count?count+" plays ranked. Choose one to preview.":rows.length?"No plays match this filter.":"Open a game in Film Room and link its recording in League Desk, then refresh.")
+}
+$("#game").onchange=$("#kept").onchange=list;
+fetch("list").then(r=>r.json()).then(d=>{rows=d;for(const s of [...new Set(rows.map(x=>x.label))])$("#game").add(new Option(s,s));list()}).catch(()=>msg("Unable to read Film Room. Reopen the companion."))
+let win;
+$("#send").onclick=()=>{
+ clearInterval(job);const dest=originSite+"/film-vault?manage=1"+(chosen.week>=0?"&week="+chosen.week:"");win=window.open(dest,"_blank");
+ if(!win)return msg("Allow this window to open Genesis or save the MP4 and upload it in commissioner mode.");
+ let count=0;msg("Opening Genesis. Sign in if needed. No clip is stored until you choose Save Privately.");
+ job=setInterval(()=>{if(++count>180||win.closed){clearInterval(job);return msg("If the clip did not transfer, use Save MP4 and upload in commissioner mode.")}win.postMessage({kind:"genesis-candidate",file:blob,info:chosen.info},originSite)},600)
+}
+window.addEventListener("message",e=>{if(e.origin===originSite&&e.source===win&&e.data==="genesis-loaded"){clearInterval(job);msg("Clip received in Genesis. Verify the week, then save privately in the new tab.")}})
+</script></html>

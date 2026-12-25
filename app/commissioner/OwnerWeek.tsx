@@ -229,6 +229,8 @@ export function OwnerWeek() {
               </span>
             </a>
             <WeekPrep preview={false} />
+            <div className="gd-tools"><h2>Film Room</h2>
+            <Link className="gh-btn" href="/film-vault?manage=1">Review Play of the Week →</Link></div>
             <WeeklyRepost />
             <div className="gd-tools">
               <h2>League management</h2>

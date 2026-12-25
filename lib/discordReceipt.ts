@@ -9,6 +9,7 @@ type Interaction = {
 
 export function receiptKind(interaction: Interaction) {
   const { type, data } = interaction;
+  if(type===3 && data?.custom_id?.startsWith("film:"))return "film vote";
   if (
     (type === 2 && data?.name === "rta") ||
     (type === 3 && data?.custom_id?.startsWith("ready:"))

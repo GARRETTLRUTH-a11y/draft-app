@@ -53,6 +53,7 @@ export type Options = AdvancePlan & {
 };
 export type Purpose = "week" | "lines";
 type Input = {
+  film?:string;
   weeklyChannel?: string | null;
   purpose?: Purpose;
   room: WeeklyRoom;
@@ -130,6 +131,7 @@ function choices(input: Options) {
 // A new request always regenerates both, including on approval.
 export function prepareWeek({
   weeklyChannel,
+  film,
   purpose = "week",
   room,
   patch,
@@ -272,7 +274,7 @@ export function prepareWeek({
         nextWeek,
         includeCard,
       );
-      posts = weeklyText(label, year, edition, includeCard ? recap : null);
+      posts = weeklyText(label, year, [edition,film].filter(Boolean).join("\n"), includeCard ? recap : null);
     } catch {
       // Keep the check-in available if the optional report is unavailable.
     }

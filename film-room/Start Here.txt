@@ -1,0 +1,10 @@
+GENESIS  /  FILM ROOM    •    PLAY OF THE WEEK
+Mac companion for Genesis Highlights 3.0.10
+
+1. Leave the existing app installed. Save a game in Film Room and confirm its recording and week in League Desk. Keep Shotcut in Applications. The launcher uses Python 3 and Shotcut’s FFmpeg.
+2. Unzip this folder and open Genesis Nominations.command. Keep Terminal open while reviewing clips. The companion reads saved cuts on this Mac and checks the source fingerprint before rendering. No full recording is transferred.
+3. Choose a cut. A star beside a cut indicates the active edit. The assistant highlights five suggestions, but you can select any listed play. Correct bad timestamps, labels or missing recordings in Film Room and refresh. Hidden, duplicate, dismissed and invalid segments are omitted. Trim segments longer than 90 seconds.
+4. Preview and click Nominate for Play of the Week. Sign in to Genesis as the commissioner. Verify the week, school, player and caption. Choose Save Privately. If the browser blocks the handoff, save the MP4 and select it in Commissioner → Film Room. You can also use an existing branded H.264 Discord export up to 9.5 MB.
+5. Check the verified upload in the private shortlist before removing any originals. Only the short clip is backed up. Other edits, exports and the full game may still require your original recording.
+6. Select two to five nominees. Only Approve & Publish or Approve for Next Advance authorizes a Discord post. A vote can be changed for 48 hours. Resolve ties on Ballots. Approve each postseason round on Tournament after the last weekly winner.
+7. To finish, close the local browser tab and press Control-C in Terminal. This companion never needs the Dynasty key or Discord bot token.

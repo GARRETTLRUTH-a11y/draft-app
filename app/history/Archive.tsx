@@ -592,6 +592,7 @@ export function ArchivePage({
     <div className={"ar " + kind}>
       <section className="hb-hero">
         <div className="gh-kicker">Genesis Dynasty · League history</div>
+        {!season&&!grave&&<a className="gh-btn" href="/film-vault?view=Champions">Play of the Year Champions →</a>}
         <h1>
           {season ? "Season " : grave ? "Coach " : "CFB "}
           <em>{season ? "Summary" : grave ? "Graveyard" : "Hall of Fame"}</em>

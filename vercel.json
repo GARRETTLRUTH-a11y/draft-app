@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
+    "genesis-film": {
+      "schedule": "*/5 * * * *",
+      "path": "/api/genesis/film/scheduled",
+      "requestMethod": "GET"
+    },
     "genesis-pvp-watch": {
       "schedule": "* * * * *",
       "path": "/api/genesis/pvp/scheduled",

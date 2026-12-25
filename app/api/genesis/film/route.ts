@@ -129,6 +129,32 @@ async function serve(request: Request) {
       input.week <= week &&
       input.season === season;
     const timing = publication(room.currentWeek, input.week);
+    // The owner can check an interrupted upload by content. Never trust the
+    // client's count, uploaded file name, or receipt from opening the form.
+    if (op === "quickCheck") {
+      requireFilm(typeof input.digest === "string" && /^[a-f0-9]{64}$/.test(input.digest),
+        "Invalid clip digest.");
+      const { state } = await ledger();
+      const found = state.clips.find((c) => c.digest === input.digest);
+      if (found) {
+        requireFilm(!found.rejected && found.season === input.season &&
+          found.week === input.week && found.team === input.team &&
+          found.title === clean(input.title, 90) &&
+          found.player === clean(input.player, 54) &&
+          found.match === clean(input.match, 75),
+          "An existing clip has different details or was passed over. Check Commissioner Review.");
+        await clipBytes(found.id, found.digest);
+        return json({ verified:true, id:found.id, digest:found.digest,
+          season:found.season, week:found.week, team:found.team });
+      }
+      requireFilm(validWeek && (timing === "publish" || timing === "schedule"),
+        "Check the season and week in League Desk. Use this week or the previous voting week.");
+      requireFilm(room.players.some((p) => p.team && p.team === input.team) &&
+          !!clean(input.title,90), "Check the nomination team and title in Quick Highlights.");
+      requireFilm(!state.ballots.some((b) => b.season === season &&
+          (b.week === input.week || b.round)), "This ballot is locked. Keep your recording.");
+      return json({ verified:false });
+    }
     if (op === "submit") {
       requireFilm(
         timing === "schedule" || timing === "publish",

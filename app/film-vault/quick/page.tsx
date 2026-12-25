@@ -7,7 +7,7 @@ type Metadata = {
   season:number; week:number; digest:string;
 };
 type ClipRequest = Metadata & { bytes:string };
-type QuickHost = Window & { genesisPrivateUpload?: (request:ClipRequest) => Promise<string> };
+type QuickHost = Window & { genesisPrivateCheck?: (input:Metadata)=>Promise<string>; genesisPrivateUpload?: (request:ClipRequest) => Promise<string> };
 
 async function request(body?:Record<string,unknown>) {
   const session=await browserSession();
@@ -56,6 +56,21 @@ export default function QuickTransfer(){
         const data=await request();
         if(!active)return;
         if(!data.owner)throw Error("Commissioner access required.");
+        const params=new URLSearchParams(location.search);
+        if(params.has("verify")){
+          const matches=data.clips.filter((c:Metadata)=>c.season===Number(params.get("season"))&&c.week===Number(params.get("week"))&&c.team===params.get("team")&&c.title===params.get("title")&&c.match===params.get("match"));
+          if(matches.length!==1){setMessage("No unique match. Check Commissioner Review. Nothing was submitted.");return;}
+          const clip=matches[0];
+          const saved=await request({op:"readback",id:clip.id});
+          if(!saved.verified||saved.id!==clip.id)throw Error("Could not verify this private clip.");
+          setMessage("✓ Verified privately · "+clip.team+" · "+clip.title+" · Week "+clip.week+" · "+clip.match);
+          return;
+        }
+        host.genesisPrivateCheck=async input=>{
+          const {title,player,team,match,note,season,week,digest}=input;
+          try{return JSON.stringify(await request({op:"quickCheck",title,player,team,match,note,season,week,digest}));}
+          catch(e){return JSON.stringify({error:e instanceof Error?e.message:"Private lookup failed."});}
+        };
         host.genesisPrivateUpload=async input=>{
           try{
             setMessage("Checking "+input.team+" · "+input.title);
@@ -74,12 +89,12 @@ export default function QuickTransfer(){
       }
     }
     void boot();
-    return ()=>{active=false;delete host.genesisPrivateUpload;};
+    return ()=>{active=false;delete host.genesisPrivateCheck;delete host.genesisPrivateUpload;};
   },[]);
   return <main style={{background:"#0b141f",color:"#eff4f8",minHeight:"100vh",padding:"36px",fontFamily:"system-ui"}}>
     <strong style={{color:"#f7c359",letterSpacing:"2px"}}>GENESIS / QUICK HIGHLIGHTS</strong>
     <h1 style={{fontSize:24}}>Private Nominations</h1>
-    <p role="status">{message}</p>
+    <p role="status" style={{color:message.startsWith("✓")?"#63e2cd":"inherit"}}>{message}</p>
     {signIn && <a style={{color:"#63e2cd"}} href="/login?redirect=%2Ffilm-vault%2Fquick">Sign In To Genesis</a>}
   </main>;
 }

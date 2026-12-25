@@ -114,6 +114,13 @@ async function serve(request: Request) {
           "Private uploads ready. " + (await channelStatus(op === "channel")),
       });
     }
+    if (op === "readback") {
+      const { state } = await ledger();
+      const clip = state.clips.find((c) => c.id === id && !c.rejected);
+      if (!clip) return json({error:"Private clip unavailable."},404);
+      await clipBytes(clip.id,clip.digest);
+      return json({verified:true,id:clip.id});
+    }
     if (op === "ticket") {
       const store = await privateFilm(true),
         key = randomUUID().replaceAll("-", "");
@@ -131,6 +138,9 @@ async function serve(request: Request) {
     const timing = publication(room.currentWeek, input.week);
     // The owner can check an interrupted upload by content. Never trust the
     // client's count, uploaded file name, or receipt from opening the form.
+    const samePlay = (c:Clip) => c.season === season && c.week === input.week &&
+      c.team === input.team && !!clean(input.match,75) && c.match === clean(input.match,75) &&
+      c.title === clean(input.title,90);
     if (op === "quickCheck") {
       requireFilm(typeof input.digest === "string" && /^[a-f0-9]{64}$/.test(input.digest),
         "Invalid clip digest.");
@@ -147,6 +157,7 @@ async function serve(request: Request) {
         return json({ verified:true, id:found.id, digest:found.digest,
           season:found.season, week:found.week, team:found.team });
       }
+      requireFilm(!state.clips.some(samePlay), "This play is already in the vault with a different clip. Check Commissioner Review.");
       requireFilm(validWeek && (timing === "publish" || timing === "schedule"),
         "Check the season and week in League Desk. Use this week or the previous voting week.");
       requireFilm(room.players.some((p) => p.team && p.team === input.team) &&
@@ -191,7 +202,7 @@ async function serve(request: Request) {
           "This ballot is already locked.",
         );
         requireFilm(
-          !s.clips.some((t) => t.id === id || t.digest === c.digest),
+          !s.clips.some((t) => t.id === id || t.digest === c.digest || samePlay(t)),
           "That clip has already been saved.",
         );
         s.clips.push(c);

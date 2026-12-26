@@ -1,4 +1,4 @@
-import { inspectAdvance } from "@/lib/advanceHistory";
+import { cleanAdvance } from "@/lib/advanceHistory";
 import { refreshBoard, sweepReady } from "@/lib/readyNotice";
 import { updateHeaders } from "@/lib/pvpHeaders";
 import { archivePending, due } from "@/lib/pvpArchiveSync";
@@ -83,8 +83,8 @@ export async function GET(request: Request) {
   const room = row.season_data;
   after(() => updateHeaders(db, room));
   after(() =>
-    inspectAdvance(db, room).catch(() =>
-      console.warn("Genesis advance inventory pending"),
+    cleanAdvance(db, room).catch(() =>
+      console.warn("Genesis advance cleanup pending"),
     ),
   );
   if (due(activeBatch(room), now)) after(() => archivePending(db));

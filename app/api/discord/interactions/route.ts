@@ -1360,6 +1360,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
         ? {
             ...item,
             teamRoleIds: roleAuth.teamRoleIds,
+            watch: { since: Date.parse(lockedAt), ...item.watch, stream: { url: streamUrl, at: Date.parse(lockedAt) } },
             status: "locked" as const,
             lockedAt,
           }
@@ -2228,6 +2229,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
           ? {
               ...item,
               teamRoleIds: roleAuth.teamRoleIds,
+              watch: { since: Date.parse(lockedAt), ...item.watch, stream: { url: streamUrl, at: Date.parse(lockedAt) } },
               status: "locked" as const,
               lockedAt,
             }

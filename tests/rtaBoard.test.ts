@@ -177,3 +177,41 @@ test("No duplicate posts on a failed read, no adoption of other weeks, users or 
   assert.deepEqual(calls, ["GET", "POST"]);
   assert.equal(result.id, id);
 });
+
+test("waiting rows distinguish verified games from streams, stale info, byes and rulings", () => {
+  const r = room(),
+    now = Date.now();
+  const slate = {
+    year: 2029,
+    stage: 5,
+    at: now,
+    byes: ["School 15"],
+    games: [
+      { away: "School 16", home: "Arkansas", final: "10–17" },
+      { away: "School 17", home: "Baylor State", final: null },
+    ],
+  };
+  const m = {
+    id: "g",
+    awayTeam: "School 18",
+    homeTeam: "School 19",
+    seasonYear: 2029,
+    seasonWeek: 5,
+    status: "locked",
+    watch: { since: now, stream: { url: "https://twitch.tv/game", at: now } },
+  } as NonNullable<SeasonData["genesisPicks"]>["matchups"][number];
+  r.genesisPicks = { matchups: [m] };
+  const show = () => boardMessage(r, [], undefined, slate).content;
+  assert.match(show(), /School 15 · 🗓️ Bye · RTA Only/);
+  assert.match(show(), /School 16 · ✅ Final · RTA Only/);
+  assert.match(show(), /School 17 · ⏳ Needs to Play/);
+  assert.equal(show().match(/▶️ Playing/g)?.length, 2);
+  assert.doesNotMatch(show(), /Baylor · /);
+  m.watch = undefined;
+  assert.doesNotMatch(show(), /Playing/);
+  m.status = "voided";
+  m.voidReason = "auto_sim";
+  assert.match(show(), /✳️ Fair Sim/);
+  slate.stage = 4;
+  assert.doesNotMatch(show(), /RTA Only/);
+});

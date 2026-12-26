@@ -276,6 +276,7 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
         }
       }
       if (url.host === "discord.com") {
+        if (path === "/api/v10/guilds/" + guild + "/channels") return Response.json([]);
         if (path === "/api/v10/channels/" + PVP_PARENT_CHANNEL_ID)
           return Response.json({ id: PVP_PARENT_CHANNEL_ID, guild_id: guild });
         const base = "/api/v10/channels/" + thread;

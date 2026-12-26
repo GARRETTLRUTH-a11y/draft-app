@@ -1,3 +1,4 @@
+import { waitingGame, type Slate } from "./rtaGame";
 import { createHash } from "node:crypto";
 import { genesisRoom } from "./genesisRelease";
 import { leagueOrigin } from "./leagueShare";
@@ -32,6 +33,7 @@ export function boardMessage(
   room: SeasonData,
   gameReady?: number[],
   placeholder?: string,
+  slate?: Slate,
 ): DiscordMessage & { content: string } {
   const w = room.advanceWindow;
   const planned =
@@ -70,6 +72,10 @@ export function boardMessage(
           : "";
       return {
         status,
+        game:
+          status === "waiting" || status === "silent"
+            ? waitingGame(room, p.team, slate)
+            : "",
         readyOnVacation: status === "ready" && p.onVacation,
         name: clean(p.name) || "Coach",
         team: clean(p.team || ""),
@@ -115,6 +121,7 @@ export function boardMessage(
           shorten(p.name, limit) +
           "**" +
           team +
+          (p.game ? " · " + p.game : "") +
           (p.readyOnVacation ? " · Vacation" : "") +
           note
         );

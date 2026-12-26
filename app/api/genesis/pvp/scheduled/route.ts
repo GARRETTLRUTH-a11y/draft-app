@@ -1,3 +1,5 @@
+import { inspectAdvance } from "@/lib/advanceHistory";
+import { refreshBoard, sweepReady } from "@/lib/readyNotice";
 import { updateHeaders } from "@/lib/pvpHeaders";
 import { archivePending, due } from "@/lib/pvpArchiveSync";
 import { activeBatch } from "@/lib/pvpArchive";
@@ -50,7 +52,7 @@ async function scores(room: SeasonData, games: Game[], now: number) {
     );
     const result = verifiedResults(room, snapshot, league, now);
     await cache.set(key, now, { ttl: 300 }).catch(() => {});
-    return result;
+    return { result, snapshot };
   } catch {
     console.warn("Genesis PvP waiting for an aligned Dynasty snapshot");
   }
@@ -80,6 +82,11 @@ export async function GET(request: Request) {
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
   after(() => updateHeaders(db, room));
+  after(() =>
+    inspectAdvance(db, room).catch(() =>
+      console.warn("Genesis advance inventory pending"),
+    ),
+  );
   if (due(activeBatch(room), now)) after(() => archivePending(db));
   const games = (room.genesisPicks?.matchups || []).filter(
     (g) =>
@@ -94,6 +101,7 @@ export async function GET(request: Request) {
   );
   // Settled games leave the score watcher, but still need their Discord titles reconciled.
   if (!games.length) {
+    after(() => refreshIfChanged(db, room));
     await reconcileTitles(room);
     return new Response(null, { status: 204 });
   }
@@ -103,7 +111,7 @@ export async function GET(request: Request) {
     finals = 0;
   const chat = new Map<string, { guild: string; messages: Message[] }>();
   const streams = new Map<string, Stream | null>();
-  const [result] = await Promise.all([
+  const [scan] = await Promise.all([
     scores(room, games, now),
     Promise.all(
       games.map(async (g) => {
@@ -145,6 +153,7 @@ export async function GET(request: Request) {
       }),
     ),
   ]);
+  const result = scan?.result;
   let next = room;
   for (const g of games) {
     if (!streams.has(g.id)) continue;
@@ -152,6 +161,7 @@ export async function GET(request: Request) {
   }
   if (next !== room && !(await replace(db, row, next)))
     return new Response(null, { status: 409 });
+  after(() => refreshIfChanged(db, next, scan?.snapshot));
   for (const m of next.genesisPicks!.matchups) {
     if (!streams.has(m.id)) continue;
     const prior = games.find((g) => g.id === m.id)!;
@@ -200,4 +210,40 @@ async function reconcileTitles(room: SeasonData) {
   const result = await syncTitles(room).catch(() => null);
   if (!result || result.verified || result.pending)
     console.info("Genesis PvP titles", JSON.stringify(result));
+}
+
+async function refreshIfChanged(
+  db: Parameters<typeof refreshBoard>[0],
+  room: SeasonData,
+  snapshot?: Awaited<ReturnType<typeof readSnapshot>>,
+) {
+  try {
+    const cache = getCache(),
+      key = "rta-play-v1/" + room.seasonYear + "/" + room.currentWeek;
+    const state = JSON.stringify(
+      (room.genesisPicks?.matchups ?? [])
+        .filter((g) => thisWeek(room, g))
+        .map((g) => [
+          g.id,
+          g.status,
+          g.watch?.stream?.at,
+          g.watch?.delayed,
+          g.watch?.review,
+          g.watch?.candidate?.first,
+          g.ruling?.kind,
+        ]),
+    );
+    if (!snapshot && (await cache.get(key)) === state) return;
+    const updated = snapshot
+      ? await sweepReady(
+          db,
+          room,
+          snapshot,
+          Number(process.env.GENESIS_LEAGUE_ID),
+        )
+      : await refreshBoard(db, room);
+    if (updated !== "pending") await cache.set(key, state, { ttl: 600 });
+  } catch {
+    console.warn("Genesis board refresh pending");
+  }
 }

@@ -1,3 +1,4 @@
+import type { Slate } from "./rtaGame";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { weeklyRelease } from "./genesisRelease";
 import { latest } from "./genesisStore";
@@ -16,7 +17,7 @@ import type { SeasonData } from "./season";
 
 type Snapshot = Parameters<typeof weeklyBundle>[1];
 type Result = "posted" | "pending" | "already" | "skipped";
-type GameState = { at: number; teams: [number, string][] };
+type GameState = { slate?: Slate; at: number; teams: [number, string][] };
 type RecordState = { message?: string; game?: GameState };
 const valid = (id?: string): id is string =>
   !!id && /^[1-9]\d{15,20}$/.test(id);
@@ -71,6 +72,7 @@ type Delivery = {
   message?: string;
   allowCreate?: boolean;
   ready?: number[];
+  slate?: Slate;
 };
 // A periodic sync may only edit this week's own bot message. Never turn a
 // read failure into a POST. Only explicit commissioner actions can create.
@@ -99,7 +101,7 @@ export async function deliverBoard(
   } else messages = await api("GET", "?limit=100");
   const prior = selectBoard(messages, room, app, channel);
   if (!prior && !allowCreate) return { status: "skipped" as const };
-  const payload = boardMessage(room, ready);
+  const payload = boardMessage(room, ready, undefined, options.slate);
   if (prior && prior.content === payload.content && !prior.embeds?.length)
     return { status: "already" as const, id: prior.id };
   const result: BoardPost = prior
@@ -144,7 +146,10 @@ export async function refreshBoard(
     const game = options.game;
     if (game)
       await updateStore<RecordState>(db, path, (old) =>
-        old?.game && old.game.at >= game.at ? null : { ...old, game },
+        old?.game &&
+        (old.game.at > game.at || (old.game.at === game.at && old.game.slate))
+          ? null
+          : { ...old, game },
       );
     // Fetch the current roster after resolving the channel. If two coaches
     // check in together, reconcile once more after the edit before returning.
@@ -162,6 +167,7 @@ export async function refreshBoard(
         token,
         message: state?.message,
         allowCreate: options.create,
+        slate: state?.game?.slate,
         ready: options.roomOnly
           ? undefined
           : inGame(row.season_data, state?.game),
@@ -222,8 +228,17 @@ export async function sweepReady(
       week &&
       week.year === room.seasonYear &&
       week.stage === room.currentWeek
-    )
-      game = gameState(room, week.gameReady, Date.parse(week.syncedAt));
+    ) {
+      const at = Date.parse(week.syncedAt);
+      game = gameState(room, week.gameReady, at);
+      game.slate = {
+        at,
+        year: week.year,
+        stage: week.stage,
+        byes: week.byes,
+        games: week.games,
+      };
+    }
   } catch {
     /* Retain the last aligned same-week snapshot during a brief outage. */
   }

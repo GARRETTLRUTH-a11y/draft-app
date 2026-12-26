@@ -300,7 +300,7 @@ export async function readWeeklyAwards(
         const group = final.pvp ? pvp : cpu;
         if (!game.has_box_score) return;
         const key = [
-          "genesis-box-v4",
+          "genesis-box-v5",
           league,
           season,
           week,

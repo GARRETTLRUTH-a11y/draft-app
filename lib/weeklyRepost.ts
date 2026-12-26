@@ -1,3 +1,4 @@
+import { graphic } from "./weekArt";
 import { checkBot } from "./launchRoster";
 import { weekChannels } from "./discordWeekChannels";
 import { ReviewError } from "./dynasty";
@@ -291,7 +292,10 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     cleanup: false,
     boxes: awards.gameStars?.filter((g) => g.flow?.length).length ?? 0,
   };
-  if (revision === undefined) return review;
+  if (revision === undefined) {
+    for (const item of Object.values(issue.art)) await graphic(item);
+    return review;
+  }
   if (unchanged || digest !== revision)
     throw new ReviewError(
       "The preview is unchanged or the feed changed. Review again.",

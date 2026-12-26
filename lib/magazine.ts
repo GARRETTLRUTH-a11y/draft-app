@@ -271,7 +271,7 @@ export function magazine(
             .filter((x) => !stars.includes(x) && !next.includes(x))
             .join("\n"),
           numbers.length
-            ? "**By the Numbers** · " +
+            ? "\n**By the Numbers** · " +
               plain(g.away.name) +
               " / " +
               plain(g.home.name) +
@@ -279,7 +279,7 @@ export function magazine(
               numbers.join("   •   ")
             : "",
           stars.length
-            ? "**Players of the Game**\n" +
+            ? "\n**Players of the Game**\n" +
               stars
                 .map((x) =>
                   x
@@ -292,7 +292,7 @@ export function magazine(
                 .join("\n")
             : "",
           next.length
-            ? "**Looking Ahead**\n" +
+            ? "\n**Looking Ahead**\n" +
               next.map((x) => x.replace(/^Week \d+ · /, "")).join("\n")
             : "",
         ]
@@ -370,7 +370,7 @@ export function magazine(
           "**" +
             title +
             "** · " +
-            plain(first[0]) +
+            plain(first[0]).replace(/^([A-Z])\.(?=[A-Z])/, "$1. ") +
             " (" +
             tag(first[1], true) +
             ") · " +
@@ -573,7 +573,7 @@ export function magazine(
     .slice(0, 3);
   if (watch.length)
     add(
-      section("👀 Games to Watch · Week " + week),
+      section("👀 Games to Watch · Week " + week + " · Opening Matchups"),
       watch.map((w) => w.text),
       "GAME OF THE WEEK",
       [watch[0].matchup, "Genesis  /  Week " + week],

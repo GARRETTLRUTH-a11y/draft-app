@@ -165,5 +165,5 @@ export function gameFlow(box: Record<string, unknown>, away: Side, home: Side) {
 export function splits(box:Record<string,unknown>,away:Side,home:Side){
  const a=totals(box.Away,away.score),b=totals(box.Home,home.score)
  const half=(q:number[])=>q[0]+q[1]
- return {half:a.q&&b.q?[half(a.q),half(b.q)]:null,yards:a.yards!=null&&b.yards!=null?[a.yards,b.yards]:null,turnovers:a.turnovers!=null&&b.turnovers!=null?[a.turnovers,b.turnovers]:null,ot:!!a.q&&a.q.length>4&&a.q.length===b.q?.length}
+ return {half:a.q&&b.q?[half(a.q),half(b.q)]:null,yards:a.yards!=null&&b.yards!=null?[a.yards,b.yards]:null,turnovers:a.turnovers!=null&&b.turnovers!=null?[a.turnovers,b.turnovers]:null,ot:!!a.q&&!!b.q&&a.q.length===b.q.length&&a.q.length>4&&a.q.slice(0,4).reduce((x,y)=>x+y,0)===b.q.slice(0,4).reduce((x,y)=>x+y,0)&&[...a.q.slice(4),...b.q.slice(4)].some(n=>n>0)}
 }

@@ -92,3 +92,9 @@ test("Image and text delivery edits the opening post without role pings", async 
   assert.equal(count, 5);
   assert.equal(live[0], linkedCover(posts, ids, guild, channel));
 });
+test("Zero-filled extra slots are regulation, scoring after a fourth quarter tie is overtime",()=>{
+ const check=(q:number[])=>splits({Away:{Score:7,Quarters:[7,0,0,0,0,0]},Home:{Score:10,Quarters:q}},{name:"A",score:7},{name:"B",score:10}).ot;
+ assert.equal(check([7,0,0,3,0,0]),false);
+ assert.equal(check([7,0,0,0,3,0]),true);
+ assert.equal(check([0,0,0,0,10,0]),false);
+});

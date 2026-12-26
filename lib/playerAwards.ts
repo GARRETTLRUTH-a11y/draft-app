@@ -157,8 +157,8 @@ export function gameLeaders(
       const result = evaluate(p.Stats, unit);
       if (result.points > 0) {
         if(unit==="offense"){
-          const attempts=p.Stats.passAttempts??p.Stats.passAtt;
-          const completions=p.Stats.passCompletions??p.Stats.passComp;
+          const attempts=p.Stats.passAttempts??p.Stats.passAtt??p.Stats.passAttempt;
+          const completions=p.Stats.passCompletions??p.Stats.passComp??p.Stats.passComplete??p.Stats.passCompleted;
           const rating=typeof attempts==="number"&&Number.isInteger(attempts)&&attempts>=15&&typeof completions==="number"&&Number.isInteger(completions)&&completions>=0&&completions<=attempts&&typeof p.Stats.passYards==="number"?
           Math.round((8.4*p.Stats.passYards+330*(result.figures.passTD??0)+100*completions-200*(result.figures.passINT??0))/attempts*10)/10:undefined;
           leaders.push(JSON.stringify([base.name,base.school,{...result.figures,rating}]))

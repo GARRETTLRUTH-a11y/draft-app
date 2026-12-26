@@ -46,16 +46,18 @@ export function weeklyText(
   year: number,
   edition: string,
   recap: RecapCard | null,
-  mention: (text: string) => string = (text) => text,
+  mention: (text: string, recap?: boolean) => string = (text) => text,
 ) {
   const out: string[] = [];
-  const format = (section: string) =>
+  const format = (isRecap: boolean) => (section: string) =>
     section
       .split("\n")
       .map((line) => {
-        if (/^(?:#{1,3} |#\d+ )/.test(line)) return mention(line);
+        if (/^(?:#{1,3} |#\d+ )/.test(line)) return mention(line, isRecap);
         if (/^(?:⭐|(?:Offense|Defense|(?:PvP|vs CPU) [OD]) · )/.test(line))
-          return line.replace(/\([^()\n]+\)/g, (school) => mention(school));
+          return line.replace(/\([^()\n]+\)/g, (school) =>
+            mention(school, isRecap),
+          );
         return line;
       })
       .join("\n");
@@ -71,7 +73,10 @@ export function weeklyText(
           ),
       );
     out.push(
-      ...pages("# " + label + " preview · " + year, sections.map(format)),
+      ...pages(
+        "# " + label + " preview · " + year,
+        sections.map(format(false)),
+      ),
     );
   }
   if (recap) {
@@ -88,7 +93,7 @@ export function weeklyText(
               f.value.replace(/\]\((https:\/\/[^)]+)\)/g, "](<$1>)"),
           ),
           editionFooter(recap.url),
-        ].map(format),
+        ].map(format(true)),
       ),
     );
   }

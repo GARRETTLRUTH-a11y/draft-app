@@ -261,7 +261,7 @@ export function prepareWeek({
   const nextWeek = d.ahead === 1 && stage > 1;
   const coverage = !patch && sendPrompt && options.coverage !== false;
   let posts: string[] = [];
-  const tags = coverage ? bot?.weeklyRoles?.(room) : undefined;
+  const tags = coverage ? bot?.weeklyRoles?.(target) : undefined;
   if (coverage) {
     try {
       const news = buildNews(target, snap, league, now);

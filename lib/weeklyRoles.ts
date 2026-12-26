@@ -1,3 +1,4 @@
+import { cpuAt } from "./autopilot";
 import { CFB_TEAMS } from "./cfbTeams";
 import { teamKey } from "./dynasty";
 import type { SeasonData } from "./season";
@@ -32,10 +33,19 @@ const school = new RegExp(
 );
 
 export function weeklyRoles(
-  room: Pick<SeasonData, "discordTeamRoleIds">,
+  room: Pick<SeasonData, "discordTeamRoleIds"> & {
+    players?: { team?: string | null }[];
+    seasonYear?: number;
+    currentWeek?: number;
+    cpuTerms?: SeasonData["cpuTerms"];
+  },
   guild: string,
   roles: Role[],
 ) {
+  const key = (label: string) => teamKey(roleSchool(label) ?? label);
+  const coached = new Set(
+    room.players?.map((p) => key(p.team ?? "")).filter(Boolean),
+  );
   const directory = { guild, roles, top: 0, manage: false };
   const tags = new Map<string, string>();
   const names = new Map<string, string>();
@@ -47,10 +57,23 @@ export function weeklyRoles(
     names.set(tag, "@" + role.name);
   }
   return {
-    mention: (text: string) =>
-      text.replace(school, (raw, label?: string) =>
-        label ? (tags.get(teamKey(roleSchool(label) ?? label)) ?? raw) : raw,
-      ),
+    mention: (text: string, recap = false) =>
+      text.replace(school, (raw, label?: string) => {
+        if (!label) return raw;
+        const id = key(label);
+        const autopilot =
+          room.seasonYear != null &&
+          room.currentWeek != null &&
+          cpuAt(
+            { seasonYear: room.seasonYear, cpuTerms: room.cpuTerms },
+            roleSchool(label) ?? label,
+            room.currentWeek - (recap ? 1 : 0),
+          );
+        // Former coaches' schools can still have Discord roles.
+        if (autopilot || (coached.size && !coached.has(id)))
+          return "**" + label + "**";
+        return tags.get(id) ?? raw;
+      }),
     display: (text: string) =>
       text.replace(/<@&\d+>/g, (tag) => names.get(tag) ?? tag),
   };

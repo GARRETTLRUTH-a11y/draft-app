@@ -130,3 +130,44 @@ test("Discord transport suppresses role notifications", async (t) => {
   );
   assert.ok((await sendWeeklyText(guild, mention("Baylor"), "test")).ok);
 });
+
+test("CPU opponents are bold even with leftover roles, only in headings and player lines", () => {
+  const tags = weeklyRoles(
+    {
+      seasonYear: 2029,
+      currentWeek: 6,
+      players: [{ team: "Baylor" }, { team: "LSU" }],
+      cpuTerms: [{ team: "LSU", season: 2029, from: 5, until: 6 }],
+    },
+    guild,
+    roles,
+  );
+  assert.equal(tags.mention("LSU"), tag(2));
+  assert.equal(tags.mention("LSU", true), "**LSU**");
+  assert.equal(tags.mention("Florida State"), "**Florida State**");
+  const posts = weeklyText(
+    "Week 5",
+    2029,
+    "**#1 Baylor (4–0)**\nBaylor plays Florida.",
+    {
+      title: "Genesis SportsCenter • Week 4 recap",
+      description: "Baylor beat Florida.",
+      footer: { text: "Final" },
+      color: 0,
+      fields: [
+        {
+          name: "Baylor 28–20 #7 Florida · vs CPU",
+          value:
+            "Florida trailed Baylor.\n⭐ J. Smith (Florida) · 125 yards\nWeek 5 · Baylor vs. Indiana.",
+        },
+      ],
+      url: "https://example.com/sportscenter?week=4",
+    },
+    tags.mention,
+  ).join("\n");
+  assert.ok(posts.includes("### " + tag(0) + " 28–20 #7 **Florida** · vs CPU"));
+  assert.ok(posts.includes("⭐ J. Smith (**Florida**) · 125 yards"));
+  assert.ok(posts.includes("Florida trailed Baylor."));
+  assert.ok(posts.includes("Week 5 · Baylor vs. Indiana."));
+  assert.ok(!posts.includes(tag(1)));
+});

@@ -59,10 +59,84 @@ export function editionPosts(
       return [];
   }
   return phase === 2 &&
-    candidates.some(m=>m.content.includes("[Genesis SportsCenter]")) &&
+    candidates.some((m) => m.content.includes("[Genesis SportsCenter]")) &&
     candidates
       .at(-1)
       ?.content.includes("/sportscenter?week=" + (week - 1) + ">)")
     ? candidates.map((m) => ({ id: m.id, content: m.content }))
     : [];
+}
+
+export type ArchivedEdition = {
+  weekly: string;
+  old: { id: string; content: string }[];
+  parts: string[];
+};
+
+// Only resume a cleanup when every replacement is already present in order.
+// Reconstruct missing originals from the archive for validation only.
+export function pendingCleanup(
+  messages: EditionPost[],
+  backup: ArchivedEdition,
+  app: string,
+  channel: string,
+  year: number,
+  week: number,
+) {
+  const { old, parts } = backup;
+  if (
+    backup.weekly !== channel ||
+    !old.length ||
+    !parts.length ||
+    old.length + parts.length > 50
+  )
+    return;
+  const ids = new Set(old.map((m) => m.id));
+  if (
+    ids.size !== old.length ||
+    old.some(
+      (m, i) =>
+        !/^\d{16,21}$/.test(m.id) ||
+        (i > 0 && BigInt(m.id) <= BigInt(old[i - 1].id)),
+    )
+  )
+    return;
+  const live = messages.filter(
+    (m) =>
+      m.channel_id === channel &&
+      m.author.bot &&
+      m.author.id === app &&
+      !m.webhook_id,
+  );
+  const fresh = live
+    .filter((m) => BigInt(m.id) > BigInt(old.at(-1)!.id))
+    .reverse();
+  if (
+    fresh.length !== parts.length ||
+    fresh.some((m, i) => m.content !== parts[i] || m.edited_timestamp)
+  )
+    return;
+  const remaining = live.filter((m) => ids.has(m.id));
+  if (!remaining.length) return;
+  const rebuilt = old
+    .map(
+      (m) =>
+        remaining.find((r) => r.id === m.id) ?? {
+          ...m,
+          channel_id: channel,
+          author: { id: app, bot: true },
+          type: 0,
+        },
+    )
+    .reverse();
+  const checked = editionPosts(rebuilt, app, channel, year, week);
+  if (
+    checked.length !== old.length ||
+    checked.some((m, i) => m.id !== old[i].id || m.content !== old[i].content)
+  )
+    return;
+  return {
+    fresh,
+    remaining: old.filter((m) => remaining.some((r) => r.id === m.id)),
+  };
 }

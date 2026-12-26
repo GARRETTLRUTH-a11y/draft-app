@@ -80,14 +80,24 @@ export function WeeklyRepost() {
               <section>
                 <h3>
                   Week {edition.week} · {edition.season} ·{" "}
-                  {edition.parts.length} New Posts
+                  {edition.parts.length}{" "}
+                  {edition.cleanup ? "Verified Live Posts" : "New Posts"}
                 </h3>
-                <p>
-                  {edition.boxes} games with team stats. Posts will be sent
-                  quietly and verified before deleting the {edition.old.length}{" "}
-                  originals. Their text is archived privately. Old links will
-                  expire. RTA, matchups and the league week stay unchanged.
-                </p>
+                {edition.cleanup ? (
+                  <p>
+                    All replacement posts match the archive. Remove the{" "}
+                    {edition.old.length} remaining originals without reposting.
+                    The original text is backed up. Old links will expire.
+                  </p>
+                ) : (
+                  <p>
+                    {edition.boxes} games with team stats. Posts will be sent
+                    quietly and verified before deleting the{" "}
+                    {edition.old.length} originals. Their text is archived
+                    privately. Old links will expire. RTA, matchups and the
+                    league week stay unchanged.
+                  </p>
+                )}
                 <details>
                   <summary>Original Posts</summary>
                   {edition.old.map((m) => (
@@ -112,7 +122,9 @@ export function WeeklyRepost() {
                     disabled={busy}
                     onClick={() => void run("replaceEdition")}
                   >
-                    Replace Week {edition.week} Preview in Discord
+                    {edition.cleanup
+                      ? "Finish Removing Originals"
+                      : "Replace Week " + edition.week + " Preview in Discord"}
                   </button>
                 )}
               </section>

@@ -20,7 +20,11 @@ type Message = {
   edited_timestamp?: string | null;
   reactions?: { count: number }[];
 };
-async function discord<T>(path: string, method = "GET"): Promise<T> {
+async function discord<T>(
+  path: string,
+  method = "GET",
+  retries = 4,
+): Promise<T> {
   const r = await fetch("https://discord.com/api/v10" + path, {
     method,
     headers: { Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim() },
@@ -28,6 +32,17 @@ async function discord<T>(path: string, method = "GET"): Promise<T> {
     cache: "no-store",
     signal: AbortSignal.timeout(6000),
   });
+  if (r.status === 429 && retries > 0) {
+    const retry = Number(
+      r.headers.get("retry-after") ?? (await r.json()).retry_after,
+    );
+    if (Number.isFinite(retry) && retry >= 0 && retry <= 15) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.ceil(retry * 1000) + 250),
+      );
+      return discord<T>(path, method, retries - 1);
+    }
+  }
   if (!r.ok)
     throw new ReviewError(
       "Discord could not verify the weekly channel (" + r.status + ").",
@@ -70,7 +85,14 @@ export async function weeklyChannels() {
     m.author.id === app && m.author.bot && !m.webhook_id;
   const recent = async () => (await messages(weekly)).filter(own);
   const link = "https://discord.com/channels/" + guild + "/";
-  return { weekly, link, recent, rankings, messages, roleFormatter: bot.weeklyRoles };
+  return {
+    weekly,
+    link,
+    recent,
+    rankings,
+    messages,
+    roleFormatter: bot.weeklyRoles,
+  };
 }
 export async function inspectWeekly() {
   const { weekly, link, recent, rankings, messages } = await weeklyChannels();
@@ -80,7 +102,7 @@ export async function inspectWeekly() {
   ]);
   return {
     url: link + weekly,
-    previous: posts.slice(0, 12).map((m) => ({
+    previous: posts.slice(0, 30).map((m) => ({
       id: m.id,
       title: preview(m).split("\n")[0],
       size: m.content.length,
@@ -96,8 +118,12 @@ export async function inspectWeekly() {
 }
 
 import { createHash } from "node:crypto";
-import { editionPosts } from "./editionMatch";
-import { adminDB, prepareVault, append, latest } from "./genesisStore";
+import {
+  editionPosts,
+  pendingCleanup,
+  type ArchivedEdition,
+} from "./editionMatch";
+import { vault, adminDB, prepareVault, append, latest } from "./genesisStore";
 import { sendWeeklyText } from "./discordSend";
 import { connectDynasty, snapshotFrom } from "./readDynasty";
 import { buildNews } from "./newsroom";
@@ -117,9 +143,72 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
     weeklyChannels(),
   ]);
-  const [snap, posts, center] = await Promise.all([
+  const posts = await recent();
+  const store = adminDB();
+  const folder = "weekly-editions/" + weekly;
+  const archive = await store.storage.from(vault).list(folder, {
+    sortBy: { column: "name", order: "desc" },
+    limit: 1,
+  });
+  const first = archive.data?.[0]?.name;
+  if (first && /^\d{16,21}$/.test(first)) {
+    const { value } = await latest<ArchivedEdition>(
+      store,
+      folder + "/" + first,
+    );
+    const season = room.seasonYear,
+      week = room.currentWeek - 1;
+    const app = process.env.DISCORD_APPLICATION_ID!.trim();
+    const pending =
+      value &&
+      value.old[0]?.id === first &&
+      pendingCleanup(posts, value, app, weekly, season, week);
+    if (value && pending) {
+      const { fresh, remaining } = pending;
+      const digest = hash([
+        "cleanup",
+        value,
+        remaining,
+        fresh.map((m) => m.id),
+      ]);
+      const url = link + weekly;
+      const tags = roleFormatter?.(room);
+      const review = {
+        url,
+        week,
+        season,
+        revision: digest,
+        unchanged: false,
+        boxes: 0,
+        cleanup: true,
+        old: remaining,
+        parts: tags ? value.parts.map(tags.display) : value.parts,
+      };
+      if (revision === undefined) return review;
+      if (revision !== digest)
+        throw new ReviewError("Posts changed. Review again.");
+      for (const m of remaining)
+        await discord("/channels/" + weekly + "/messages/" + m.id, "DELETE");
+      const final = await recent();
+      if (
+        final.some((m) => value.old.some((o) => o.id === m.id)) ||
+        !fresh.every((m) =>
+          final.some((f) => f.id === m.id && f.content === m.content),
+        )
+      )
+        throw new ReviewError("Verify the final messages in Discord.");
+      return {
+        ...review,
+        receipt: {
+          url: url + "/" + fresh[0].id,
+          posted: fresh.length,
+          removed: value.old.length,
+        },
+      };
+    }
+  }
+  const [snap, center] = await Promise.all([
     snapshotFrom(source, true),
-    recent(),
     recruitingFrom({ ...source, calendar: () => source.calendar(true) }).then(
       (raw) => buildCenter(raw, room, league),
     ),
@@ -183,12 +272,15 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
   const unchanged = hash(parts) === hash(old.map((m) => m.content));
   const review = {
     url,
-    old: tags ? old.map(m => ({ ...m, content: tags.display(m.content) })) : old,
+    old: tags
+      ? old.map((m) => ({ ...m, content: tags.display(m.content) }))
+      : old,
     parts: tags ? parts.map(tags.display) : parts,
     week,
     season,
     revision: digest,
     unchanged,
+    cleanup: false,
     boxes: awards.gameStars?.filter((g) => g.flow?.length).length ?? 0,
   };
   if (revision === undefined) return review;

@@ -17,6 +17,7 @@ export type Proposal = KickoffTime & {
   votes: Partial<Record<Side, string>>;
   status: "pending" | "confirmed" | "declined" | "expired";
   dirty: boolean;
+  commissionerConfirmed?: boolean;
 };
 export function schedulable(room: SeasonData, g: Game, now: number) {
   return (
@@ -199,6 +200,33 @@ function confirmSide(
     kickoffReminderSentAt: undefined,
   };
 }
+// Commissioner attestation is distinct from a coach vote and response time.
+export function confirmAgreement(g: Game, event: string, now: number): Game {
+  const p = g.kickoffProposal;
+  if (
+    !p ||
+    p.status !== "pending" ||
+    p.choices ||
+    !(Date.parse(p.at) > now) ||
+    BigInt(event) < BigInt(p.last)
+  )
+    return g;
+  return {
+    ...g,
+    kickoffProposal: {
+      ...p,
+      commissionerConfirmed: true,
+      status: "confirmed",
+      dirty: true,
+      last: event,
+    },
+    scheduledKickoffAt: p.at,
+    scheduledKickoffTimeZone: p.zone,
+    kickoffScheduleMessageId: p.messageId,
+    autoLockAtKickoff: g.autoLockAtKickoff !== false,
+    kickoffReminderSentAt: undefined,
+  };
+}
 export function expire(g: Game, open: boolean, now: number): Game {
   const p = g.kickoffProposal;
   if (!p || p.status !== "pending" || (open && Date.parse(p.at) > now))
@@ -299,14 +327,16 @@ export function kickoffCard(g: Game) {
       ? "**" + label + "** · Discord shows your local time above."
       : "",
     pending || confirmed
-      ? (["away", "home"] as const)
-          .map(
-            (side) =>
-              (p.votes[side] ? "✅ " : "◯ ") +
-              clean(g[side === "away" ? "awayTeam" : "homeTeam"]) +
-              (p.votes[side] ? " confirmed" : " waiting"),
-          )
-          .join("   ·   ")
+      ? confirmed && p.commissionerConfirmed
+        ? "Agreed kickoff confirmed by the commissioner."
+        : (["away", "home"] as const)
+            .map(
+              (side) =>
+                (p.votes[side] ? "✅ " : "◯ ") +
+                clean(g[side === "away" ? "awayTeam" : "homeTeam"]) +
+                (p.votes[side] ? " confirmed" : " waiting"),
+            )
+            .join("   ·   ")
       : "",
     previous,
     pending
@@ -337,6 +367,7 @@ export function kickoffCard(g: Game) {
               button("confirm", 3, "Confirm kickoff"),
               button("change", 1, "Suggest another time"),
               button("decline", 2, "Can’t make it"),
+              button("agreed", 2, "Commish · Confirm Agreement"),
             ],
           },
         ]

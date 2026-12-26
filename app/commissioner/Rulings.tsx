@@ -1,4 +1,6 @@
 "use client";
+import { PvpStatus } from "./PvpStatus";
+import type { TitleBoard } from "@/lib/pvpTitles";
 import { useState } from "react";
 import { SchoolName } from "@/components/School";
 import { useCommissionerFeed } from "@/components/hub/useCommissionerFeed";
@@ -29,6 +31,7 @@ function Editor({
           "accept",
           "replay",
           "force",
+          "sim",
           "forfeit",
           "void",
         ];
@@ -44,9 +47,11 @@ function Editor({
           (kind === "accept"
             ? "This score overrides EA in Genesis history and gets half weight in future lines."
             : "Use normal model weight for the completed replay.")
-        : award
-          ? "Record the awarded win, void bets and release stakes. No simulated margin enters the line model."
-          : "Cancel bets, release stakes and exclude this game from Genesis performance records.";
+        : kind === "sim"
+          ? "Void every wager and release stakes. No winner is assigned."
+          : award
+            ? "Record the awarded win, void bets and release stakes. No simulated margin enters the line model."
+            : "Cancel bets, release stakes and exclude this game from Genesis performance records.";
   return (
     <form
       onSubmit={(e) => {
@@ -187,13 +192,61 @@ function Editor({
   );
 }
 export function Rulings({ refreshInbox }: { refreshInbox: () => unknown }) {
-  const { result, error, refresh, replace, busy } =
-    useCommissionerFeed<RulingBoard>("/api/genesis/rulings", false);
+  const { result, error, refresh, replace, busy } = useCommissionerFeed<
+    RulingBoard & { threads: TitleBoard }
+  >("/api/genesis/rulings", false);
   const [selected, select] = useState(() =>
     typeof window === "undefined"
       ? ""
       : new URLSearchParams(window.location.search).get("game") || "",
   );
+  const [forceFor, force] = useState("");
+  async function sync(id: string, plan: "normal" | "retry") {
+    if (!result || saving) return;
+    wait(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw Error();
+      const res = await fetch("/api/genesis/pvp/titles", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + session.access_token,
+        },
+        body: JSON.stringify({ version: result.version, id, plan }),
+      });
+      const data = await res.json();
+      tell(data.notice || data.error || "Check Discord and refresh.");
+      await refresh();
+    } catch {
+      tell("Refresh to check the thread.");
+    } finally {
+      wait(false);
+    }
+  }
+  function quick(g: Game, winner?: string) {
+    const kind = winner ? "force" : "sim";
+    const note = winner
+      ? "Force win awarded to " + winner + "."
+      : "Fair sim approved without an awarded winner.";
+    if (
+      confirm(
+        g.away +
+          " at " +
+          g.home +
+          " · " +
+          note +
+          "\nVoid all bets (" +
+          g.picks +
+          ") and release stakes? This ruling is final in Genesis. Apply it separately in EA.",
+      )
+    ) {
+      force("");
+      void save({ id: g.id, kind, winner, note });
+    }
+  }
   const [query, search] = useState("");
   const [status, tell] = useState("");
   const [saving, wait] = useState(false);
@@ -243,7 +296,7 @@ export function Rulings({ refreshInbox }: { refreshInbox: () => unknown }) {
       <div className="dc-head">
         <div>
           <div className="gh-kicker">Commissioner · PvP</div>
-          <h2>Disconnects &amp; rulings</h2>
+          <h2>PvP Status &amp; Rulings</h2>
         </div>
         <button
           disabled={saving || busy}
@@ -256,8 +309,15 @@ export function Rulings({ refreshInbox }: { refreshInbox: () => unknown }) {
         </button>
       </div>
       <p>
-        Reports appear first. Choose a game to record a disconnect or resolve a
-        replay. EA controls the console result.
+        ▶️ Stream detected · ✅ Final. Both ✳️ Fair Sim and ⛔️ Force Win/Loss
+        void all bets and release stakes. Apply the result separately in EA.
+        {result?.threads?.archive && (
+          <span>
+            {" "}
+            Previous week · {result.threads.archive.archived} archived ·{" "}
+            {result.threads.archive.pending} pending.
+          </span>
+        )}
       </p>
       <input
         type="search"
@@ -311,6 +371,45 @@ export function Rulings({ refreshInbox }: { refreshInbox: () => unknown }) {
                     : "Disconnect / Ruling"}
             </button>
           </div>
+          {result?.threads?.games
+            .filter((t) => t.id === g.id)
+            .map((t) => (
+              <PvpStatus
+                key={t.id}
+                game={t}
+                busy={saving || busy}
+                sync={(plan) => void sync(g.id, plan)}
+              />
+            ))}
+          {(g.status === "open" || g.status === "locked") && (
+            <div className="dc-head">
+              <button disabled={saving || busy} onClick={() => quick(g)}>
+                ✳️ Fair Sim
+              </button>
+              <button
+                disabled={saving || busy}
+                aria-expanded={forceFor === g.id}
+                onClick={() => force(forceFor === g.id ? "" : g.id)}
+              >
+                ⛔️ Force Win/Loss
+              </button>
+            </div>
+          )}
+          {forceFor === g.id &&
+            (g.status === "open" || g.status === "locked") && (
+              <div className="dc-head">
+                <strong>Choose Winner</strong>
+                {[g.away, g.home].map((team) => (
+                  <button
+                    key={team}
+                    disabled={saving || busy}
+                    onClick={() => quick(g, team)}
+                  >
+                    {team} Wins
+                  </button>
+                ))}
+              </div>
+            )}
           {g.ruling && (
             <p>
               {g.ruling.winner ? g.ruling.winner + " wins · " : ""}

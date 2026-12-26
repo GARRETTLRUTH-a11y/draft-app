@@ -1,3 +1,4 @@
+import { updateHeaders } from "@/lib/pvpHeaders";
 import { archivePending, due } from "@/lib/pvpArchiveSync";
 import { activeBatch } from "@/lib/pvpArchive";
 import { after } from "next/server";
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
+  after(() => updateHeaders(db, room));
   if (due(activeBatch(room), now)) after(() => archivePending(db));
   const games = (room.genesisPicks?.matchups || []).filter(
     (g) =>

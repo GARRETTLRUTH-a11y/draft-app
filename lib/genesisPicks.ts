@@ -1,5 +1,11 @@
 import { genesisRoom } from "./genesisRelease";
 import { decisions } from "./rulings";
+function commissionerRow(id:string) {
+  return {type:1,components:[
+    {type:2,style:2,label:"✳️ Fair Sim · Commish",custom_id:"gr:sim:"+id},
+    {type:2,style:2,label:"⛔️ Force Win/Loss · Commish",custom_id:"gr:force:"+id},
+  ]};
+}
 function disconnectButton(id:string) {
   return { type:2, style:4, label:"Report disconnect", custom_id:"pvp:report:"+id+":thread" };
 }
@@ -225,6 +231,7 @@ export function buildGenesisPickComponents(
         ...(seasonId===genesisRoom ? [disconnectButton(matchupId)] : []),
       ],
     },
+    ...(seasonId===genesisRoom ? [commissionerRow(matchupId)] : []),
   ];
 }
 
@@ -412,13 +419,14 @@ export function buildGenesisMatchupComponents(
         {
           type: 2,
           style: 2,
-          label: matchup.ruling ? (matchup.status==="locked"?"Commissioner review":matchup.status==="settled"?"Final · Commissioner ruling":"Void · Commissioner ruling") : statusLabel,
+          label: matchup.ruling ? (matchup.status==="locked"?"Commissioner review":matchup.status==="settled"?"Final · Commissioner ruling":matchup.ruling.kind==="sim"?"✳️ Fair Sim · Bets Voided":matchup.ruling.kind==="force"?("⛔️ "+matchup.ruling.winner+" Wins · Bets Voided").slice(0,80):"Void · Commissioner ruling") : statusLabel,
           custom_id: statusCustomId,
           disabled: statusDisabled || !!matchup.ruling,
         },
         ...(seasonId===genesisRoom && (isOpen||matchup.status==="locked") && !matchup.ruling ? [disconnectButton(matchup.id)] : []),
       ],
     },
+    ...(seasonId===genesisRoom && !matchup.cpuOnly && (isOpen || matchup.status==="locked") ? [commissionerRow(matchup.id)] : []),
   ];
 }
 

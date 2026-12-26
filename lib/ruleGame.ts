@@ -75,7 +75,9 @@ export function ruleGame(
     throw new InvalidRuling("Choose an eligible PvP matchup.");
   const { kind, note, quarter = "", clock = "", stream = "", winner } = input;
   if (
-    !["accept", "replay", "played", "force", "forfeit", "void"].includes(kind)
+    !["accept", "replay", "played", "sim", "force", "forfeit", "void"].includes(
+      kind,
+    )
   )
     throw new InvalidRuling("Choose a commissioner ruling.");
   if (typeof note !== "string" || !note.trim() || note.length > 500)
@@ -147,19 +149,34 @@ export function ruleGame(
       throw new InvalidRuling("Choose the awarded winner.");
     ruling.winner = winner;
   }
-  if (kind === "force" || kind === "forfeit" || kind === "void") {
+  if (kind === "sim" && winner)
+    throw new InvalidRuling("Fair Sim cannot award a winner.");
+  if (
+    kind === "sim" ||
+    kind === "force" ||
+    kind === "forfeit" ||
+    kind === "void"
+  ) {
     return record(
       room,
       {
         ...m,
         status: "voided",
         voidedAt: at,
+        threadPlan: undefined,
+        scheduledKickoffAt: undefined,
+        scheduledKickoffTimeZone: undefined,
+        kickoffProposal: m.kickoffProposal
+          ? { ...m.kickoffProposal, status: "expired", dirty: false }
+          : undefined,
         voidReason:
-          kind === "force"
-            ? "force_win"
-            : kind === "forfeit"
-              ? "forfeit"
-              : "void",
+          kind === "sim"
+            ? "auto_sim"
+            : kind === "force"
+              ? "force_win"
+              : kind === "forfeit"
+                ? "forfeit"
+                : "void",
         watch: undefined,
       },
       ruling,

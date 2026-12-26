@@ -227,6 +227,9 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
     collision = false,
     card: ReturnType<typeof kickoffCard> | undefined;
   const responses: string[] = [];
+  let ownerId = "1590120000000000099";
+  let actions: string[] = [];
+
   const unexpected: string[] = [];
   t.mock.method(
     globalThis,
@@ -238,6 +241,10 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
       if (url.host === "dynasty.prestonchoate.dev")
         return new Response(null, { status: 503 });
       if (url.host === "fixture.invalid") {
+        if (path === "/storage/v1/object/list/genesis-league-desk")
+          return Response.json([]);
+        if (path === "/storage/v1/bucket/genesis-league-desk")
+          return Response.json({ public: false });
         if (path === "/rest/v1/discord_links") {
           const who = url.searchParams.get("discord_user_id")!.slice(3);
           return Response.json(who === home ? [] : [{ user_id: who }]);
@@ -250,6 +257,8 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
           ]);
         }
         if (path === "/rest/v1/seasons") {
+          if (url.searchParams.get("select") === "user_id")
+            return Response.json([{ user_id: ownerId }]);
           if (req.method === "PATCH") {
             if (collision) {
               collision = false;
@@ -270,6 +279,15 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
         if (path === "/api/v10/channels/" + PVP_PARENT_CHANNEL_ID)
           return Response.json({ id: PVP_PARENT_CHANNEL_ID, guild_id: guild });
         const base = "/api/v10/channels/" + thread;
+        if (path === base + "/messages/" + msg.id && req.method === "GET")
+          return Response.json(msg);
+        if (path === base + "/messages/" + message && req.method === "GET")
+          return Response.json({
+            ...card,
+            id: message,
+            channel_id: thread,
+            author: { id: app, bot: true },
+          });
         if (path === base)
           return Response.json({
             id: thread,
@@ -293,7 +311,12 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
           return Response.json({ id: message, channel_id: thread });
         }
         if (path === "/api/v10/webhooks/" + app + "/mock/messages/@original") {
-          responses.push((await req.json()).content);
+          const reply = await req.json();
+          responses.push(reply.content);
+          actions =
+            reply.components?.[0]?.components?.map(
+              (b: { custom_id: string }) => b.custom_id,
+            ) ?? [];
           return Response.json({});
         }
       }
@@ -310,7 +333,7 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   assert.equal((await timer()).status, 200);
   assert.equal(posts, 1);
   assert.equal(game().kickoffProposal?.id, msg.id);
-  assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.ok(game().kickoffProposal?.votes.away);
   assert.equal(game().scheduledKickoffAt, undefined);
   assert.match(card!.content, /LSU at Tennessee/);
   assert.deepEqual(card!.allowed_mentions.parse, []);
@@ -390,7 +413,7 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   await run();
   await send(away, original, { guild: thread });
   await run();
-  assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.deepEqual(Object.keys(game().kickoffProposal!.votes), ["away"]);
   assert.equal((await send(away, original)).type, 5);
   await run();
   assert.equal(game().scheduledKickoffAt, undefined);
@@ -411,13 +434,13 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   assert.equal(game().kickoffProposal?.zone, "");
   await send(home, zone);
   await run();
-  assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.ok(game().kickoffProposal?.votes.home);
   assert.equal(game().kickoffProposal?.zone, "America/Chicago");
   assert.equal(game().scheduledKickoffAt, undefined);
   const latest = button(0);
   await send(away, original);
   await run();
-  assert.deepEqual(game().kickoffProposal?.votes, {});
+  assert.deepEqual(Object.keys(game().kickoffProposal!.votes), ["home"]);
   collision = true;
   await send(away, latest);
   await send(home, latest);
@@ -444,6 +467,38 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
   assert.equal(game().scheduledKickoffAt, before);
   assert.equal(posts, 1);
   assert.deepEqual(unexpected, []);
+  await send(away, "", { type: 2, slash: true });
+  await run();
+  const approve = button(3);
+  await send(home, approve);
+  await run();
+  assert.equal(game().kickoffProposal?.status, "pending");
+  ownerId = other;
+  await send(other, approve);
+  await run();
+  assert.equal(game().kickoffProposal?.commissionerConfirmed, true);
+  assert.equal(game().kickoffProposal?.status, "confirmed");
+  assert.deepEqual(Object.keys(game().kickoffProposal!.votes), ["away"]);
+  assert.match(card!.content, /confirmed by the commissioner/);
+  game().starterMessageId = message;
+  const force = "gr:force:" + game().id;
+  await send(away, force);
+  await run();
+  assert.match(responses.at(-1)!, /Only the linked/);
+  await send(other, force);
+  await run();
+  assert.equal(actions.length, 2);
+  const choose = actions[1];
+  await send(away, choose);
+  await run();
+  assert.equal(game().status, "open");
+  await send(other, choose);
+  await run();
+  assert.equal(game().ruling?.winner, game().homeTeam);
+  assert.equal(game().voidReason, "force_win");
+  await send(other, choose);
+  await run();
+  assert.match(responses.at(-1)!, /active current-week/);
   assert.doesNotMatch(JSON.stringify(row), /Tomorrow 8 PM Eastern/);
 });
 
@@ -521,7 +576,7 @@ test("Floating chat time is not an instant or a vote until its author picks a zo
   const selected = chooseZone(floating, "PT", away, "away", "154", monday);
   assert.equal(selected.kickoffProposal?.at, "2026-12-22T04:30:00.000Z");
   assert.equal(selected.scheduledKickoffAt, undefined);
-  assert.deepEqual(selected.kickoffProposal?.votes, {});
+  assert.ok(selected.kickoffProposal?.votes.away);
   assert.equal(
     vote(selected, "confirm", away, "away", "150", "155", monday),
     selected,

@@ -1,4 +1,3 @@
-import { audit } from "@/lib/opsJournal";
 import { createClient } from "@supabase/supabase-js";
 import { memberAccess } from "@/lib/memberAccess";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -6,13 +5,12 @@ import type { SeasonData } from "@/lib/season";
 import { rulingBoard } from "@/lib/rulings";
 import { ruleGame, InvalidRuling } from "@/lib/ruleGame";
 import { readWagerRoom, replace } from "@/lib/wagerStore";
-import {
-  syncGenesisStarterButtons,
-  syncGenesisPickSummary,
-  syncGenesisLeaderboard,
-} from "@/lib/genesisPicks";
-import { verifyThread } from "@/lib/pvpStream";
-
+import { syncRuling } from "@/lib/rulingSync";
+import { titleBoard } from "@/lib/pvpTitles";
+const boardFor = (room: SeasonData, v: string) => ({
+  ...rulingBoard(room, v),
+  threads: titleBoard(room, v),
+});
 const reply = (body: object, status = 200) =>
   Response.json(body, {
     status,
@@ -31,7 +29,7 @@ async function handle(request: Request, write: boolean) {
       return reply({ error: "Commissioner access required." }, 403);
     const room = access.data.season_data as SeasonData;
     const version = access.data.updated_at;
-    if (!write) return reply(rulingBoard(room, version));
+    if (!write) return reply(boardFor(room, version));
     const input = await request.json().catch(() => null);
     const conflict = () =>
       reply(
@@ -51,39 +49,10 @@ async function handle(request: Request, write: boolean) {
     );
     if (!(await replace(db, { season_data: room, updated_at: version }, next)))
       return conflict();
-    let warning = "";
-    try {
-      await verifyThread(game);
-      const [buttons, summary] = await Promise.all([
-        syncGenesisStarterButtons(genesisRoom, game),
-        syncGenesisPickSummary(game, { createIfMissing: false }),
-      ]);
-      if (!buttons.ok || summary.warning)
-        warning = "Check the Discord thread for the latest status.";
-      if (
-        game.status === "settled" &&
-        room.genesisPicks?.matchups.find((m) => m.id === game.id)?.status !==
-          "settled"
-      ) {
-        const board = await syncGenesisLeaderboard(next);
-        if (board.warning) warning = "Discord leaderboard update pending.";
-      }
-    } catch {
-      warning = "Discord update could not be verified.";
-    }
-    await audit(
-      next,
-      game.awayTeam +
-        " at " +
-        game.homeTeam +
-        " · ruling " +
-        game.ruling?.kind +
-        (warning ? " · " + warning : ""),
-      !!warning,
-    );
+    const warning = await syncRuling(room, next, game);
     const row = await readWagerRoom(db).catch(() => null);
     return reply({
-      board: row ? rulingBoard(row.season_data, row.updated_at) : null,
+      board: row ? boardFor(row.season_data, row.updated_at) : null,
       warning,
     });
   } catch (e) {

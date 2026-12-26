@@ -1,3 +1,4 @@
+import { discordRuling } from "@/lib/commishPvp";
 import {active,editFilm} from "@/lib/filmStorage";
 import {FilmError,vote as castFilmVote} from "@/lib/filmBallot";
 import { syncSavedFinal } from "@/lib/discordFinal";
@@ -1026,7 +1027,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   // Acknowledge immediately, then do Discord membership checks and the
   // version-guarded room write without racing Discord’s response deadline.
   function kickoffResponse(
-    action: "confirm" | "decline" | "propose" | "zone",
+    action: "agreed" | "confirm" | "decline" | "propose" | "zone",
     revision?: string,
     message?: string,
     time?: KickoffTime,
@@ -1070,7 +1071,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
         },
       });
       if (/^zone[ECMP]T$/.test(action)) return kickoffResponse("zone", revision, message, undefined, action.slice(4));
-      if (action === "confirm" || action === "decline")
+      if (action === "confirm" || action === "decline" || action === "agreed")
         return kickoffResponse(action, revision, message);
     }
     if (interaction.type === 5 && action === "offer" && snowflake(origin) && (!message || origin === message)) {
@@ -1429,6 +1430,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   if (interaction.type === 3 && typeof interaction.data?.custom_id === "string") {
     const customId = interaction.data.custom_id;
 
+    if(customId.startsWith("gr:")) return discordRuling(admin,discordUserId ?? "",interaction.guild_id ?? "",interaction.channel_id ?? "",interaction.message?.id ?? "",customId);
     if(customId.startsWith("film:")){
       if(!memberRelease()||!discordUserId||!interaction.channel_id||!interaction.guild_id||interaction.guild_id!==await leagueServer())return ephemeral("Use the original Genesis ballot.")
       const resolved=await resolvePlayer(admin,discordUserId,genesisRoom)

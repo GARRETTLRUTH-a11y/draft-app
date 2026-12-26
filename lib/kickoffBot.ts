@@ -1,3 +1,6 @@
+import { leagueOwner } from "./commishPvp";
+import { confirmAgreement } from "./kickoff";
+import { zones } from "./kickoffTime";
 import { reactions } from "./kickoffReactions";
 import {
   replyCandidate,
@@ -470,7 +473,7 @@ type Input = {
   roles?: string[];
   message?: string;
   revision?: string;
-  action: "confirm" | "decline" | "propose" | "zone";
+  action: "agreed" | "confirm" | "decline" | "propose" | "zone";
   code?: string;
   time?: KickoffTime;
 };
@@ -500,8 +503,44 @@ export async function handleKickoff(db: SupabaseClient, input: Input) {
     if (!revision && action !== "propose") return old;
     if ((await verifyThread(g)) !== guild) return old;
     const side = await coachSide(db, room, g, guild, user, input.roles);
-    if (!side)
-      return "Only the two matchup coaches can schedule. Check your Genesis team link or Discord team role.";
+    if (action === "agreed" || !side) {
+      if (!(await leagueOwner(db, user)))
+        return "Only the two coaches or linked Genesis commissioner can schedule.";
+      const now = Date.now();
+      if (!schedulable(room, g, now) || action === "decline") return old;
+      let proposed = g;
+      if (
+        action === "zone" &&
+        p?.choices &&
+        input.code &&
+        Object.hasOwn(p.choices, input.code) &&
+        Object.hasOwn(zones, input.code)
+      ) {
+        proposed = suggest(
+          g,
+          { at: p.choices[input.code], zone: zones[input.code] },
+          eventId,
+          now,
+          true,
+        );
+        if (proposed === g) return old;
+      } else if (action === "propose") {
+        if (!time || time.choices)
+          return "Include the agreed time zone, for example 8 PM ET.";
+        if (!p || p.status !== "pending" || p.choices || p.at !== time.at) {
+          proposed = suggest(g, time, eventId, now, true);
+          if (proposed === g) return old;
+        }
+      } else if (action !== "confirm" && action !== "agreed") return old;
+      const agreed = confirmAgreement(proposed, eventId, now);
+      if (agreed === proposed) return old;
+      if (!(await replace(db, row, patchMatch(room, agreed)))) continue;
+      const synced = await publish(db, thread, g.id).catch(() => false);
+      return (
+        "Commissioner confirmed the agreed kickoff." +
+        (synced ? "" : " Card update pending.")
+      );
+    }
     const now = Date.now();
     if (!schedulable(room, g, now)) return old;
     if (action === "propose" && (!time || Date.parse(time.at) <= now))

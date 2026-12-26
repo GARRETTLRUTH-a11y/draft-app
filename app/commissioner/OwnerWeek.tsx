@@ -1,7 +1,6 @@
 "use client";
 import { WeeklyRepost } from "./WeeklyRepost";
 import { JoinAlerts } from "./JoinSettings";
-import { PvpStatus } from "./PvpStatus";
 import { InviteDesk } from "./InviteDesk";
 import "../onboarding/onboarding.css";
 import { Operations } from "./Operations";
@@ -39,7 +38,7 @@ export function OwnerWeek() {
         location.hash.slice(1) || (account && remembered(account)) || "weekly",
       );
       if (tab === "rules") keepRules(true);
-      setMode(tab);
+      setMode(tab === "rulings" ? "pvp-status" : tab);
       remember(account, tab);
     };
     const timer = setTimeout(sync, 0);
@@ -138,8 +137,7 @@ export function OwnerWeek() {
             "Operations",
             "War Room",
             "Inbox",
-            "PvP Status",
-            "Rulings",
+            "PvP Status & Rulings",
             "RTA",
             "Coaches",
             "Rules",
@@ -151,7 +149,6 @@ export function OwnerWeek() {
               "war-room",
               "inbox",
               "pvp-status",
-              "rulings",
               "rta",
               "coaches",
               "rules",
@@ -184,8 +181,7 @@ export function OwnerWeek() {
           <WarRoom key={account} account={account} />
         )}
         {mode === "inbox" && <Inbox desk={desk} />}
-        {mode === "pvp-status" && <PvpStatus key={account} account={account} />}
-        {mode === "rulings" && <Rulings refreshInbox={desk.refresh} />}
+        {mode === "pvp-status" && <Rulings key={account} refreshInbox={desk.refresh} />}
         {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
         {visitedRules && (
           <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
@@ -214,7 +210,7 @@ export function OwnerWeek() {
                 <a href="/history#season-summary">Season Summary</a>
                 <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
                 <a href="/history#coach-graveyard">Coach Graveyard</a>
-                <a href="#rulings">Disconnect / Commissioner ruling</a>
+                <a href="#rulings">PvP Status &amp; Rulings</a>
                 <a href="#rta">Extensions &amp; Discord</a>
                 <a href="#post-advance">Week opener &amp; lines</a>
               </div>

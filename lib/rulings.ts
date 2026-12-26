@@ -8,7 +8,8 @@ export const decisions = {
   replay: "Replay pending",
   accept: "Disconnect · score accepted",
   played: "Replay completed",
-  force: "Force win / loss",
+  force: "⛔️ Force Win/Loss",
+  sim: "✳️ Fair Sim",
   forfeit: "Forfeit",
   void: "Game voided",
 } as const;
@@ -79,7 +80,7 @@ export function rulingBoard(room: SeasonData, version: string) {
         homeScore: m.finalHomeScore,
         ruling: m.ruling,
         previous: m.previousRulings || [],
-        picks: Object.keys(m.picks || {}).length,
+        picks: Object.keys(m.picks || {}).length + (m.marketPicks?.length ?? 0),
         created: m.createdAt,
       }))
       .sort(

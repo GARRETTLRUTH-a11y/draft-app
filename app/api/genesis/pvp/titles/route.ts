@@ -38,6 +38,8 @@ async function handle(req: Request) {
         409,
       );
     const db = adminDB();
+    if (input.plan !== "retry" && input.plan !== "normal")
+      return reply({ error: "Use PvP Status & Rulings to confirm a decision and void bets." },400);
     if (input.plan !== "retry") {
       const next = setPlan(room, input.id, input.plan);
       if (!next)

@@ -171,3 +171,51 @@ test("CPU opponents are bold even with leftover roles, only in headings and play
   assert.ok(posts.includes("Week 5 · Baylor vs. Indiana."));
   assert.ok(!posts.includes(tag(1)));
 });
+
+test("Movement, bad beat, classes and commit destinations use roles and Houston keeps its color on autopilot", () => {
+  const labels = ["Houston", "Missouri", "LSU"];
+  const tags = weeklyRoles(
+    {
+      players: labels.map((team) => ({ team })),
+      seasonYear: 2029,
+      currentWeek: 6,
+      cpuTerms: [{ season: 2029, from: 4, team: "Houston" }],
+    },
+    guild,
+    roles.slice(0, 3).map((r, i) => ({ ...r, name: labels[i] })),
+  );
+  const posts = weeklyText(
+    "Week 5",
+    2029,
+    "**🚀 Biggest Risers**\nHouston · #8 → #5\n**📉 Biggest Slides**\nMissouri · #3 → #6",
+    {
+      title: "Genesis SportsCenter • Week 4 recap",
+      color: 0,
+      description: "Missouri beat Houston.",
+      footer: { text: "Final" },
+      fields: [
+        { name: "🎯 Bad beat", value: "Houston missed the cover against LSU." },
+        {
+          name: "Top 10 Genesis Recruiting Classes · Week 4",
+          value: "1. Missouri · #8",
+        },
+        { name: "Big Movers", value: "LSU · #44 → #10" },
+        {
+          name: "4★ and 5★ Hard Commits · Week 4",
+          value: "4★ QB D. Washington commits to Houston",
+        },
+        {
+          name: "Other Hard Commits · Week 4",
+          value: "3★ HB A. Smith commits to Missouri",
+        },
+      ],
+      url: "https://example.com/sportscenter?week=4",
+    },
+    tags.mention,
+  ).join("\n");
+  assert.equal(posts.split(tag(0)).length - 1, 3);
+  assert.equal(posts.split(tag(1)).length - 1, 3);
+  assert.equal(posts.split(tag(2)).length - 1, 2);
+  assert.ok(posts.includes("D. Washington commits to " + tag(0)));
+  assert.ok(posts.includes("Missouri beat Houston."));
+});

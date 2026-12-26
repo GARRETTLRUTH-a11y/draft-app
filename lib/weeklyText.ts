@@ -49,11 +49,25 @@ export function weeklyText(
   mention: (text: string, recap?: boolean) => string = (text) => text,
 ) {
   const out: string[] = [];
-  const format = (isRecap: boolean) => (section: string) =>
-    section
+  const format = (isRecap: boolean) => (section: string) => {
+    const heading = section.split("\n", 1)[0];
+    const highlight =
+      /^### (?:🚀 +Biggest Risers|📉 +Biggest Slides|🎯 +Bad beat|Top 10 Genesis Recruiting Classes|Big Movers)\b/i.test(
+        heading,
+      );
+    const commits = /^### (?:4★ and 5★ |Other )?Hard Commits\b/i.test(heading);
+    return section
       .split("\n")
       .map((line) => {
-        if (/^(?:#{1,3} |#\d+ )/.test(line)) return mention(line, isRecap);
+        if (highlight || /^(?:#{1,3} |#\d+ )/.test(line))
+          return mention(line, isRecap);
+        if (commits) {
+          // Keep a recruit's surname plain even when it is also a school.
+          return line.replace(
+            /\b(?:commits to|flips (?:from|to)) .+$/i,
+            (text) => mention(text, isRecap),
+          );
+        }
         if (/^(?:⭐|(?:Offense|Defense|(?:PvP|vs CPU) [OD]) · )/.test(line))
           return line.replace(/\([^()\n]+\)/g, (school) =>
             mention(school, isRecap),
@@ -61,6 +75,7 @@ export function weeklyText(
         return line;
       })
       .join("\n");
+  };
   if (edition) {
     const sections = edition
       .split(/\n(?=\*\*|\[Genesis SportsCenter\])/)

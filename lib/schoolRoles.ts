@@ -4,7 +4,8 @@ import { readDiscord } from "./pvpStream";
 import { validId } from "./teamRoles";
 
 export function schoolRole(name: string) {
-  const color = teamColor(name);
+  // Use MU Gold for readable role mentions on Discord's dark theme.
+  const color = name.toLowerCase() === "missouri" ? "#F1B82D" : teamColor(name);
   if (!color || !/^#[0-9a-f]{6}$/i.test(color))
     throw Error("Unknown school color");
   // Discord reserves zero for an uncolored role. Use the nearest blue-black.

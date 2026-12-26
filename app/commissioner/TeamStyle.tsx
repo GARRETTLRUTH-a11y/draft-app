@@ -3,6 +3,8 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 type Failure = { id: string; message: string };
 type Review = {
+  colorChanges: { school: string; hex: string }[];
+  colorVerified: boolean;
   counts: { name: string; count: number }[];
   gaps: string[];
   staff: string[];
@@ -27,7 +29,7 @@ export function TeamStyle() {
     [mode, scope] = useState("tech"),
     [status, tell] = useState(""),
     [errors, warn] = useState<string[]>([]);
-  async function run(apply: boolean, choice = mode) {
+  async function run(apply: boolean, choice = mode, colorSchool?: string) {
     work(true);
     warn([]);
     tell("Checking Discord roles…");
@@ -46,6 +48,7 @@ export function TeamStyle() {
           },
           body: JSON.stringify({
             action: apply ? "apply" : "review",
+            colorSchool,
             all: choice !== "tech",
             staff: choice === "staff",
             skip: failed.map((f) => f.id),
@@ -58,6 +61,15 @@ export function TeamStyle() {
         set(next);
         failed.push(...(next.failed ?? []));
         warn(failed.map((f) => f.message).filter(Boolean));
+        if (colorSchool && !next.remaining) {
+          tell(
+            next.colorVerified
+              ? colorSchool + " role color verified in Discord."
+              : "Could not verify the role color. Review team styles again.",
+          );
+          set(undefined);
+          return;
+        }
         if (!apply || !next.remaining) {
           tell(
             !apply
@@ -95,6 +107,16 @@ export function TeamStyle() {
       </p>
       {data && (
         <>
+          {data.colorChanges?.map(({ school, hex }) => (
+            <button
+              key={school}
+              type="button"
+              disabled={busy}
+              onClick={() => void run(true, mode, school)}
+            >
+              Apply {school} Color Only · {hex}
+            </button>
+          ))}
           <strong>
             {data.branded} of {data.total} team styles verified across{" "}
             {data.schools} schools

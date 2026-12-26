@@ -71,10 +71,24 @@ export async function POST(req: Request) {
             Number(techTeams.includes(a.school)) ||
           a.school.localeCompare(b.school),
       );
+    const colors = rows.filter(
+      (r) =>
+        !r.blocked.length &&
+        r.iconOk &&
+        !r.displayOk &&
+        r.role.hoist === r.patch.hoist &&
+        r.role.mentionable === r.patch.mentionable &&
+        lookup(room, r.school, d).role?.id === r.role.id,
+    );
+    if (body.colorSchool !== undefined && typeof body.colorSchool !== "string")
+      return reply({}, 400);
     const ready = rows
       .map(authorizedStyle)
       .filter(
         (r) =>
+          (body.colorSchool === undefined ||
+            (r.school === body.colorSchool &&
+              colors.some((c) => c.role.id === r.role.id))) &&
           !r.blocked.length &&
           !r.done &&
           (!r.iconOk || !r.displayOk || r.patch.permissions !== undefined) &&
@@ -86,6 +100,23 @@ export async function POST(req: Request) {
     }));
     const artwork = ready.filter((r) => !r.iconOk || !r.displayOk);
     const report = {
+      colorChanges: colors.map((r) => ({
+        school: r.school,
+        hex:
+          "#" +
+          r.patch.colors.primary_color
+            .toString(16)
+            .padStart(6, "0")
+            .toUpperCase(),
+      })),
+      colorVerified:
+        !!body.colorSchool &&
+        rows.some(
+          (r) =>
+            r.school === body.colorSchool &&
+            r.displayOk &&
+            lookup(room, r.school, d).role?.id === r.role.id,
+        ),
       counts: cleanupCounts(rows),
       gaps: botGaps(d),
       staff: rows

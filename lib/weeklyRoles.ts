@@ -70,7 +70,10 @@ export function weeklyRoles(
             room.currentWeek - (recap ? 1 : 0),
           );
         // Former coaches' schools can still have Discord roles.
-        if (autopilot || (coached.size && !coached.has(id)))
+        if (
+          (autopilot && id !== "houston") ||
+          (coached.size && !coached.has(id))
+        )
           return "**" + label + "**";
         return tags.get(id) ?? raw;
       }),

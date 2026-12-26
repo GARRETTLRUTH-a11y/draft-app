@@ -1,3 +1,4 @@
+import { editionPosts } from "../lib/editionMatch";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { weeklyRoles } from "../lib/weeklyRoles";
@@ -50,30 +51,65 @@ test("School matches use the whole name, explicit mappings and aliases", () => {
     tag(0);
   assert.equal(mention(untouched), untouched);
 });
-test("All weekly sections and recaps paginate after inserting complete mentions", () => {
+test("Weekly headings and player schools get mentions, prose stays plain across pages", () => {
   const posts = weeklyText(
     "Week 6",
     2029,
-    "**Power rankings** · " +
-      "Baylor vs LSU. ".repeat(160) +
-      "\n**Recruiting**\nFlorida",
+    "**Tier 1**\n#1 Baylor (5–0)\nBaylor won.\n[Genesis SportsCenter](<https://example.com/sportscenter>)",
     {
-      title: "Week 5 recap",
-      description: "Baylor",
+      title: "Genesis SportsCenter • Week 5 recap",
+      color: 0,
+      description: "Baylor hosts Florida",
       footer: { text: "LSU" },
-      fields: [{ name: "Baylor", value: "Florida" }],
-      url: "https://example.com/Baylor",
-    } as NonNullable<Parameters<typeof weeklyText>[3]>,
+      fields: [
+        {
+          name: "Baylor 28–20 Florida",
+          value:
+            "Baylor beat Florida. ".repeat(215) +
+            "\n⭐ D. Baylor (Baylor) · 164 yards\nWeek 6 · Baylor vs. LSU.",
+        },
+        {
+          name: "Players of the week",
+          value: "Offense · J. Doe (Florida)\n100 yards",
+        },
+      ],
+      url: "https://example.com/sportscenter?week=5",
+    },
     mention,
   );
-  assert.ok(posts.length > 3);
+  const text = posts.join("\n");
   assert.ok(
-    posts.every(
-      (p) => p.length <= 2000 && !p.replace(/<@&\d+>/g, "").includes("<@&"),
-    ),
+    posts.length > 3 && posts.every((p) => p.length <= 2000 && p.trim()),
   );
-  assert.equal(posts.join("").split(tag(0)).length - 1, 162);
-  assert.ok(posts.at(-1)?.includes("### " + tag(0) + "\n" + tag(1)));
+  assert.ok(text.includes("#1 " + tag(0) + " (5–0)\nBaylor won."));
+  assert.ok(text.includes("### " + tag(0) + " 28–20 " + tag(1)));
+  assert.ok(text.includes("⭐ D. Baylor (" + tag(0) + ")"));
+  assert.ok(text.includes("J. Doe (" + tag(1) + ")"));
+  assert.ok(text.includes("Week 6 · Baylor vs. LSU."));
+  assert.equal(text.split(tag(0)).length - 1, 3);
+  assert.equal(text.split("Baylor beat Florida.").length - 1, 215);
+  assert.doesNotMatch(text, /continued/i);
+  assert.match(text, /━+$/);
+  const live = posts
+    .map((content, i) => ({
+      id: "12345678901234567" + i,
+      author: { id: "bot", bot: true },
+      channel_id: guild,
+      content,
+      type: 0,
+    }))
+    .reverse();
+  const pick = (m: typeof live) => editionPosts(m, "bot", guild, 2029, 6);
+  assert.equal(pick(live).length, posts.length);
+  assert.deepEqual(pick(live.filter((_, i) => i !== 1)), []);
+  assert.deepEqual(
+    pick([
+      live[0],
+      { ...live[1], content: "unrelated", id: "123456789012345699" },
+      ...live.slice(1),
+    ]),
+    [],
+  );
 });
 test("Discord transport suppresses role notifications", async (t) => {
   const old = process.env.DISCORD_BOT_TOKEN;

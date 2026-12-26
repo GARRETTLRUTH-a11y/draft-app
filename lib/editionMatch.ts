@@ -1,3 +1,4 @@
+import { checkEdition, endLine } from "./editionSeal";
 export type EditionPost = {
   id: string;
   channel_id: string;
@@ -28,16 +29,29 @@ export function editionPosts(
     "# " + recap,
     "## " + recap + " · continued",
   ];
-  const candidates = messages
+  const owned = messages
     .filter(
       (m) =>
         m.author.id === app &&
         m.author.bot &&
         !m.webhook_id &&
-        m.channel_id === channel &&
-        titles.includes(m.content.split("\n")[0]),
+        m.channel_id === channel,
     )
     .reverse();
+  const starts = owned.filter((m) => m.content.startsWith(titles[0] + "\n"));
+  if (starts.length !== 1) return [];
+  const start = owned.indexOf(starts[0]);
+  const end = owned.findIndex(
+    (m, i) =>
+      i >= start &&
+      m.content.endsWith(endLine) &&
+      m.content.includes("/sportscenter?week=" + (week - 1) + "#edition-"),
+  );
+  const modern = end >= start;
+  const candidates = modern
+    ? owned.slice(start, end + 1)
+    : owned.filter((m) => titles.includes(m.content.split("\n")[0]));
+  if (modern && !checkEdition(candidates.map((m) => m.content))) return [];
   let phase = 0;
   for (const m of candidates) {
     const index = titles.indexOf(m.content.split("\n")[0]);
@@ -55,14 +69,16 @@ export function editionPosts(
       return [];
     if (index === 0 && phase === 0) phase = 1;
     else if (index === 2 && phase === 1) phase = 2;
+    else if (modern && index === -1 && phase) continue;
     else if (!((index === 1 && phase === 1) || (index === 3 && phase === 2)))
       return [];
   }
   return phase === 2 &&
     candidates.some((m) => m.content.includes("[Genesis SportsCenter]")) &&
-    candidates
-      .at(-1)
-      ?.content.includes("/sportscenter?week=" + (week - 1) + ">)")
+    (modern ||
+      candidates
+        .at(-1)
+        ?.content.includes("/sportscenter?week=" + (week - 1) + ">)"))
     ? candidates.map((m) => ({ id: m.id, content: m.content }))
     : [];
 }

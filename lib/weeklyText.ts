@@ -1,39 +1,43 @@
+import { editionFooter, sealEdition } from "./editionSeal";
 import type { RecapCard } from "./sportsCenterCard";
 
-// Keep each headline and its body together. Continuations use ordinary
-// Discord text, with no embeds, mention parsing or interactive components.
+// Discord message boundaries are not editorial section breaks.
 function pages(title: string, sections: string[]) {
+  if (title.length > 500) throw Error("Invalid weekly title");
   const out: string[] = [];
-  const continuation = "## " + title.replace(/^#+ /, "") + " · continued";
-  if (continuation.length > 500) throw Error("Invalid weekly title");
   let page = title;
-  function flush() {
-    out.push(page);
-    page = continuation;
-  }
   for (const section of sections) {
-    if (!section.trim()) continue;
-    let rest = section;
-    const heading = section.match(/^### [^\n]{1,240}\n/)?.[0] ?? "";
-    if (page.length + 2 + rest.length > 2000 && page !== title) flush();
-    while (page.length + 2 + rest.length > 2000) {
-      const room = 2000 - page.length - 2;
+    let rest = section.trim();
+    if (!rest) continue;
+    if (page && page !== title && page.length + 2 + rest.length > 2000) {
+      out.push(page);
+      page = "";
+    }
+    while (rest) {
+      const gap = page ? "\n\n" : "";
+      const room = 2000 - page.length - gap.length;
+      if (rest.length <= room) {
+        page += gap + rest;
+        break;
+      }
       let cut = rest.lastIndexOf("\n", room);
-      if (cut < Math.max(heading.length, 1)) cut = rest.lastIndexOf(" ", room);
-      if (cut < Math.max(heading.length, 1)) {
+      if (cut < room / 2) {
+        const sentence = rest.lastIndexOf(". ", room - 1);
+        cut =
+          sentence >= room * 0.75 ? sentence + 1 : rest.lastIndexOf(" ", room);
+      }
+      if (cut < 1) {
         cut = room;
         const tag = rest.lastIndexOf("<@&", cut - 1);
         if (tag > 0 && rest.indexOf(">", tag) >= cut) cut = tag;
         if (/[\uD800-\uDBFF]/.test(rest[cut - 1])) cut--;
       }
-      page += "\n\n" + rest.slice(0, cut);
+      out.push(page + gap + rest.slice(0, cut).trimEnd());
+      page = "";
       rest = rest.slice(cut).trimStart();
-      flush();
-      if (heading) page += "\n\n" + heading.trimEnd() + " · continued";
     }
-    if (rest) page += "\n\n" + rest;
   }
-  if (page !== title && page !== continuation) out.push(page);
+  if (page && page !== title) out.push(page);
   return out;
 }
 
@@ -45,6 +49,16 @@ export function weeklyText(
   mention: (text: string) => string = (text) => text,
 ) {
   const out: string[] = [];
+  const format = (section: string) =>
+    section
+      .split("\n")
+      .map((line) => {
+        if (/^(?:#{1,3} |#\d+ )/.test(line)) return mention(line);
+        if (/^(?:⭐|(?:Offense|Defense|(?:PvP|vs CPU) [OD]) · )/.test(line))
+          return line.replace(/\([^()\n]+\)/g, (school) => mention(school));
+        return line;
+      })
+      .join("\n");
   if (edition) {
     const sections = edition
       .split(/\n(?=\*\*|\[Genesis SportsCenter\])/)
@@ -57,7 +71,7 @@ export function weeklyText(
           ),
       );
     out.push(
-      ...pages("# " + label + " preview · " + year, sections.map(mention)),
+      ...pages("# " + label + " preview · " + year, sections.map(format)),
     );
   }
   if (recap) {
@@ -73,10 +87,10 @@ export function weeklyText(
               "\n" +
               f.value.replace(/\]\((https:\/\/[^)]+)\)/g, "](<$1>)"),
           ),
-          "[Full recap](<" + recap.url + ">)",
-        ].map(mention),
+          editionFooter(recap.url),
+        ].map(format),
       ),
     );
   }
-  return out;
+  return recap ? sealEdition(out) : out;
 }

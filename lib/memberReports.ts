@@ -1,3 +1,4 @@
+import {readPublishedWeek} from "./weeklyMirror";
 import { getCache } from "@vercel/functions";
 import { createHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -175,7 +176,7 @@ async function reportData(
       return readWeeklyAwards(source, snap, room, league, board, week, cached);
     });
   if (kind === "newsroom")
-    return cached(key + "/news-v2", async () => {
+    return cached(key + "/news-v3", async () => {
       const [snap, board] = await Promise.all([
         snapshotFrom(source, true),
         center().catch(() => null),
@@ -184,6 +185,7 @@ async function reportData(
       return {
         ...news,
         stories: [],
+        published: await readPublishedWeek(news.season,news.week).catch(()=>null),
         recruiting: board?.version === news.version ? headlines(board) : null,
         lastCheck: null,
         pause: null,

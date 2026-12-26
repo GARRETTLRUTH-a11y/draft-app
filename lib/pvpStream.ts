@@ -86,7 +86,7 @@ export async function verifyThread(m: Game) {
   await cache.set(key, guild, { ttl: 600 }).catch(() => {});
   return guild;
 }
-async function allowed(
+export async function allowed(
   db: SupabaseClient,
   room: SeasonData,
   m: Game,

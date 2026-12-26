@@ -1,0 +1,134 @@
+.nr .wi {
+  display: grid;
+  grid-template-columns: minmax(175px, 235px) minmax(0, 760px);
+  gap: clamp(24px, 5vw, 70px);
+  justify-content: center;
+  align-items: start;
+  margin: 30px auto 60px;
+  font-variant-numeric: tabular-nums;
+  color: #dae3ee;
+}
+.nr .wi nav {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100dvh - 110px);
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.nr .wi nav b {
+  color: #ffd05b;
+  font: 700 12px/2 sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin: 0 10px;
+}
+.nr .wi nav a {
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  color: #dae3ee;
+  border-radius: 7px;
+}
+.nr .wi nav a:hover,
+.nr .wi nav a:focus-visible {
+  background: #213447;
+  color: #fff;
+}
+.nr .wi-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nr .wi-body > div,
+.nr .wi {
+  scroll-margin-top: 110px;
+}
+.nr .wi h1,
+.nr .wi h2,
+.nr .wi h3 {
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: #fff;
+  font-weight: 800;
+  line-height: 1.24;
+  margin: 0 0 12px;
+}
+.nr .wi h1 {
+  font-size: clamp(28px, 4vw, 46px);
+  text-transform: capitalize;
+}
+.nr .wi h2 {
+  font-size: clamp(23px, 3vw, 31px);
+  border-top: 2px solid #39516a;
+  padding-top: 24px;
+  margin-top: 38px;
+}
+.nr .wi h3 {
+  font-size: clamp(18px, 2vw, 22px);
+  border-top: 1px solid #293947;
+  padding-top: 20px;
+  margin-top: 25px;
+}
+.nr .wi p {
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 4px 0;
+  white-space: pre-wrap;
+  color: #d3dce7;
+}
+.nr .wi p.wi-gap {
+  margin-top: 16px;
+}
+.nr .wi b {
+  color: white;
+  font-weight: 750;
+}
+.nr .wi a {
+  color: #78ead1;
+}
+.nr .wi a:hover {
+  text-decoration: underline;
+}
+.nr .wi .wi-school {
+  font-weight: 750;
+  border-bottom: 2px solid;
+}
+.nr .wi .wi-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 16px 0 22px;
+}
+.nr .wi .wi-logo {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.55em;
+  height: 1.55em;
+  object-fit: contain;
+}
+@media (max-width: 790px) {
+  .nr .wi {
+    display: block;
+    margin-top: 16px;
+  }
+  .nr .wi nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+    max-height: none;
+  }
+  .nr .wi nav b {
+    width: 100%;
+    margin: 0;
+  }
+  .nr .wi nav a {
+    font-size: 13px;
+    background: #172638;
+    padding: 6px 8px;
+  }
+  .nr .wi p {
+    font-size: 15px;
+  }
+}

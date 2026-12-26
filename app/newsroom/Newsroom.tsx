@@ -1,4 +1,6 @@
 "use client";
+import { WeeklyIssue } from "./WeeklyIssue";
+import type { PublishedWeek } from "@/lib/weeklyMirror";
 import { ClassLeaders } from "@/components/ClassLeaders";
 import {
   Score as Points,
@@ -16,7 +18,7 @@ import type { NewsFeed } from "@/lib/newsroom";
 
 type Row = NewsFeed["rankings"][number];
 type Game = NewsFeed["games"][number];
-const tabs = ["Power rankings", "Results", "Recruiting", "Discord"] as const;
+const tabs = ["Weekly Preview","Power Rankings", "Results", "Recruiting", "Discord"] as const;
 const stamp = (v: string | number) =>
   new Date(v).toLocaleString("en-US", {
     month: "short",
@@ -92,7 +94,7 @@ function Edition({
   busy,
   refresh,
 }: {
-  d: NewsFeed;
+  d: NewsFeed & {published?:PublishedWeek|null};
   busy: boolean;
   refresh: () => void;
 }) {
@@ -102,7 +104,7 @@ function Edition({
       ? "Recruiting"
       : member && location.hash === "#results"
         ? "Results"
-        : tabs[0],
+        : member && d.published && location.hash!=="#rankings" ? tabs[0] : tabs[1],
   );
   const h = d.highlight;
   const leader = d.rankings[0];
@@ -124,7 +126,7 @@ function Edition({
           {member ? "Weekly edition" : "Preview"}
         </span>
       </div>
-      <section className="nr-hero">
+      {tab!=="Weekly Preview" && <section className="nr-hero">
         <strong>
           {h ? "Game of the week" : "Power rankings"} ·{" "}
           {h
@@ -178,7 +180,7 @@ function Edition({
             <p>No confirmed head-to-head matchup this week.</p>
           </>
         )}
-      </section>
+      </section>}
       <div className="nr-bar nr-sync">
         <span>Dynasty sync · {d.syncedAt ? stamp(d.syncedAt) : "Unknown"}</span>
         <button disabled={busy} onClick={refresh}>
@@ -225,7 +227,7 @@ function Edition({
       )}
       <div className="nr-tabs" role="group" aria-label="Newsroom sections">
         {tabs
-          .filter((t) => !member || t !== "Discord")
+          .filter((t) => t==="Weekly Preview"? !!d.published : !member || t !== "Discord")
           .map((t) => (
             <button
               key={t}
@@ -236,7 +238,7 @@ function Edition({
                     window.history.state,
                     "",
                     "/newsroom" +
-                      (t === "Power rankings" ? "" : "#" + t.toLowerCase()),
+                      (t === "Weekly Preview" ? "" : t==="Power Rankings"?"#rankings":"#" + t.toLowerCase()),
                   );
               }}
               aria-pressed={t === tab}
@@ -245,7 +247,7 @@ function Edition({
             </button>
           ))}
       </div>
-      {tab === "Power rankings" ? (
+      {tab==="Weekly Preview" && d.published ? <WeeklyIssue issue={d.published}/> : tab === "Power Rankings" || tab==="Weekly Preview" ? (
         <Board d={d} />
       ) : tab === "Results" ? (
         <Results d={d} />

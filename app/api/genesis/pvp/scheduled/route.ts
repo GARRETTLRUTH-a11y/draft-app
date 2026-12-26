@@ -1,3 +1,4 @@
+import {syncMedia} from "@/lib/pvpMedia";
 import { cleanAdvance } from "@/lib/advanceHistory";
 import { refreshBoard, sweepReady } from "@/lib/readyNotice";
 import { updateHeaders } from "@/lib/pvpHeaders";
@@ -81,6 +82,7 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
+  after(() => syncMedia(db, room));
   after(() => updateHeaders(db, room));
   after(() =>
     cleanAdvance(db, room).catch(() =>

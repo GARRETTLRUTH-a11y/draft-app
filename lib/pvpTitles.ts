@@ -11,16 +11,18 @@ export function marker(g: Game) {
     return "force";
   if (g.voidReason === "auto_sim") return "sim";
   if (g.status === "voided" || g.status === "settled") return "normal";
-  return g.threadPlan ?? "normal";
+  if (g.threadPlan === "force" || g.threadPlan === "sim") return g.threadPlan;
+  return g.watch?.stream?.url && !g.watch.delayed ? "live" : "normal";
 }
 const prefixes = {
   normal: "",
   final: "✅ ",
-  force: "* Force Win · ",
-  sim: "* Sim · ",
+  live: "▶️ ",
+  force: "⛔️ ",
+  sim: "✳️ ",
 };
 export function markedTitle(g: Game, original: string) {
-  const base = original.replace(/^(?:(?:✅ |\* (?:Force Win|Sim) · ))+/u, "");
+  const base = original.replace(/^(?:(?:[✅▶⛔✳]\uFE0F? |\* (?:Force Win|Sim) · ))+/u, "");
   const name = prefixes[marker(g)] + base;
   return name
     .slice(0, 100)
@@ -53,6 +55,7 @@ export function titleBoard(room: SeasonData, version: string) {
       home: g.homeTeam,
       status: g.status,
       marker: marker(g),
+      plan: g.threadPlan ?? "normal",
       editable: g.status === "open" || g.status === "locked",
       title: markedTitle(g, g.threadName || g.awayTeam + " at " + g.homeTeam),
       score: scored(g) ? g.finalAwayScore + "–" + g.finalHomeScore : null,

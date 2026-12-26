@@ -65,7 +65,7 @@ export async function syncTitles(room: SeasonData, manualId?: string) {
   const guild = await leagueServer();
   if (!guild) return { ...result, pending: games.length };
   const sync = async (g: Game) => {
-    const key = "genesis-pvp-title-v1/" + g.threadId;
+    const key = "genesis-pvp-title-v2/" + g.threadId;
     const expected = marker(g);
     if (!manualId && (await cache.get(key).catch(() => null)) === expected)
       return;

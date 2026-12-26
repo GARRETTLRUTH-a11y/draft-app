@@ -51,9 +51,9 @@ test("plans change only the Discord title and valid final scores replace a plann
   assert.deepEqual(next, room({ ...g, threadPlan: "sim" }));
   assert.equal(g.threadPlan, undefined);
   const sim = markedTitle(next.genesisPicks!.matchups[0], channel.name);
-  assert.equal(sim, "* Sim · ⭐ Colorado at Baylor");
+  assert.equal(sim, "✳️ ⭐ Colorado at Baylor");
   const force = markedTitle({ ...g, threadPlan: "force" }, sim);
-  assert.equal(force, "* Force Win · ⭐ Colorado at Baylor");
+  assert.equal(force, "⛔️ ⭐ Colorado at Baylor");
   assert.equal(
     markedTitle({ ...g, threadPlan: "normal" }, force),
     channel.name,
@@ -148,4 +148,24 @@ test("catch up current finals by editing in place and verifying, no duplicate ed
   assert.equal(name, "✅ " + channel.name);
   assert.equal((await syncTitles(data, "a")).verified, 1);
   assert.deepEqual(writes, ["PATCH"]);
+});
+
+test("stream starts play, manual labels override it and finals replace all prefixes", () => {
+  const stream = { url: "https://www.twitch.tv/genesis", at: 50 };
+  const live: Game = { ...g, threadName: channel.name, status: "locked", watch: { since: 1, stream } };
+  assert.equal(marker({ ...g, status: "locked" }), "normal");
+  assert.equal(marker({ ...live, watch: { ...live.watch!, delayed: true } }), "normal");
+  const title = "▶️ " + channel.name;
+  for (const old of ["* Sim · ", "* Force Win · ", "▶️ ", "⛔ ", "✳️ ", "✅ "])
+    assert.equal(markedTitle(live, old + channel.name), title);
+  for (const plan of ["force", "sim"] as const) {
+    const planned = setPlan(room(live), g.id, plan)!;
+    const row = titleBoard(planned, "v").games[0];
+    assert.equal(row.marker, plan);
+    assert.equal(row.title, (plan === "force" ? "⛔️ " : "✳️ ") + channel.name);
+    const reset = setPlan(planned, g.id, "normal")!;
+    assert.equal(titleBoard(reset, "v").games[0].title, title);
+    assert.equal(markedTitle({ ...final, watch: live.watch, threadPlan: plan }, row.title),
+      "✅ " + channel.name);
+  }
 });

@@ -55,8 +55,9 @@ export function PvpStatus({ account }: { account: string }) {
           </button>
         </div>
         <p>
-          ✅ appears after a final score is recorded. Choose a plan to mark the
-          Discord thread with an asterisk. Normal clears the plan.
+          ▶️ appears when the bot detects a Twitch or YouTube stream in the
+          matchup thread. Choose ⛔️ Force Win/Loss or ✳️ Fair Sim to override
+          it. Automatic clears your label. A final score takes priority ✅.
         </p>
         <p>
           These controls only edit the title. Handle the game on the console and
@@ -94,7 +95,7 @@ export function PvpStatus({ account }: { account: string }) {
           <article key={g.id}>
             <div className="ob-row">
               <strong data-verbatim>{g.title}</strong>
-              <small>{g.score ? "Final " + g.score : g.status}</small>
+              <small>{g.score ? "Final " + g.score : g.marker === "live" ? "In Progress" : g.status}</small>
             </div>
             <div
               className="ob-actions"
@@ -106,18 +107,18 @@ export function PvpStatus({ account }: { account: string }) {
                   <button
                     type="button"
                     key={plan}
-                    aria-pressed={g.marker === plan}
-                    className={g.marker === plan ? "ob-try" : ""}
-                    disabled={busy || g.marker === plan}
+                    aria-pressed={g.plan === plan}
+                    className={g.plan === plan ? "ob-try" : ""}
+                    disabled={busy || g.plan === plan}
                     onClick={() =>
                       load({ version: board.version, id: g.id, plan })
                     }
                   >
                     {plan === "normal"
-                      ? "Normal"
+                      ? "Automatic"
                       : plan === "sim"
-                        ? "* Sim"
-                        : "* Force Win"}
+                        ? "✳️ Fair Sim"
+                        : "⛔️ Force Win/Loss"}
                   </button>
                 ))}
               <button

@@ -215,3 +215,38 @@ test("waiting rows distinguish verified games from streams, stale info, byes and
   slate.stage = 4;
   assert.doesNotMatch(show(), /RTA Only/);
 });
+
+test("waiting coaches get opponent, local confirmed kickoff and next PvPs, never proposed times", () => {
+  const r = room(),
+    at = Date.now();
+  const g = {
+    seasonYear: 2029,
+    seasonWeek: 5,
+    awayTeam: "School 16",
+    homeTeam: "School 17",
+    status: "open",
+    kickoffProposal: { status: "pending", at: "2030-01-01T01:00:00Z" },
+  } as NonNullable<SeasonData["genesisPicks"]>["matchups"][number];
+  r.genesisPicks = { matchups: [g] };
+  const slate = {
+    at,
+    year: 2029,
+    stage: 5,
+    byes: [],
+    games: [{ away: "Arkansas", home: "School 15", final: null }],
+    nextPvp: [
+      { away: "Baylor", home: "School 18" },
+      { away: "Houston", home: "School 19" },
+    ],
+  };
+  const show = () => boardMessage(r, [], undefined, slate).content;
+  assert.match(show(), /School 16 · ⏳ Needs to Play at School 17 · TBD/);
+  assert.match(show(), /School 15 · ⏳ Needs to Play vs Arkansas\n/);
+  assert.match(show(), /Next Week’s PvPs · Week 5\n• Baylor at School 18$/);
+  g.scheduledKickoffAt = "2030-01-02T01:00:00Z";
+  const time = "<t:" + Date.parse(g.scheduledKickoffAt) / 1000 + ":f>";
+  assert.ok(show().includes("vs School 16 · " + time));
+  assert.ok(show().includes("at School 17 · " + time));
+  slate.at -= 3600001;
+  assert.doesNotMatch(show(), /Next Week’s|Arkansas/);
+});

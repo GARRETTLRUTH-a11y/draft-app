@@ -1,4 +1,4 @@
-import { waitingGame, type Slate } from "./rtaGame";
+import { nextGames, waitingGame, type Slate } from "./rtaGame";
 import { createHash } from "node:crypto";
 import { genesisRoom } from "./genesisRelease";
 import { leagueOrigin } from "./leagueShare";
@@ -35,6 +35,8 @@ export function boardMessage(
   placeholder?: string,
   slate?: Slate,
 ): DiscordMessage & { content: string } {
+  const now = Date.now(),
+    upcoming = nextGames(room, slate);
   const w = room.advanceWindow;
   const planned =
     placeholder ||
@@ -72,9 +74,9 @@ export function boardMessage(
           : "";
       return {
         status,
-        game:
+        game: (limit: number) =>
           status === "waiting" || status === "silent"
-            ? waitingGame(room, p.team, slate)
+            ? waitingGame(room, p.team, slate, now, limit)
             : "",
         readyOnVacation: status === "ready" && p.onVacation,
         name: clean(p.name) || "Coach",
@@ -110,6 +112,7 @@ export function boardMessage(
       const list = rows.filter((p) => p.status === key);
       if (!list.length) continue;
       const lines = list.map((p) => {
+        const game = p.game(limit);
         const team =
           p.team && p.name !== p.team ? " · " + shorten(p.team, limit) : "";
         const note = p.note
@@ -121,7 +124,7 @@ export function boardMessage(
           shorten(p.name, limit) +
           "**" +
           team +
-          (p.game ? " · " + p.game : "") +
+          (game ? " · " + game : "") +
           (p.readyOnVacation ? " · Vacation" : "") +
           note
         );
@@ -132,10 +135,25 @@ export function boardMessage(
     }
     if (!dense && rows.length > 12)
       parts.push("**⏰ Next Advance · " + planned + "**");
+    if (upcoming.length)
+      parts.push(
+        "### 🏈 Next Week’s PvPs · Week " +
+          room.currentWeek +
+          "\n" +
+          upcoming
+            .map(
+              (g) =>
+                "• " +
+                shorten(clean(g.away), limit) +
+                " at " +
+                shorten(clean(g.home), limit),
+            )
+            .join("\n"),
+      );
     return parts.join("\n\n");
   }
   let content = render(48);
-  for (const limit of [36, 24, 16, 10])
+  for (const limit of [36, 24, 16, 12, 10, 8, 6])
     if (content.length > 2000) content = render(limit, true);
   if (content.length > 2000)
     content =

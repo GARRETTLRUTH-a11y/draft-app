@@ -147,7 +147,11 @@ export async function refreshBoard(
     if (game)
       await updateStore<RecordState>(db, path, (old) =>
         old?.game &&
-        (old.game.at > game.at || (old.game.at === game.at && old.game.slate))
+        (old.game.at > game.at ||
+          (old.game.at === game.at &&
+            old.game.slate &&
+            JSON.stringify(old.game.slate.nextPvp) ===
+              JSON.stringify(game.slate?.nextPvp)))
           ? null
           : { ...old, game },
       );
@@ -190,6 +194,8 @@ export async function refreshBoard(
         console.info(
           "Genesis RTA board updated in #advance-time",
           boardKey(room),
+          "next PvPs",
+          state?.game?.slate?.nextPvp?.length ?? "unavailable",
         );
         return "posted";
       }
@@ -223,7 +229,7 @@ export async function sweepReady(
 ): Promise<Result> {
   let game: GameState | undefined;
   try {
-    const week = snap && weeklyBundle(room, snap, league);
+    const week = snap && weeklyBundle(room, snap, league, Date.now(), true);
     if (
       week &&
       week.year === room.seasonYear &&
@@ -237,6 +243,7 @@ export async function sweepReady(
         stage: week.stage,
         byes: week.byes,
         games: week.games,
+        nextPvp: week.nextPvp,
       };
     }
   } catch {

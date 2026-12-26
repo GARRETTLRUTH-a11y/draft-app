@@ -10,8 +10,15 @@ export function weeklyBundle(
   snapshot: Awaited<ReturnType<typeof readSnapshot>>,
   league: number,
   now = Date.now(),
+  includeNext = false,
 ) {
-  const { review, details } = buildWeeklyPreview(room, snapshot, league, now);
+  const { review, details, lookahead } = buildWeeklyPreview(
+    room,
+    snapshot,
+    league,
+    now,
+    includeNext,
+  );
   const { year, stage, syncedAt } = review.week;
   if (
     details.ahead ||
@@ -23,6 +30,15 @@ export function weeklyBundle(
     (row) => row.eaReady === true && !row.autoPilot,
   );
   return {
+    ...(includeNext
+      ? {
+          nextPvp: lookahead?.games.length
+            ? lookahead.games
+                .filter((g) => g.kind === "PvP" && !g.final)
+                .map(({ away, home }) => ({ away, home }))
+            : undefined,
+        }
+      : {}),
     gameReady: inGame.map((row) => row.id),
     readyTeams: inGame.map((row) => row.team),
     ratings: review.rows.filter((row) => row.ratings).length,

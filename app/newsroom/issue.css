@@ -134,9 +134,28 @@
 }
 .nr .wi h3.wi-game {
   margin-top: 38px;
-  padding-top: 26px;
-  border-top: 2px solid #557087;
+  padding-top: 0;
+  border-top: none;
 }
 .nr .wi p.wi-award {
   margin-top: 20px;
+}
+.nr .wi .wi-number {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #8fe3d5;
+  margin-bottom: 14px;
+  font: 700 14px/1.4 system-ui, sans-serif;
+  letter-spacing: .06em;
+}
+.nr .wi .wi-number::before,
+.nr .wi .wi-number::after {
+  content: "";
+  height: 1px;
+  background: #476175;
+  width: 32px;
+}
+.nr .wi .wi-number::after {
+  flex: 1;
 }

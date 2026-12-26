@@ -77,7 +77,8 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
       ? [{ i, title: title.replace(/^#+ /, "").split(" · ")[0] }]
       : [];
   });
-  let inRecap = false;
+  let recapGroup = "";
+  let gameNumber = 0;
   let inAwards = false;
   return (
     <div className="wi" id="weekly-top">
@@ -100,9 +101,13 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
             <div id={"weekly-" + i} key={i}>
               {lines.map((line, j) => {
                 if (!line.trim()) return null;
-                if (/^##? /.test(line))
-                  inRecap =
-                    line.includes("PvP Recaps") || line.includes("CPU Recaps");
+                if (/^##? /.test(line)) {
+                  recapGroup = line.match(/(PvP|CPU) Recaps/)?.[1] ?? "";
+                  gameNumber = 0;
+                }
+                const marker = recapGroup && line.startsWith("### ")
+                  ? recapGroup + " " + ++gameNumber
+                  : "";
                 if (/^#{1,3} /.test(line))
                   inAwards = line.includes("Weekly Superlatives");
                 const content = inline(line.replace(/^#{1,3} /, ""), issue);
@@ -117,7 +122,8 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
                     ) : line.startsWith("## ") ? (
                       <h2>{content}</h2>
                     ) : line.startsWith("### ") ? (
-                      <h3 className={inRecap ? "wi-game" : undefined}>
+                      <h3 className={marker ? "wi-game" : undefined}>
+                        {marker && <span className="wi-number">{marker}</span>}
                         {content}
                       </h3>
                     ) : (

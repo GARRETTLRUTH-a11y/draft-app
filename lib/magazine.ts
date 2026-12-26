@@ -1,3 +1,4 @@
+import { gameRule } from "./recapLayout";
 import type { News } from "./newsroom";
 import { winner, loser, scoreLine } from "./newsroom";
 import type { WeeklyAwards } from "./weeklyAwards";
@@ -62,14 +63,7 @@ export function magazine(
   ) {
     if (graphic && rows.length)
       art[posts.length] = { title: graphic, label, rows };
-    // Discord renders attachments after the complete message. Keep the
-    // ranking graphic with the introduction, before any tier entries.
-    if (graphic === "POWER 10" && rows.length) {
-      posts.push(
-        ...pages(title, blocks.slice(0, 1)),
-        ...pages("", blocks.slice(1)),
-      );
-    } else posts.push(...pages(title, blocks));
+    posts.push(...pages(title, blocks));
   }
   const logo = (text: string, old = false) => {
     let s = tag(text, old);
@@ -272,7 +266,7 @@ export function magazine(
             teamKey(m.favorite ?? "") === teamKey(winner(g).name),
         );
         return [
-          group === pvp && index > 0 ? div + "\n" : "",
+          gameRule(group === pvp ? "PvP" : "CPU", index + 1),
           "### " + logo(scoreLine(g), true),
           "**" + label + "**",
           body

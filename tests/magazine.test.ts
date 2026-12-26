@@ -54,7 +54,7 @@ test("verified totals and halves only", () => {
   assert.deepEqual(s.turnovers, [0, 0]);
   assert.deepEqual(s.yards, [310, 310]);
 });
-test("Image and text delivery edits the opening post without role pings", async (t) => {
+test("Text-only Discord delivery edits the opening post without role pings", async (t) => {
   const before = process.env.DISCORD_APPLICATION_ID;
   process.env.DISCORD_APPLICATION_ID = app;
   process.env.DISCORD_BOT_TOKEN = "fake";
@@ -69,7 +69,7 @@ test("Image and text delivery edits the opening post without role pings", async 
         ? JSON.parse(String(init.body.get("payload_json")))
         : JSON.parse(String(init.body));
     assert.deepEqual(body.allowed_mentions, { parse: [] });
-    if (!count) assert.ok(init.body instanceof FormData);
+    assert.equal(body.attachments, undefined);
     const id = init.method === "PATCH" ? ids[0] : ids[count++];
     return Response.json({
       id,
@@ -84,7 +84,7 @@ test("Image and text delivery edits the opening post without role pings", async 
     guild,
     {
       posts,
-      art: { 0: { title: "GENESIS", label: "WEEK 5", rows: ["Baylor"] } },
+      art: {},
     },
     String,
     true,

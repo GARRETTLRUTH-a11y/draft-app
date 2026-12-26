@@ -77,7 +77,7 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
       ? [{ i, title: title.replace(/^#+ /, "").split(" · ")[0] }]
       : [];
   });
-  let inPvp = false;
+  let inRecap = false;
   let inAwards = false;
   return (
     <div className="wi" id="weekly-top">
@@ -92,13 +92,17 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
       </nav>
       <div className="wi-body">
         {issue.parts.map(({ text, image }, i) => {
-          const lines = text.split("\n").filter((v) => !/^━+$/.test(v));
+          const lines = text
+            .split("\n")
+            .filter((v) => !/^(?:━+|─+.*─+)$/.test(v));
           const title = lines[0].replace(/^#+ /, "");
           return (
             <div id={"weekly-" + i} key={i}>
               {lines.map((line, j) => {
                 if (!line.trim()) return null;
-                if (/^##? /.test(line)) inPvp = line.includes("PvP Recaps");
+                if (/^##? /.test(line))
+                  inRecap =
+                    line.includes("PvP Recaps") || line.includes("CPU Recaps");
                 if (/^#{1,3} /.test(line))
                   inAwards = line.includes("Weekly Superlatives");
                 const content = inline(line.replace(/^#{1,3} /, ""), issue);
@@ -113,7 +117,7 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
                     ) : line.startsWith("## ") ? (
                       <h2>{content}</h2>
                     ) : line.startsWith("### ") ? (
-                      <h3 className={inPvp ? "wi-game" : undefined}>
+                      <h3 className={inRecap ? "wi-game" : undefined}>
                         {content}
                       </h3>
                     ) : (
@@ -132,6 +136,19 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
                     {j === 0 && image && (
                       <a
                         href={image}
+                        onClick={(e) => {
+                          if (image.startsWith("data:")) {
+                            e.preventDefault();
+                            const w = window.open("", "_blank");
+                            if (w) {
+                              w.opener = null;
+                              const img = w.document.createElement("img");
+                              img.src = image;
+                              img.style.maxWidth = "100%";
+                              w.document.body.appendChild(img);
+                            }
+                          }
+                        }}
                         className="wi-art"
                         target="_blank"
                         rel="noreferrer"

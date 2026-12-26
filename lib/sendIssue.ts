@@ -1,4 +1,5 @@
-import { linkedCover, imageName } from "./weekIndex";
+import { png, storePhotos, type Photos } from "./newsImages";
+import { linkedCover } from "./weekIndex";
 import { graphic } from "./weekArt";
 import type { Issue } from "./magazine";
 import { ReviewError } from "./dynasty";
@@ -6,27 +7,13 @@ import { ReviewError } from "./dynasty";
 async function request(
   channel: string,
   body: Record<string, unknown>,
-  file?: { image: Blob; name: string },
   edit?: string,
 ) {
   const headers: Record<string, string> = {
     Authorization: "Bot " + process.env.DISCORD_BOT_TOKEN!.trim(),
   };
-  let payload: FormData | string;
-  if (file) {
-    payload = new FormData();
-    payload.append(
-      "payload_json",
-      JSON.stringify({
-        ...body,
-        attachments: [{ id: 0, filename: file.name }],
-      }),
-    );
-    payload.append("files[0]", file.image, file.name);
-  } else {
-    headers["Content-Type"] = "application/json";
-    payload = JSON.stringify(body);
-  }
+  headers["Content-Type"] = "application/json";
+  const payload = JSON.stringify(body);
   for (let i = 0; i < 5; i++) {
     const res = await fetch(
       "https://discord.com/api/v10/channels/" +
@@ -55,7 +42,7 @@ async function request(
       msg.content !== body.content ||
       !msg.id ||
       (edit && msg.id !== edit) ||
-      (file && msg.attachments?.[0]?.filename !== file.name)
+      msg.attachments?.length
     )
       throw new ReviewError(
         "Check Discord delivery (" + res.status + "). Originals retained.",
@@ -86,25 +73,21 @@ export async function sendIssue(
       guild,
       channel,
     );
-  const images = new Map<number, Blob>();
+  const images: Photos = {};
   for (const [i, item] of Object.entries(art))
-    images.set(+i, await graphic(item));
+    images[i] = png(await (await graphic(item)).arrayBuffer());
+  if (Object.keys(images).length) await storePhotos(channel, posts, images);
   const ids: string[] = [];
   for (const [i, content] of posts.entries()) {
     await record?.(i, "reserved");
-    const image = images.get(i);
     ids.push(
-      await request(
-        channel,
-        {
-          content,
-          allowed_mentions: { parse: [] },
-          flags: quiet || i ? 4100 : 4,
-          nonce: nonce(i),
-          enforce_nonce: true,
-        },
-        image ? { image, name: imageName(i) } : undefined,
-      ),
+      await request(channel, {
+        content,
+        allowed_mentions: { parse: [] },
+        flags: quiet || i ? 4100 : 4,
+        nonce: nonce(i),
+        enforce_nonce: true,
+      }),
     );
     await record?.(i, "posted");
   }
@@ -114,9 +97,20 @@ export async function sendIssue(
     await request(
       channel,
       { content: live[0], allowed_mentions: { parse: [] } },
-      undefined,
       ids[0],
     );
   }
   return live;
+}
+
+export async function editWeeklyPost(
+  channel: string,
+  id: string,
+  content: string,
+) {
+  await request(
+    channel,
+    { content, allowed_mentions: { parse: [] }, attachments: [], flags: 4 },
+    id,
+  );
 }

@@ -1,6 +1,6 @@
 import { marks } from "@/lib/weekMarks";
 import {filmSummary} from "@/lib/filmStorage";
-import { inspectWeekly,replaceWeekly } from "@/lib/weeklyRepost";
+import { inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
@@ -36,7 +36,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "layout" | "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -299,6 +299,7 @@ async function live(request: Request, input: Body) {
       { error: "Only the Genesis room owner can prepare the week." },
       403,
     );
+  if(input.action==="layout")return reply(await restyleWeekly(row.season_data));
   if(input.action==="logos")return reply({count:Object.keys(await marks(row.season_data,true)).length,total:row.season_data.players.length});
   if(input.action==="inspectWeekly") return reply(await inspectWeekly());
   if(input.action==="reviewEdition" || input.action==="replaceEdition"){
@@ -347,7 +348,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["layout","logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -360,7 +361,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
-  if (isGenesisPreview() && ["logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
+  if (isGenesisPreview() && ["layout","logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

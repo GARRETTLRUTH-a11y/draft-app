@@ -1,3 +1,4 @@
+import { photos } from "./newsImages";
 import { editionPosts, type EditionPost } from "./editionMatch";
 import { stripIndex } from "./weekIndex";
 import { discoverWeekChannels } from "./discordWeekChannels";
@@ -23,6 +24,7 @@ export function publishedWeek(
   const posts = editionPosts(
     messages.map((m) => ({
       ...m,
+      edited_timestamp: null,
       reactions: [],
       thread: undefined,
       pinned: false,
@@ -85,5 +87,37 @@ export async function readPublishedWeek(season: number, week: number) {
     readDiscord("/channels/" + weekly + "/messages?limit=100"),
     readDiscord("/guilds/" + guild + "/roles"),
   ]);
-  return publishedWeek(messages, roles, guild, weekly, app, season, week);
+  const issue = publishedWeek(
+    messages,
+    roles,
+    guild,
+    weekly,
+    app,
+    season,
+    week,
+  );
+  if (issue && !issue.parts.some((p) => p.image)) {
+    const posts = editionPosts(
+      (messages as EditionPost[]).map((m) => ({
+        ...m,
+        edited_timestamp: null,
+        reactions: [],
+        thread: undefined,
+        pinned: false,
+      })),
+      app,
+      weekly,
+      season,
+      week,
+    );
+    const images = await photos(
+      weekly,
+      posts.map((m) => m.content),
+    ).catch(() => null);
+    if (images)
+      issue.parts.forEach((p, i) => {
+        p.image = images[i];
+      });
+  }
+  return issue;
 }

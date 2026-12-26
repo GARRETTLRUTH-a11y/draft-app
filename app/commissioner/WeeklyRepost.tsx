@@ -4,6 +4,7 @@ import { browserSession } from "@/lib/supabaseClient";
 import type { inspectWeekly, replaceWeekly } from "@/lib/weeklyRepost";
 type Report = Awaited<ReturnType<typeof inspectWeekly>>;
 export function WeeklyRepost() {
+  const [layout,setLayout]=useState<{url:string;updated:number;total:number;images:number}>();
   const [logos,setLogos]=useState("");
   const [edition, setEdition] =
     useState<Awaited<ReturnType<typeof replaceWeekly>>>();
@@ -31,6 +32,7 @@ export function WeeklyRepost() {
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Refresh the weekly report.");
+      if(action==="layout"){setLayout(data);return;}
       if(action==="logos"){setLogos(data.count+" of "+data.total+" school emojis verified in Discord. Each sync adds up to six missing logos.");return;}
       if (action === "inspectWeekly") setReport(data);
       else setEdition(data);
@@ -54,6 +56,8 @@ export function WeeklyRepost() {
       {error && <p role="alert">{error}</p>}
       {report && (
         <section style={{ overflowWrap: "anywhere" }}>
+          <button className="gh-btn" disabled={busy} onClick={()=>void run("layout")}>Remove Weekly Graphics And Separate Games In Place</button>
+          {layout&&<p role="status">Verified {layout.total} posts · {layout.updated} edited · {layout.images} images kept on website only. <a href={layout.url}>Open Updated Edition</a></p>}
           <a href={report.url}>#weekly-preview</a>
           {report.previous.map((p) => (
             <p key={p.id}>
@@ -94,7 +98,7 @@ export function WeeklyRepost() {
                   </p>
                 ) : (
                   <p>
-                    {edition.graphics} graphics · {edition.boxes} games with team stats. Posts will be sent
+                    {edition.graphics} website-only graphics · {edition.boxes} games with team stats. Posts will be sent
                     quietly and verified before deleting the{" "}
                     {edition.old.length} originals. Their text is archived
                     privately. Old links will expire. RTA, matchups and the

@@ -129,7 +129,7 @@ import { vault, adminDB, prepareVault, append, latest } from "./genesisStore";
 import { sendIssue } from "./sendIssue";
 import { magazine } from "./magazine";
 import { marks } from "./weekMarks";
-import { stripIndex, imageName } from "./weekIndex";
+import { stripIndex } from "./weekIndex";
 import { connectDynasty, snapshotFrom } from "./readDynasty";
 import { buildNews } from "./newsroom";
 import { readWeeklyAwards } from "./weeklyAwards";
@@ -147,8 +147,16 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
       connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
       weeklyChannels(),
     ]);
-  const posts = await recent();
   const store = adminDB();
+  const messages = await recent();
+  // Only normalize edits that exactly match a verified in-place layout.
+  const cover = messages.find(m=>m.content.startsWith("# Week "+(room.currentWeek-1)+" preview · "+room.seasonYear+"\n"));
+  const layout=cover ? (await latest<LayoutPlan>(store,"weekly-layout/"+weekly+"/"+cover.id)).value : null;
+  const normalized=(ms:Message[])=>ms.map(m=> {
+    const index=layout?.old.findIndex(p=>p.id===m.id)??-1;
+    return index>=0&&layout?.parts[index]===m.content&&!m.attachments?.length ? {...m,edited_timestamp:null}:m;
+  })
+  const posts=normalized(messages);
   const folder = "weekly-editions/" + weekly;
   const archive = await store.storage.from(vault).list(folder, {
     sortBy: { column: "name", order: "desc" },
@@ -332,12 +340,8 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     .reverse();
   if (
     hash(fresh.map((m) => m.content)) !== hash(delivered) ||
-    Object.keys(issue.art).some(
-      (i) =>
-        (fresh[+i]?.attachments?.[0] as { filename?: string })?.filename !==
-        imageName(+i),
-    ) ||
-    hash(eligible(live.filter((m) => originals.has(m.id)))) !== hash(old)
+    fresh.some((m) => m.attachments?.length) ||
+    hash(eligible(normalized(live.filter((m) => originals.has(m.id))))) !== hash(old)
   )
     throw new ReviewError(
       "Could not verify the replacement or originals. The originals were kept.",
@@ -359,5 +363,118 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
       posted: fresh.length,
       removed: old.length,
     },
+  };
+}
+
+import { editWeeklyPost } from "./sendIssue";
+import { png, storePhotos, type Photos } from "./newsImages";
+import { reformatRecaps } from "./recapLayout";
+import { imageName } from "./weekIndex";
+type LayoutPlan = {
+  old: { id: string; content: string }[];
+  parts: string[];
+  images: Photos;
+};
+export async function restyleWeekly(room: SeasonData) {
+  const { weekly, link, recent } = await weeklyChannels();
+  const app = process.env.DISCORD_APPLICATION_ID!.trim();
+  const season = room.seasonYear,
+    week = room.currentWeek - 1;
+  const live = await recent();
+  const covers = live.filter(
+    (m) =>
+      m.content.startsWith("# Week " + week + " preview · " + season + "\n") &&
+      m.content.includes("**Jump to**"),
+  );
+  if (covers.length !== 1)
+    throw new ReviewError("Check the active weekly edition.");
+  const db = adminDB(),
+    path = "weekly-layout/" + weekly + "/" + covers[0].id;
+  await prepareVault(db);
+  let plan = (await latest<LayoutPlan>(db, path)).value;
+  if (!plan) {
+    const old = editionPosts(
+      live.map((m) => ({
+        ...m,
+        reactions: [],
+        thread: undefined,
+        pinned: false,
+      })),
+      app,
+      weekly,
+      season,
+      week,
+    );
+    if (!old.length)
+      throw new ReviewError("Cannot verify the original weekly edition.");
+    const images: Photos = {};
+    const parts = reformatRecaps(old.map((m) => m.content));
+    await Promise.all(
+      old.map(async ({ id }, i) => {
+        const file = live.find((m) => m.id === id)?.attachments?.[0] as
+          { url: string; filename: string } | undefined;
+        if (!file) return;
+        if (
+          file.filename !== imageName(i) ||
+          !file.url.startsWith(
+            "https://cdn.discordapp.com/attachments/" + weekly + "/",
+          )
+        )
+          throw new ReviewError("Check the original images.");
+        const r = await fetch(file.url, {
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+          cache: "no-store",
+        });
+        if (!r.ok)
+          throw new ReviewError(
+            "Cannot save original images. Posts unchanged.",
+          );
+        images[i] = png(await r.arrayBuffer());
+      }),
+    );
+    if (!Object.keys(images).length)
+      throw new ReviewError("No Discord graphics to remove.");
+    const draft = { old, parts, images };
+    if (!(await append(db, path, 0, draft)))
+      throw new ReviewError("Layout already reserved. Check the edition.");
+    plan = (await latest<LayoutPlan>(db, path)).value;
+    if (!plan || hash(plan) !== hash(draft))
+      throw new ReviewError("Cannot verify layout backup.");
+  }
+  const { old, parts, images } = plan;
+  await storePhotos(weekly, parts, images);
+  const current = await recent();
+  const changes = old
+    .map(({ id, content }, i) => {
+      const m = current.find((m) => m.id === id);
+      if (
+        !m ||
+        m.type !== 0 ||
+        (m.content !== content && m.content !== parts[i]) ||
+        m.attachments?.some(
+          (a) =>
+            (a as { filename: string }).filename !== imageName(i) || !images[i],
+        )
+      )
+        throw new ReviewError("Edition changed. Check the weekly preview.");
+      return m.content !== parts[i] || m.attachments?.length ? i : -1;
+    })
+    .filter((i) => i >= 0);
+  for (const i of changes) await editWeeklyPost(weekly, old[i].id, parts[i]);
+  const final = await recent();
+  if (
+    !old.every(({ id }, i) =>
+      final.some(
+        (m) => m.id === id && m.content === parts[i] && !m.attachments?.length,
+      ),
+    )
+  )
+    throw new ReviewError("Verify the edited edition before trying again.");
+  return {
+    url: link + weekly + "/" + old[0].id,
+    updated: changes.length,
+    total: old.length,
+    images: Object.keys(images).length,
   };
 }

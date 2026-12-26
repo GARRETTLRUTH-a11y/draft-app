@@ -176,7 +176,7 @@ async function reportData(
       return readWeeklyAwards(source, snap, room, league, board, week, cached);
     });
   if (kind === "newsroom")
-    return cached(key + "/news-v3", async () => {
+    return cached(key + "/news-v4", async () => {
       const [snap, board] = await Promise.all([
         snapshotFrom(source, true),
         center().catch(() => null),

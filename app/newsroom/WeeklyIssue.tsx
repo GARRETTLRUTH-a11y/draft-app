@@ -77,6 +77,8 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
       ? [{ i, title: title.replace(/^#+ /, "").split(" · ")[0] }]
       : [];
   });
+  let inPvp = false;
+  let inAwards = false;
   return (
     <div className="wi" id="weekly-top">
       <nav aria-label="Weekly preview index">
@@ -96,6 +98,9 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
             <div id={"weekly-" + i} key={i}>
               {lines.map((line, j) => {
                 if (!line.trim()) return null;
+                if (/^##? /.test(line)) inPvp = line.includes("PvP Recaps");
+                if (/^#{1,3} /.test(line))
+                  inAwards = line.includes("Weekly Superlatives");
                 const content = inline(line.replace(/^#{1,3} /, ""), issue);
                 return (
                   <Fragment key={j}>
@@ -108,9 +113,19 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
                     ) : line.startsWith("## ") ? (
                       <h2>{content}</h2>
                     ) : line.startsWith("### ") ? (
-                      <h3>{content}</h3>
+                      <h3 className={inPvp ? "wi-game" : undefined}>
+                        {content}
+                      </h3>
                     ) : (
-                      <p className={j && !lines[j - 1] ? "wi-gap" : ""}>
+                      <p
+                        className={
+                          inAwards && line.startsWith("**")
+                            ? "wi-award"
+                            : j && !lines[j - 1]
+                              ? "wi-gap"
+                              : ""
+                        }
+                      >
                         {content}
                       </p>
                     )}

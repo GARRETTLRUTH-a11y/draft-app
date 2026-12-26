@@ -132,3 +132,11 @@
     font-size: 15px;
   }
 }
+.nr .wi h3.wi-game {
+  margin-top: 38px;
+  padding-top: 26px;
+  border-top: 2px solid #557087;
+}
+.nr .wi p.wi-award {
+  margin-top: 20px;
+}

@@ -62,7 +62,14 @@ export function magazine(
   ) {
     if (graphic && rows.length)
       art[posts.length] = { title: graphic, label, rows };
-    posts.push(...pages(title, blocks));
+    // Discord renders attachments after the complete message. Keep the
+    // ranking graphic with the introduction, before any tier entries.
+    if (graphic === "POWER 10" && rows.length) {
+      posts.push(
+        ...pages(title, blocks.slice(0, 1)),
+        ...pages("", blocks.slice(1)),
+      );
+    } else posts.push(...pages(title, blocks));
   }
   const logo = (text: string, old = false) => {
     let s = tag(text, old);
@@ -243,7 +250,7 @@ export function magazine(
     );
     for (const group of [pvp, cpu]) {
       if (!group.length) continue;
-      const blocks = group.map((g) => {
+      const blocks = group.map((g, index) => {
         const s = stats(g),
           m = line(g);
         const f = fields.find((f) => f.name.includes(scoreLine(g) + " · "));
@@ -265,6 +272,7 @@ export function magazine(
             teamKey(m.favorite ?? "") === teamKey(winner(g).name),
         );
         return [
+          group === pvp && index > 0 ? div + "\n" : "",
           "### " + logo(scoreLine(g), true),
           "**" + label + "**",
           body
@@ -392,8 +400,8 @@ export function magazine(
             ),
         ),
         ...(!honors.length ? ["Awaiting verified player awards."] : []),
-        "### 🏅 Weekly Superlatives\nBased on available verified games. Tied marks show one representative.\n" +
-          extra.join("\n"),
+        "### 🏅 Weekly Superlatives\nBased on available verified games. Tied marks show one representative.",
+        ...extra,
         ...misc,
       ],
       "WEEKLY HONORS",

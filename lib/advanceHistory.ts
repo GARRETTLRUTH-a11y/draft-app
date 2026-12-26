@@ -21,7 +21,12 @@ export async function clearBeforeBoard(
 ) {
   if (![channel, app, msg].every(snowflake) || !token) throw Error("settings");
   const base = "https://discord.com/api/v10/channels/" + channel + "/messages";
-  const call = async (suffix: string, method = "GET", ids?: string[]) => {
+  const call = async (
+    suffix: string,
+    method = "GET",
+    ids?: string[],
+    retry = true,
+  ): Promise<any> => {
     const response = await request(base + suffix, {
       method,
       cache: "no-store",
@@ -37,10 +42,19 @@ export async function clearBeforeBoard(
       body: ids ? JSON.stringify({ messages: ids }) : undefined,
     });
     if (!response.ok) {
-      const code = await response
-        .json()
-        .then((x) => Number(x.code))
-        .catch(() => 0);
+      const body = await response.json().catch(() => null);
+      const code = Number(body?.code) || 0;
+      if (response.status === 429 && retry) {
+        const ms =
+          Math.ceil(
+            Number(body?.retry_after ?? response.headers.get("retry-after")) *
+              1000,
+          ) + 150;
+        if (ms > 150 && Date.now() - start + ms < 26000) {
+          await new Promise((resolve) => setTimeout(resolve, ms));
+          return call(suffix, method, ids, false);
+        }
+      }
       if (method === "DELETE" && response.status === 404 && code === 10008)
         return;
       console.warn(
@@ -53,6 +67,14 @@ export async function clearBeforeBoard(
     }
     if (method === "GET") return response.json();
     if (response.status !== 204) throw Error("Unverified deletion");
+    if (response.headers.get("x-ratelimit-remaining") === "0") {
+      const ms =
+        Math.ceil(
+          Number(response.headers.get("x-ratelimit-reset-after")) * 1000,
+        ) + 100;
+      if (ms > 100 && ms < 8000)
+        await new Promise((resolve) => setTimeout(resolve, ms));
+    }
   };
   async function verify() {
     const board: BoardPost = await call("/" + msg);
@@ -88,6 +110,7 @@ export async function clearBeforeBoard(
       await verify();
       return { removed, empty: true };
     }
+    if (i === 0) console.info("Genesis advance cleanup batch", page.length);
     const ids = page.map((p) => p.id);
     const recent = ids.filter(
       (id) =>

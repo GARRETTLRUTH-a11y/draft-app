@@ -233,7 +233,10 @@ test("waiting coaches get opponent, local confirmed kickoff and next PvPs, never
     year: 2029,
     stage: 5,
     byes: [],
-    games: [{ away: "Arkansas", home: "School 15", final: null }],
+    games: [
+      { away: "Arkansas", home: "School 15", final: null },
+      { away: "School 14", home: "Houston", final: null },
+    ],
     nextPvp: [
       { away: "Baylor", home: "School 18" },
       { away: "Houston", home: "School 19" },
@@ -241,7 +244,11 @@ test("waiting coaches get opponent, local confirmed kickoff and next PvPs, never
   };
   const show = () => boardMessage(r, [], undefined, slate).content;
   assert.match(show(), /School 16 · ⏳ Needs to Play at School 17 · TBD/);
-  assert.match(show(), /School 15 · ⏳ Needs to Play vs Arkansas\n/);
+  assert.match(show(), /School 15 · ⏳ Needs to Play vs CPU\n/);
+  assert.match(show(), /School 14 · ⏳ Needs to Play vs CPU\n/);
+  g.cpuOnly = true;
+  assert.match(show(), /School 16 · ⏳ Needs to Play vs CPU\n/);
+  g.cpuOnly = false;
   assert.match(show(), /Next Week’s PvPs · Week 5\n• Baylor at School 18$/);
   g.scheduledKickoffAt = "2030-01-02T01:00:00Z";
   const time = "<t:" + Date.parse(g.scheduledKickoffAt) / 1000 + ":f>";

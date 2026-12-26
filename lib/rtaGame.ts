@@ -102,5 +102,8 @@ export function waitingGame(
         ? " · TBD"
         : "";
   if (m?.status === "locked") return "❔ Check Game" + matchup + kickoff;
-  return (limit <= 16 ? "⏳" : "⏳ Needs to Play") + matchup + kickoff;
+  return (
+    (limit <= 16 ? "⏳" : "⏳ Needs to Play") +
+    (pvp ? matchup + kickoff : " vs CPU")
+  );
 }

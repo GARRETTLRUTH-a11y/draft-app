@@ -219,7 +219,7 @@ async function refreshIfChanged(
 ) {
   try {
     const cache = getCache(),
-      key = "rta-play-v2/" + room.seasonYear + "/" + room.currentWeek;
+      key = "rta-play-v3/" + room.seasonYear + "/" + room.currentWeek;
     const state = JSON.stringify(
       (room.genesisPicks?.matchups ?? [])
         .filter((g) => thisWeek(room, g))
@@ -227,6 +227,7 @@ async function refreshIfChanged(
           g.id,
           g.status,
           g.scheduledKickoffAt,
+          g.cpuOnly,
           g.watch?.stream?.at,
           g.watch?.delayed,
           g.watch?.review,

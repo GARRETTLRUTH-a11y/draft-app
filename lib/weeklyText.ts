@@ -22,6 +22,8 @@ function pages(title: string, sections: string[]) {
       if (cut < Math.max(heading.length, 1)) cut = rest.lastIndexOf(" ", room);
       if (cut < Math.max(heading.length, 1)) {
         cut = room;
+        const tag = rest.lastIndexOf("<@&", cut - 1);
+        if (tag > 0 && rest.indexOf(">", tag) >= cut) cut = tag;
         if (/[\uD800-\uDBFF]/.test(rest[cut - 1])) cut--;
       }
       page += "\n\n" + rest.slice(0, cut);
@@ -40,6 +42,7 @@ export function weeklyText(
   year: number,
   edition: string,
   recap: RecapCard | null,
+  mention: (text: string) => string = (text) => text,
 ) {
   const out: string[] = [];
   if (edition) {
@@ -53,21 +56,26 @@ export function weeklyText(
             "### League links\n[Genesis SportsCenter]",
           ),
       );
-    out.push(...pages("# " + label + " preview · " + year, sections));
+    out.push(
+      ...pages("# " + label + " preview · " + year, sections.map(mention)),
+    );
   }
   if (recap) {
     out.push(
-      ...pages("# " + recap.title, [
-        recap.description + "\n" + recap.footer.text,
-        ...recap.fields.map(
-          (f) =>
-            "### " +
-            f.name.replace(/ +/g, " ") +
-            "\n" +
-            f.value.replace(/\]\((https:\/\/[^)]+)\)/g, "](<$1>)"),
-        ),
-        "[Full recap](<" + recap.url + ">)",
-      ]),
+      ...pages(
+        "# " + recap.title,
+        [
+          recap.description + "\n" + recap.footer.text,
+          ...recap.fields.map(
+            (f) =>
+              "### " +
+              f.name.replace(/ +/g, " ") +
+              "\n" +
+              f.value.replace(/\]\((https:\/\/[^)]+)\)/g, "](<$1>)"),
+          ),
+          "[Full recap](<" + recap.url + ">)",
+        ].map(mention),
+      ),
     );
   }
   return out;

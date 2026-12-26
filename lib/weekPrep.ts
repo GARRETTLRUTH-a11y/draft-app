@@ -261,6 +261,7 @@ export function prepareWeek({
   const nextWeek = d.ahead === 1 && stage > 1;
   const coverage = !patch && sendPrompt && options.coverage !== false;
   let posts: string[] = [];
+  const tags = coverage ? bot?.weeklyRoles?.(room) : undefined;
   if (coverage) {
     try {
       const news = buildNews(target, snap, league, now);
@@ -274,7 +275,7 @@ export function prepareWeek({
         nextWeek,
         includeCard,
       );
-      posts = weeklyText(label, year, [edition,film].filter(Boolean).join("\n"), includeCard ? recap : null);
+      posts = weeklyText(label, year, [edition,film].filter(Boolean).join("\n"), includeCard ? recap : null, tags?.mention);
     } catch {
       // Keep the check-in available if the optional report is unavailable.
     }
@@ -449,7 +450,7 @@ export function prepareWeek({
       canPrompt,
       include: sendPrompt,
       coverage,
-      posts,
+      posts: tags ? posts.map(tags.display) : posts,
       recap,
       withRecap: !!recap && options.recap !== false,
       text: message.content!,
@@ -457,6 +458,7 @@ export function prepareWeek({
   };
   const revision = fingerprint([
     view,
+    posts,
     room,
     patch?.version,
     snap.league.data_version,
@@ -466,6 +468,7 @@ export function prepareWeek({
     process.env.DISCORD_APPLICATION_ID,
   ]);
   return {
+    posts,
     data: { ...view, revision },
     jobs,
     message,

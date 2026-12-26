@@ -96,7 +96,7 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
     throw new ReviewError("Publishing is disabled.");
   verifyApproval(plan, revision);
   const { weeklyChannel } = plan;
-  const posts = plan.data.check.posts;
+  const posts = plan.posts;
   if (
     posts.length &&
     (!weeklyChannel ||

@@ -70,7 +70,7 @@ export async function weeklyChannels() {
     m.author.id === app && m.author.bot && !m.webhook_id;
   const recent = async () => (await messages(weekly)).filter(own);
   const link = "https://discord.com/channels/" + guild + "/";
-  return { weekly, link, recent, rankings, messages };
+  return { weekly, link, recent, rankings, messages, roleFormatter: bot.weeklyRoles };
 }
 export async function inspectWeekly() {
   const { weekly, link, recent, rankings, messages } = await weeklyChannels();
@@ -113,7 +113,7 @@ const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 export async function replaceWeekly(room: SeasonData, revision?: string) {
   const league = Number(process.env.GENESIS_LEAGUE_ID);
-  const [source, { weekly, link, recent }] = await Promise.all([
+  const [source, { weekly, link, recent, roleFormatter }] = await Promise.all([
     connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
     weeklyChannels(),
   ]);
@@ -164,11 +164,13 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
   );
   const edition = sportsCenterEdition(news, awards, center);
   if (!edition) throw new ReviewError("No verified recap available.");
+  const tags = roleFormatter?.(room);
   const parts = weeklyText(
     "Week " + week,
     season,
     weeklyEdition(news, center, null, true, true),
     edition.card,
+    tags?.mention,
   );
   if (
     parts.length > 40 ||
@@ -181,8 +183,8 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
   const unchanged = hash(parts) === hash(old.map((m) => m.content));
   const review = {
     url,
-    old,
-    parts,
+    old: tags ? old.map(m => ({ ...m, content: tags.display(m.content) })) : old,
+    parts: tags ? parts.map(tags.display) : parts,
     week,
     season,
     revision: digest,

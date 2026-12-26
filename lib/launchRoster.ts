@@ -1,3 +1,5 @@
+import { weeklyRoles } from "./weeklyRoles";
+import type { Role } from "./teamRoles";
 import { assigned, manage, rosterLinks } from "./coachAccess";
 import { ReviewError, teamKey } from "./dynasty";
 import { tickets } from "./pickLedger";
@@ -15,6 +17,7 @@ export async function checkBot(
   endpoint: boolean;
   roles: Set<string>;
   guildId?: string;
+  weeklyRoles?: (room: SeasonData) => ReturnType<typeof weeklyRoles>;
   messageContent?: boolean;
 } | null> {
   const token = env.DISCORD_BOT_TOKEN?.trim(),
@@ -55,12 +58,13 @@ export async function checkBot(
       bot.verify_key !== env.DISCORD_PUBLIC_KEY?.trim()
     )
       return null;
-    const roles: { id: string; managed?: boolean }[] = await read(
+    const roles: Role[] = await read(
       "/guilds/" + parent.guild_id + "/roles",
     );
     if (!roles.some((r) => r.id === GENESIS_ROLE_ID)) return null;
     return {
       guildId: parent.guild_id,
+      weeklyRoles: (room) => weeklyRoles(room, parent.guild_id, roles),
       messageContent: Boolean(bot.flags & ((1 << 18) | (1 << 19))),
       endpoint:
         bot.interactions_endpoint_url ===

@@ -2,7 +2,7 @@ import { editionFooter, sealEdition } from "./editionSeal";
 import type { RecapCard } from "./sportsCenterCard";
 
 // Discord message boundaries are not editorial section breaks.
-function pages(title: string, sections: string[]) {
+export function pages(title: string, sections: string[]) {
   if (title.length > 500) throw Error("Invalid weekly title");
   const out: string[] = [];
   let page = title;

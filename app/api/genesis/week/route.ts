@@ -1,3 +1,4 @@
+import { marks } from "@/lib/weekMarks";
 import {filmSummary} from "@/lib/filmStorage";
 import { inspectWeekly,replaceWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
@@ -35,7 +36,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -175,6 +176,7 @@ async function prepare(
         ).catch(() => null)
       : undefined;
   const plan = prepareWeek({
+    icons:routes?.weekly?await marks(room).catch(()=>({})): {},
     weeklyChannel: routes?.weekly ?? null,
     film: save && input.purpose!=="lines" ? await filmSummary(room.seasonYear,stage-1).catch(()=>"") : "",
     stats,
@@ -297,6 +299,7 @@ async function live(request: Request, input: Body) {
       { error: "Only the Genesis room owner can prepare the week." },
       403,
     );
+  if(input.action==="logos")return reply({count:Object.keys(await marks(row.season_data,true)).length,total:row.season_data.players.length});
   if(input.action==="inspectWeekly") return reply(await inspectWeekly());
   if(input.action==="reviewEdition" || input.action==="replaceEdition"){
     if(input.action==="replaceEdition" && (typeof input.revision!=="string"||!/^([0-9a-f]{64})$/.test(input.revision)))return reply({},400);
@@ -344,7 +347,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -357,7 +360,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
-  if (isGenesisPreview() && ["inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
+  if (isGenesisPreview() && ["logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

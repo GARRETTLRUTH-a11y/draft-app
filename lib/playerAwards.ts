@@ -80,7 +80,7 @@ export function gameLeaders(
   league: number,
   version: number,
   eligible: Map<number, string>,
-): BoxLeaders | null {
+): (BoxLeaders & {leaders?:string[]}) | null {
   const g = res.data,
     box = g?.box_score;
   if (
@@ -123,6 +123,7 @@ export function gameLeaders(
   }
   const groups: BoxLeaders = { offense: [], defense: [] };
   const seen = new Set<number>();
+  const leaders:string[]=[];
   for (const p of box.Players) {
     if (!object(p) || !clean(p.Name) || !object(p.Stats)) continue;
     const abbrev = clean(p.TeamAbbrev),
@@ -155,6 +156,13 @@ export function gameLeaders(
     for (const unit of ["offense", "defense"] as const) {
       const result = evaluate(p.Stats, unit);
       if (result.points > 0) {
+        if(unit==="offense"){
+          const attempts=p.Stats.passAttempts??p.Stats.passAtt;
+          const completions=p.Stats.passCompletions??p.Stats.passComp;
+          const rating=typeof attempts==="number"&&Number.isInteger(attempts)&&attempts>=15&&typeof completions==="number"&&Number.isInteger(completions)&&completions>=0&&completions<=attempts&&typeof p.Stats.passYards==="number"?
+          Math.round((8.4*p.Stats.passYards+330*(result.figures.passTD??0)+100*completions-200*(result.figures.passINT??0))/attempts*10)/10:undefined;
+          leaders.push(JSON.stringify([base.name,base.school,{...result.figures,rating}]))
+        }
         groups[unit].push({ ...base, ...result });
         seen.add(side.team_key);
       }
@@ -162,6 +170,7 @@ export function gameLeaders(
   }
   if (seen.size !== eligible.size) return null;
   return {
+    leaders,
     offense: topPlayers(groups.offense),
     defense: topPlayers(groups.defense),
   };

@@ -78,9 +78,9 @@ export async function weeklyChannels() {
       c.name.toLowerCase().replace(/[^a-z]/g, "") === "weeklyrankings",
   );
   const messages = async (id: string) =>
-    (await discord<Message[]>("/channels/" + id + "/messages?limit=50")).filter(
-      (m) => m.channel_id === id,
-    );
+    (
+      await discord<Message[]>("/channels/" + id + "/messages?limit=100")
+    ).filter((m) => m.channel_id === id);
   const own = (m: Message) =>
     m.author.id === app && m.author.bot && !m.webhook_id;
   const recent = async () => (await messages(weekly)).filter(own);
@@ -91,6 +91,7 @@ export async function weeklyChannels() {
     recent,
     rankings,
     messages,
+    guild,
     roleFormatter: bot.weeklyRoles,
   };
 }
@@ -124,7 +125,10 @@ import {
   type ArchivedEdition,
 } from "./editionMatch";
 import { vault, adminDB, prepareVault, append, latest } from "./genesisStore";
-import { sendWeeklyText } from "./discordSend";
+import { sendIssue } from "./sendIssue";
+import { magazine } from "./magazine";
+import { marks } from "./weekMarks";
+import { stripIndex, imageName } from "./weekIndex";
 import { connectDynasty, snapshotFrom } from "./readDynasty";
 import { buildNews } from "./newsroom";
 import { readWeeklyAwards } from "./weeklyAwards";
@@ -132,17 +136,16 @@ import { recruitingFrom } from "./readRecruiting";
 import { buildCenter } from "./recruiting";
 import { cached } from "./memberReports";
 import { sportsCenterEdition } from "./sportsCenterCard";
-import { weeklyEdition } from "./weeklyEdition";
-import { weeklyText } from "./weeklyText";
 import type { SeasonData } from "./season";
 const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 export async function replaceWeekly(room: SeasonData, revision?: string) {
   const league = Number(process.env.GENESIS_LEAGUE_ID);
-  const [source, { weekly, link, recent, roleFormatter }] = await Promise.all([
-    connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
-    weeklyChannels(),
-  ]);
+  const [source, { weekly, link, recent, roleFormatter, guild }] =
+    await Promise.all([
+      connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
+      weeklyChannels(),
+    ]);
   const posts = await recent();
   const store = adminDB();
   const folder = "weekly-editions/" + weekly;
@@ -180,6 +183,7 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
         revision: digest,
         unchanged: false,
         boxes: 0,
+        graphics: 0,
         cleanup: true,
         old: remaining,
         parts: tags ? value.parts.map(tags.display) : value.parts,
@@ -254,22 +258,25 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
   const edition = sportsCenterEdition(news, awards, center);
   if (!edition) throw new ReviewError("No verified recap available.");
   const tags = roleFormatter?.(room);
-  const parts = weeklyText(
-    "Week " + week,
-    season,
-    weeklyEdition(news, center, null, true, true),
+  const issue = magazine(
+    news,
+    room,
+    center,
+    awards,
     edition.card,
-    tags?.mention,
+    tags?.mention ?? ((s) => s),
+    await marks(room).catch(() => ({})),
   );
+  const parts = issue.posts;
   if (
     parts.length > 40 ||
-    parts.length + old.length > 50 ||
+    parts.length + old.length > 95 ||
     parts.some((t) => !t.trim() || t.length > 2000)
   )
     throw new ReviewError("Check the preview length.");
-  const digest = hash([weekly, old, parts]);
+  const digest = hash([weekly, old, parts, issue.art]);
   const url = link + weekly;
-  const unchanged = hash(parts) === hash(old.map((m) => m.content));
+  const unchanged = hash(parts) === hash(old.map((m) => stripIndex(m.content)));
   const review = {
     url,
     old: tags
@@ -280,6 +287,7 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     season,
     revision: digest,
     unchanged,
+    graphics: Object.keys(issue.art).length,
     cleanup: false,
     boxes: awards.gameStars?.filter((g) => g.flow?.length).length ?? 0,
   };
@@ -306,25 +314,25 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     throw new ReviewError(
       "Could not verify the original backup. No posts changed.",
     );
-  for (const [i, part] of parts.entries()) {
-    const sent = await sendWeeklyText(
-      weekly,
-      part,
-      hash([digest, i]).slice(0, 24),
-      true,
-    );
-    if (!sent.ok)
-      throw new ReviewError(
-        "Check delivery of part " + (i + 1) + ". The originals were kept.",
-      );
-  }
+  const delivered = await sendIssue(
+    weekly,
+    guild,
+    issue,
+    (i) => hash([digest, i]).slice(0, 24),
+    true,
+  );
   const originals = new Set(old.map((p) => p.id));
   const live = await recent();
   const fresh = live
     .filter((m) => BigInt(m.id) > BigInt(old.at(-1)!.id))
     .reverse();
   if (
-    hash(fresh.map((m) => m.content)) !== hash(parts) ||
+    hash(fresh.map((m) => m.content)) !== hash(delivered) ||
+    Object.keys(issue.art).some(
+      (i) =>
+        (fresh[+i]?.attachments?.[0] as { filename?: string })?.filename !==
+        imageName(+i),
+    ) ||
     hash(eligible(live.filter((m) => originals.has(m.id)))) !== hash(old)
   )
     throw new ReviewError(

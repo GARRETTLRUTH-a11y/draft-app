@@ -1,3 +1,4 @@
+import { imageName, linkedCover, stripIndex } from "./weekIndex";
 import { checkEdition, endLine } from "./editionSeal";
 export type EditionPost = {
   id: string;
@@ -51,9 +52,14 @@ export function editionPosts(
   const candidates = modern
     ? owned.slice(start, end + 1)
     : owned.filter((m) => titles.includes(m.content.split("\n")[0]));
-  if (modern && !checkEdition(candidates.map((m) => m.content))) return [];
+  const parts = candidates.map((m, i) =>
+    i ? m.content : stripIndex(m.content),
+  );
+  const linked = modern && parts[0]?.endsWith("**Jump to**");
+  if (modern && !checkEdition(parts)) return [];
+  if (linked && !validIndex(candidates, parts, channel)) return [];
   let phase = 0;
-  for (const m of candidates) {
+  for (const [i, m] of candidates.entries()) {
     const index = titles.indexOf(m.content.split("\n")[0]);
     if (
       m.type !== 0 ||
@@ -61,9 +67,13 @@ export function editionPosts(
       m.pinned ||
       m.thread ||
       m.components?.length ||
-      m.attachments?.length ||
+      (m.attachments?.length &&
+        (!linked ||
+          m.attachments.length !== 1 ||
+          (m.attachments[0] as { filename?: string })?.filename !==
+            imageName(i))) ||
       m.embeds?.length ||
-      m.edited_timestamp ||
+      (m.edited_timestamp && !(linked && i === 0)) ||
       m.reactions?.length
     )
       return [];
@@ -104,7 +114,7 @@ export function pendingCleanup(
     backup.weekly !== channel ||
     !old.length ||
     !parts.length ||
-    old.length + parts.length > 50
+    old.length + parts.length > 95
   )
     return;
   const ids = new Set(old.map((m) => m.id));
@@ -129,7 +139,9 @@ export function pendingCleanup(
     .reverse();
   if (
     fresh.length !== parts.length ||
-    fresh.some((m, i) => m.content !== parts[i] || m.edited_timestamp)
+    (parts[0].endsWith("**Jump to**")
+      ? !validIndex(fresh, parts, channel)
+      : fresh.some((m, i) => m.content !== parts[i] || m.edited_timestamp))
   )
     return;
   const remaining = live.filter((m) => ids.has(m.id));
@@ -155,4 +167,27 @@ export function pendingCleanup(
     fresh,
     remaining: old.filter((m) => remaining.some((r) => r.id === m.id)),
   };
+}
+
+function validIndex(messages: EditionPost[], parts: string[], channel: string) {
+  const guild = messages[0]?.content.match(
+    /https:\/\/discord\.com\/channels\/(\d+)\//,
+  )?.[1];
+  if (!guild) return false;
+  try {
+    return (
+      messages[0].content ===
+        linkedCover(
+          parts,
+          messages.map((m) => m.id),
+          guild,
+          channel,
+        ) &&
+      messages
+        .slice(1)
+        .every((m, i) => m.content === parts[i + 1] && !m.edited_timestamp)
+    );
+  } catch {
+    return false;
+  }
 }

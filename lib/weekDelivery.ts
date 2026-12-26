@@ -14,7 +14,8 @@ import {
   createGenesisPickMatchup,
 } from "./genesisPicks";
 import { createGenesisPvpThread } from "./discordPvpThreads";
-import { sendDiscordMessage, sendWeeklyText } from "./discordSend";
+import {sendIssue} from "./sendIssue";
+import { sendDiscordMessage } from "./discordSend";
 import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { ReviewError } from "./dynasty";
 
@@ -167,29 +168,10 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
     );
   }
   // The approved RTA post and matchups take priority over the newsletter.
-  if (weeklyChannel)
-    for (const [index, content] of posts.entries()) {
-      const key =
-        plan.data.year + "/" + plan.stage + "/weekly-preview/" + index;
-      await record(key, "reserved");
-      try {
-        const result = await sendWeeklyText(
-          weeklyChannel,
-          content,
-          fingerprint([genesisRoom, key]).slice(0, 24),
-        );
-        if (!result.ok) throw Error();
-        await record(key, "posted");
-      } catch {
-        throw new ReviewError(
-          "RTA and selected matchups were posted. Verify #weekly-preview part " +
-            (index + 1) +
-            " of " +
-            posts.length +
-            " before retrying. Do not advance again.",
-        );
-      }
-    }
+  if(weeklyChannel && posts.length){
+    const key=(i:number)=>plan.data.year+"/"+plan.stage+"/weekly-preview/"+i;
+    await sendIssue(weeklyChannel,plan.guild??"",plan,i=>fingerprint([genesisRoom,key(i)]).slice(0,24),false,(i,state)=>record(key(i),state));
+  }
   if (!plan.data.check.include && !plan.jobs.length && plan.data.move)
     await save(current);
   return posted[0];

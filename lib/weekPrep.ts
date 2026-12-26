@@ -1,5 +1,5 @@
 import { advancePlan, realMessage, type AdvancePlan } from "./advancePlan";
-import { weeklyText } from "./weeklyText";
+import { magazine, type Issue } from "./magazine";
 import { ungraded } from "./preAdvance";
 import { modelReport, reportSummary } from "./modelReport";
 import { preview as gamePreview, recordedSeries } from "./gameDay";
@@ -7,7 +7,6 @@ import type { LeagueStats } from "./leagueStats";
 import { buildTeams } from "./teamDashboard";
 import type { WeeklyAwards } from "./weeklyAwards";
 import { sportsCenterCard, type RecapCard } from "./sportsCenterCard";
-import { weeklyEdition } from "./weeklyEdition";
 import { buildNews } from "./newsroom";
 import type { Center } from "./recruiting";
 import { leagueOrigin } from "@/lib/leagueShare";
@@ -53,6 +52,7 @@ export type Options = AdvancePlan & {
 };
 export type Purpose = "week" | "lines";
 type Input = {
+  icons?:Record<string,string>;
   film?:string;
   weeklyChannel?: string | null;
   purpose?: Purpose;
@@ -131,6 +131,7 @@ function choices(input: Options) {
 // A new request always regenerates both, including on approval.
 export function prepareWeek({
   weeklyChannel,
+  icons={},
   film,
   purpose = "week",
   room,
@@ -260,7 +261,7 @@ export function prepareWeek({
   let recap: RecapCard | null = null;
   const nextWeek = d.ahead === 1 && stage > 1;
   const coverage = !patch && sendPrompt && options.coverage !== false;
-  let posts: string[] = [];
+  let posts: string[] = []; let art:Issue["art"]={};
   const tags = coverage ? bot?.weeklyRoles?.(target) : undefined;
   if (coverage) {
     try {
@@ -268,14 +269,8 @@ export function prepareWeek({
       if (nextWeek && news.week === stage - 1)
         recap = sportsCenterCard(news, awards, recruiting);
       const includeCard = !!recap && options.recap !== false;
-      const edition = weeklyEdition(
-        news,
-        recruiting,
-        nextWeek ? null : awards,
-        nextWeek,
-        includeCard,
-      );
-      posts = weeklyText(label, year, [edition,film].filter(Boolean).join("\n"), includeCard ? recap : null, tags?.mention);
+      const issue=magazine(news,target,recruiting,awards,includeCard?recap:null,tags?.mention??(s=>s),icons,film);
+      posts=issue.posts;art=issue.art;
     } catch {
       // Keep the check-in available if the optional report is unavailable.
     }
@@ -458,6 +453,7 @@ export function prepareWeek({
   };
   const revision = fingerprint([
     view,
+    art,
     posts,
     room,
     patch?.version,
@@ -468,7 +464,7 @@ export function prepareWeek({
     process.env.DISCORD_APPLICATION_ID,
   ]);
   return {
-    posts,
+    posts,art,guild:bot?.guildId,
     data: { ...view, revision },
     jobs,
     message,

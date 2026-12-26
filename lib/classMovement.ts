@@ -1,7 +1,7 @@
 import type { RecruitingClassesResponse } from "cfb27-dynasty";
 import { teamKey, weekNumber } from "./dynasty";
 
-export type ClassPlace = { name: string; rank: number; change: number | null };
+export type ClassPlace = { name: string; rank: number; change: number | null; mix?:number[] };
 export type ClassTable = {
   week: number;
   rows: ClassPlace[];
@@ -47,6 +47,7 @@ export function classTables(
       rows.push({
         name,
         rank: t.rank,
+        mix:t.commits?[t.commits.five_star,t.commits.four_star,t.commits.three_star]:undefined,
         change:
           week > 0 && Number.isInteger(before) && before > 0
             ? before - t.rank

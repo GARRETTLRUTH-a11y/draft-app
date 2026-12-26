@@ -4,6 +4,7 @@ import { browserSession } from "@/lib/supabaseClient";
 import type { inspectWeekly, replaceWeekly } from "@/lib/weeklyRepost";
 type Report = Awaited<ReturnType<typeof inspectWeekly>>;
 export function WeeklyRepost() {
+  const [logos,setLogos]=useState("");
   const [edition, setEdition] =
     useState<Awaited<ReturnType<typeof replaceWeekly>>>();
   const [report, setReport] = useState<Report>(),
@@ -30,6 +31,7 @@ export function WeeklyRepost() {
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Refresh the weekly report.");
+      if(action==="logos"){setLogos(data.count+" of "+data.total+" school emojis verified in Discord. Each sync adds up to six missing logos.");return;}
       if (action === "inspectWeekly") setReport(data);
       else setEdition(data);
     } catch (e) {
@@ -48,6 +50,7 @@ export function WeeklyRepost() {
       <button className="gh-btn" disabled={busy} onClick={() => void run()}>
         {busy ? "Checking Discord…" : "Review Weekly Preview"}
       </button>
+      <button className="gh-btn" disabled={busy} onClick={()=>void run("logos")}>Sync School Emojis</button><p>{logos}</p>
       {error && <p role="alert">{error}</p>}
       {report && (
         <section style={{ overflowWrap: "anywhere" }}>
@@ -91,7 +94,7 @@ export function WeeklyRepost() {
                   </p>
                 ) : (
                   <p>
-                    {edition.boxes} games with team stats. Posts will be sent
+                    {edition.graphics} graphics · {edition.boxes} games with team stats. Posts will be sent
                     quietly and verified before deleting the{" "}
                     {edition.old.length} originals. Their text is archived
                     privately. Old links will expire. RTA, matchups and the

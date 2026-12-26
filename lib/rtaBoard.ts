@@ -70,6 +70,7 @@ export function boardMessage(
           : "";
       return {
         status,
+        readyOnVacation: status === "ready" && p.onVacation,
         name: clean(p.name) || "Coach",
         team: clean(p.team || ""),
         note,
@@ -78,9 +79,9 @@ export function boardMessage(
   const sections = [
     ["waiting", "Still Waiting", "🔴"],
     ["silent", "No Response 24h+", "🔴"],
-    ["away", "Away / Vacation", "🔵"],
+    ["away", "Vacation", "🔵"],
     ["ready", "Ready", "🟢"],
-    ["cpu", "CPU · Excluded", "⚪"],
+    ["cpu", "Autopilot · Excluded", "🟡"],
   ] as const;
   const count = (key: string) => rows.filter((p) => p.status === key).length;
   const total = rows.length - count("cpu"),
@@ -102,19 +103,19 @@ export function boardMessage(
     for (const [key, label, icon] of sections) {
       const list = rows.filter((p) => p.status === key);
       if (!list.length) continue;
-      const lines = list.map((p, i) => {
+      const lines = list.map((p) => {
         const team =
           p.team && p.name !== p.team ? " · " + shorten(p.team, limit) : "";
         const note = p.note
           ? " · " + (dense ? p.note.replace("Extension ", "Ext. ") : p.note)
           : "";
         return (
-          (!dense && i && i % 5 === 0 ? "\n" : "") +
-          icon +
+          (p.readyOnVacation ? "🔵" : icon) +
           " **" +
           shorten(p.name, limit) +
           "**" +
           team +
+          (p.readyOnVacation ? " · Vacation" : "") +
           note
         );
       });

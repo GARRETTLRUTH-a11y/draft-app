@@ -37,7 +37,7 @@ function room() {
     },
   } as unknown as SeasonData;
 }
-test("One spaced roster with two sources, a prominent advance window and no CPU in the count", () => {
+test("One compact roster with two sources, a prominent advance window and no autopilot in the count", () => {
   const r = room(),
     b = boardMessage(r, opts.ready);
   assert.deepEqual(b.embeds, []);
@@ -50,7 +50,7 @@ test("One spaced roster with two sources, a prominent advance window and no CPU 
   assert.match(b.content, /14 of 19 ready · 5 waiting/);
   assert.match(b.content, /🟢 \*\*Garrett\*\* · Baylor/);
   assert.match(b.content, /🔴 \*\*Coach 16\*\*/);
-  assert.match(b.content, /⚪ \*\*Coach 20\*\* · Houston/);
+  assert.match(b.content, /🟡 \*\*Coach 20\*\* · Houston/);
   assert.equal(b.content.match(/🟢/gu)?.length, 14);
   assert.ok(b.content.includes("\n\n### Ready · 14\n"));
   assert.deepEqual(rtaPost(r, "status", undefined, opts.ready), b);
@@ -59,6 +59,19 @@ test("One spaced roster with two sources, a prominent advance window and no CPU 
     matchPrompt([{ ...legacy, content: b.content, timestamp }], app, r),
     { postedAt: timestamp },
   );
+});
+test("Only sections have gaps, with distinct vacation and autopilot dots", () => {
+  const r = room();
+  r.readyPlayerIdsByWeek[5] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  r.players[0].onVacation = true;
+  r.players[12].onVacation = true;
+  r.players[19].onVacation = true;
+  const { content } = boardMessage(r, [20]);
+  assert.match(content, /11 of 19 ready · 7 waiting/);
+  assert.match(content, /### Vacation · 1\n🔵 \*\*Coach 13/);
+  assert.match(content, /🔵 \*\*Garrett\*\* · Baylor · Vacation/);
+  assert.match(content, /### Autopilot · Excluded · 1\n🟡 \*\*Coach 20/);
+  assert.doesNotMatch(content, /⚪|CPU|\n\n(?:🔴|🟢|🔵|🟡)/u);
 });
 test("Away, unresponsive and custom plans remain clear, names cannot ping, and long rosters fit", () => {
   const r = room();

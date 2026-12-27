@@ -879,11 +879,16 @@ export function ArchivePage({
         .includes(q.trim().toLowerCase()) || g.items.some(matches),
   );
   if (!old) visibleSeasons.reverse();
+  const editor = !grave && (view?.owner || view?.manages === kind);
+  const pending =
+    view?.queue.filter((r) => r.kind === kind && r.status === "pending") || [];
   function actions(s: Story) {
     if (!view) return null;
     return (
       <div className="ar-row">
-        <button onClick={() => start(s, s)}>Suggest an update</button>
+        <button onClick={() => start(s, s)}>
+          {editor ? "Edit entry" : "Suggest an update"}
+        </button>
         {view.owner && (
           <button
             disabled={desk.saving}
@@ -906,8 +911,13 @@ export function ArchivePage({
     );
   }
   const mine =
-    view?.queue.filter((r) => r.kind === kind && !r.source && !view.owner) ||
-    [];
+    view?.queue.filter(
+      (r) =>
+        r.kind === kind &&
+        !r.source &&
+        !view.owner &&
+        (!editor || r.status !== "pending"),
+    ) || [];
   function start(s?: Story, target?: Story, preset = blank) {
     set(
       s
@@ -949,10 +959,14 @@ export function ArchivePage({
             <button className="ar-gold" onClick={() => start()}>
               +{" "}
               {season
-                ? "Submit summary"
+                ? editor
+                  ? "Add summary"
+                  : "Submit summary"
                 : grave
                   ? "Add a coach"
-                  : "Nominate for the Hall"}
+                  : editor
+                    ? "Add Hall entry"
+                    : "Nominate for the Hall"}
             </button>
           )}
         </div>
@@ -980,6 +994,19 @@ export function ArchivePage({
               awaiting review →
             </a>
           )}
+          {editor && (
+            <section className="ar-panel">
+              <div className="ar-eyebrow">{sections[kind]} · Page manager</div>
+              <strong>
+                {pending.length
+                  ? pending.length + " awaiting review"
+                  : "No submissions awaiting review"}
+              </strong>
+              {pending.map((r) => (
+                <Review key={r.id} request={r} desk={desk} />
+              ))}
+            </section>
+          )}
           <div ref={form} className="ar-anchor">
             {draft && (
               <form
@@ -987,15 +1014,26 @@ export function ArchivePage({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (
+                    editor &&
+                    !confirm(
+                      "Publish to " +
+                        sections[kind] +
+                        " for all league members?",
+                    )
+                  )
+                    return;
+                  if (
                     await desk.save(
                       {
-                        action: "submit",
+                        action: editor ? "publish" : "submit",
                         kind,
                         fields: values(draft),
                         target: draft.target,
                         base: draft.base,
                       },
-                      "Sent to the commissioner for review. Nothing has been published.",
+                      editor
+                        ? "Published to " + sections[kind] + "."
+                        : "Sent for review. Nothing has been published.",
                     )
                   ) {
                     set(undefined);
@@ -1005,7 +1043,9 @@ export function ArchivePage({
               >
                 <h2>
                   {draft.target
-                    ? "Suggest a correction"
+                    ? editor
+                      ? "Edit entry"
+                      : "Suggest a correction"
                     : season
                       ? "New season summary"
                       : grave
@@ -1013,8 +1053,11 @@ export function ArchivePage({
                         : "New nomination"}
                 </h2>
                 <p>
-                  Only you and the commissioner can see your submission until it
-                  is approved.
+                  {editor
+                    ? "Publishing makes this entry visible to the league immediately."
+                    : grave
+                      ? "Only you and the commissioner can see this until approved."
+                      : "Only you, the page manager and the commissioner can see this until approved."}
                 </p>
                 <Inputs
                   fields={draft}
@@ -1023,7 +1066,11 @@ export function ArchivePage({
                 />
                 <div className="ar-row">
                   <button className="ar-gold" disabled={desk.saving}>
-                    Submit for review
+                    {editor
+                      ? draft.target
+                        ? "Publish changes"
+                        : "Publish entry"
+                      : "Submit for review"}
                   </button>
                   <button type="button" onClick={() => set(undefined)}>
                     Cancel
@@ -1115,12 +1162,15 @@ export function ArchivePage({
                     {g.active ? " · In progress" : ""}
                   </div>
                   <h2 data-verbatim="">{g.title}</h2>
-                  {g.final && (
-                    <div className="season-winner">
-                      <small>National championship</small>
-                      <strong data-verbatim="">{g.final}</strong>
-                    </div>
-                  )}
+                  {g.final &&
+                    !g.items.some((s) =>
+                      /^National championship:/im.test(s.body),
+                    ) && (
+                      <div className="season-winner">
+                        <small>National championship</small>
+                        <strong data-verbatim="">{g.final}</strong>
+                      </div>
+                    )}
                   {g.items.map((s, i) => {
                     const note = s.id === "discord-1455989531038978305";
                     const body = (
@@ -1162,11 +1212,17 @@ export function ArchivePage({
                           start(undefined, undefined, {
                             title: g.title,
                             year: g.year,
-                            body: "",
+                            body: g.final
+                              ? "National championship: " + g.final
+                              : "",
                           })
                         }
                       >
-                        Submit recap
+                        {editor
+                          ? g.final
+                            ? "Edit season record"
+                            : "Add recap"
+                          : "Submit recap"}
                       </button>
                     </div>
                   )}

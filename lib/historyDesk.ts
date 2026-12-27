@@ -40,13 +40,20 @@ export type Proposal = Story & {
   base?: string;
   reason?: string;
   decided?: string;
+  reviewedBy?: string;
 };
 export type Desk = {
   version: number;
   published: Story[];
   requests: Proposal[];
 };
-export type Actor = { owner: boolean; id: string; name: string };
+export type ManagedPage = "season" | "hall";
+export type Actor = {
+  manages?: ManagedPage;
+  owner: boolean;
+  id: string;
+  name: string;
+};
 export type WeeklyNotice = {
   label: string;
   count: number;
@@ -54,6 +61,7 @@ export type WeeklyNotice = {
   url: string;
 };
 export type DeskView = {
+  manages?: ManagedPage;
   owner: boolean;
   version: number;
   stories: Story[];
@@ -111,6 +119,13 @@ export type DeskAction =
       base?: string;
     }
   | {
+      action: "publish";
+      kind: Kind;
+      fields: Fields;
+      target?: string;
+      base?: string;
+    }
+  | {
       action: "approve" | "return";
       ids: string[];
       fields?: Fields;
@@ -118,6 +133,12 @@ export type DeskAction =
     }
   | { action: "archive"; id: string }
   | { action: "reopen"; id: string };
+function canReview(actor: Actor, kind: Kind) {
+  return (
+    actor.owner ||
+    ((kind === "season" || kind === "hall") && actor.manages === kind)
+  );
+}
 export function apply(
   input: Desk,
   actor: Actor,
@@ -127,7 +148,9 @@ export function apply(
   if (!a || typeof a !== "object") throw new Invalid("Missing request.");
   const d = structuredClone(input);
   d.version++;
-  if (a.action === "submit") {
+  if (a.action === "submit" || a.action === "publish") {
+    if (a.action === "publish" && !canReview(actor, a.kind))
+      throw new Invalid("Page manager access required.");
     if (!archiveKinds.includes(a.kind)) throw new Invalid("Choose an archive.");
     const data = fields(a.fields, a.kind);
     const prior = d.published.find((s) => s.id === a.target);
@@ -163,9 +186,20 @@ export function apply(
       target: prior?.id,
       base: prior?.published,
     });
+    if (a.action === "publish") {
+      // Validate and approve in a single versioned write.
+      d.version = input.version;
+      return apply(
+        d,
+        actor,
+        { action: "approve", ids: [d.requests[0].id] },
+        now,
+      );
+    }
     return d;
   }
-  if (!actor.owner) throw new Invalid("Commissioner access required.");
+  if (!actor.owner && a.action !== "approve" && a.action !== "return")
+    throw new Invalid("Commissioner access required.");
   if (a.action === "reopen") {
     const row = d.requests.find(
       (r) => r.id === a.id && r.status === "returned",
@@ -173,6 +207,7 @@ export function apply(
     if (!row) throw new Changed("Entry is no longer available.");
     row.status = "pending";
     delete row.decided;
+    delete row.reviewedBy;
     delete row.reason;
     return d;
   }
@@ -203,8 +238,11 @@ export function apply(
       (row) => row.id === id && row.status === "pending",
     );
     if (!r) throw new Changed("Already reviewed. Refresh your inbox.");
+    if (!canReview(actor, r.kind) || (!actor.owner && a.ids.length !== 1))
+      throw new Invalid("Review only submissions for your page.");
     if (a.ids.length > 1 && (!r.source || r.user))
       throw new Invalid("Review member submissions individually.");
+    r.reviewedBy = actor.name;
     r.decided = now;
     if (a.action === "return") {
       r.reason =
@@ -213,7 +251,10 @@ export function apply(
       continue;
     }
     const prior = d.published.find((s) => s.id === r.target);
-    if (r.target && (!prior || prior.published !== r.base))
+    if (
+      r.target &&
+      (!prior || prior.kind !== r.kind || prior.published !== r.base)
+    )
       throw new Changed(
         "This suggestion is based on an older entry. Return it for revision.",
       );
@@ -255,11 +296,17 @@ export function visible(d: Desk, actor: Actor): DeskView {
   return {
     version: d.version,
     owner: actor.owner,
+    manages: actor.manages,
     stories: d.published,
     notices: [],
     images: {},
     queue: d.requests
-      .filter((r) => actor.owner || r.user === actor.id)
+      .filter(
+        (r) =>
+          actor.owner ||
+          r.user === actor.id ||
+          (r.status === "pending" && canReview(actor, r.kind)),
+      )
       .map((row) => {
         const copy = { ...row };
         delete copy.user;

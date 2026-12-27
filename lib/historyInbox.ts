@@ -85,8 +85,13 @@ async function storeImage(db: SupabaseClient, file: Picture) {
   // Discord may serve a lossless PNG for an upload described as JPEG.
   // Enforce the decoded type and actual wire size independently of that hint.
   const length = response.headers.get("content-length");
-  if (!bytes.length || bytes.length > 10_000_000 ||
-      (length && !response.headers.has("content-encoding") && bytes.length !== Number(length)))
+  if (
+    !bytes.length ||
+    bytes.length > 10_000_000 ||
+    (length &&
+      !response.headers.has("content-encoding") &&
+      bytes.length !== Number(length))
+  )
     throw Error("Incomplete image");
   const image = sharp(bytes, { limitInputPixels: 42_000_000 });
   const info = await image.metadata();
@@ -151,7 +156,7 @@ export async function submitHistory(
         await saveDesk(db, next);
         return {
           content:
-            "Sent to the commissioner for **" +
+            "Submitted for review in **" +
             sections[kind] +
             "**. Your entry stays private until approved. Track it at <" +
             url +

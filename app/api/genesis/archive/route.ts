@@ -27,6 +27,39 @@ import {
 import type { SeasonData } from "@/lib/season";
 import { thisWeek } from "@/lib/playerWeek";
 import { cpuMatch } from "@/lib/autopilot";
+import { createHash } from "node:crypto";
+import { resolveIdentity } from "@/lib/coachAccess";
+import type { Actor } from "@/lib/historyDesk";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+// Bind each role to both the verified league account and its original
+// Discord identity. No display names, team assignments or client claims.
+const pages = [
+  {
+    page: "season",
+    account: "e6453a685876a7aaea1ceb0e9c57a16487da1feda305d77bb23c2ff15c28fa62",
+    pair: "1674cf442ed2e936a11ca2967cb3cad0a9ee9e9bd9f421d1c12ae3f19d28302d",
+  },
+  {
+    page: "hall",
+    account: "91849c4e1e2a7252337d3366f5018779865e2b8c8853033f9d5cd098988050f1",
+    pair: "4348f23c3ed02287aa31affa95fae9f7f23db9d89123cccc45c6f51bb0e6d27e",
+  },
+] as const;
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+async function managedPage(db: SupabaseClient, id: string) {
+  const key = genesisRoom + "/history/" + id;
+  const fingerprint = digest(key);
+  const role = pages.find((r) => r.account === fingerprint);
+  if (!role) return;
+  const {
+    data: { user },
+    error,
+  } = await db.auth.admin.getUserById(id);
+  if (error || !user || user.id !== id) return;
+  const { discord } = await resolveIdentity(db, genesisRoom, user);
+  if (discord && digest(key + "/" + discord) === role.pair) return role.page;
+}
 const reply = (data: object, status = 200) =>
   Response.json(data, {
     status,
@@ -104,7 +137,7 @@ async function handle(request: Request, write: boolean) {
     );
     if (!player && !access.owner)
       return reply({ error: "Claim a team to use League History." }, 403);
-    const actor = {
+    const actor: Actor = {
       id: access.userId,
       owner: access.owner,
       name: player?.name || "Commissioner",
@@ -112,14 +145,38 @@ async function handle(request: Request, write: boolean) {
     const input = write ? await request.json().catch(() => null) : null;
     if (write && !input?.action)
       return reply({ error: "Missing action." }, 400);
-    if (write && input.action !== "submit" && !actor.owner)
-      return reply({ error: "Only the commissioner can review entries." }, 403);
+
     const db = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
+    if (!actor.owner)
+      actor.manages = await managedPage(db, actor.id).catch(() => undefined);
+    if (
+      write &&
+      !actor.owner &&
+      input.action !== "submit" &&
+      (!actor.manages ||
+        !["approve", "return", "publish"].includes(input.action))
+    )
+      return reply({ error: "You do not manage this archive." }, 403);
     let desk = await loadDesk(db);
+    if (write && !actor.owner && input.action !== "submit") {
+      const allowed =
+        input.action === "publish"
+          ? input.kind === actor.manages
+          : Array.isArray(input.ids) &&
+            input.ids.length === 1 &&
+            desk.requests.some(
+              (r) =>
+                r.id === input.ids[0] &&
+                r.status === "pending" &&
+                r.kind === actor.manages,
+            );
+      if (!allowed)
+        return reply({ error: "Review only submissions for your page." }, 403);
+    }
     if (write && actor.owner && input.action === "prepareCoachUploads") {
       checkDeparture(actor, room, desk, input.key);
       return reply({
@@ -139,6 +196,16 @@ async function handle(request: Request, write: boolean) {
       desk = apply(desk, actor, input);
       await saveDesk(db, desk);
       if (actor.owner) await audit(room, "History · " + input.action);
+      else if (actor.manages && input.action !== "submit")
+        await audit(
+          room,
+          "History · " +
+            actor.manages +
+            " · " +
+            input.action +
+            " · " +
+            actor.name,
+        ).catch(() => {});
     }
     const view = visible(desk, actor);
     // Retire the four image posts and detach the remaining joke image

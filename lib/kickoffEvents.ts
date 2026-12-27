@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GenesisPickMatchup as Game } from "./season";
-import { GENESIS_ROLE_ID } from "./discordPvpThreads";
+import { gameDayChat } from "./galleryDaily";
 import { leagueServer } from "./leagueGuild";
 import { readDiscord, snowflake, verifyThread } from "./pvpStream";
 import { titleGames } from "./pvpTitles";
@@ -33,6 +33,7 @@ export async function syncKickoffEvents(db: SupabaseClient) {
   const guild = await leagueServer();
   if (!snowflake(guild) || !snowflake(bot)) return;
   const path = "/guilds/" + guild + "/scheduled-events";
+  await checkAccess(guild, bot).catch(()=>console.warn("Genesis kickoff permissions unknown"));
   let list: Event[] = [];
   let available = false;
   try {
@@ -106,7 +107,7 @@ export async function syncKickoffEvents(db: SupabaseClient) {
         "https://discord.com/channels/" + guild + "/" + g.threadId;
       const at = Date.parse(g.scheduledKickoffAt || "");
       const name = ("🏈 " + g.awayTeam + " vs " + g.homeTeam).slice(0, 100);
-      let eventId = event?.id;
+      let eventId: string | undefined = event?.id;
       if (op === "create" || op === "update") {
         const image = await eventCover(g.awayTeam, g.homeTeam);
         const fresh = await readWagerRoom(db);
@@ -157,29 +158,16 @@ export async function syncKickoffEvents(db: SupabaseClient) {
         });
         eventId = undefined;
       } else if (op === "notify") {
-        const content =
-          "<@&" +
-          GENESIS_ROLE_ID +
-          "> 🏈 **" +
-          g.awayTeam +
-          " vs " +
-          g.homeTeam +
-          "** · Scheduled kickoff now!" +
+        const chat = gameDayChat(guild,await readDiscord("/guilds/"+guild+"/channels"));
+        if(!chat) throw Error("No unique league chat");
+        const content="@everyone 🏈 **"+g.awayTeam+" vs "+g.homeTeam+"** · Scheduled kickoff now!\n[Game thread](<"+location+">)"+
           (g.watch?.stream?.url ? "\nWatch live: " + g.watch.stream.url : "");
-        const msg = await send(
-          "/channels/" + g.threadId + "/messages",
-          "POST",
-          {
-            content,
-            nonce: "kick" + g.threadId,
-            enforce_nonce: true,
-            allowed_mentions: { parse: [], roles: [GENESIS_ROLE_ID] },
-          },
-        );
-        if (!snowflake(msg.id) || msg.channel_id !== g.threadId)
-          throw Error("alert verification");
-        if (!msg.mention_roles?.includes(GENESIS_ROLE_ID))
-          console.warn("Genesis kickoff role mention unavailable");
+        const msg=await send("/channels/"+chat.id+"/messages","POST",{
+          content, nonce:"kick"+g.threadId, enforce_nonce:true,
+          allowed_mentions:{parse:["everyone"]}
+        });
+        if(!snowflake(msg.id)||msg.channel_id!==chat.id)throw Error("alert verification");
+        if(!msg.mention_everyone)console.warn("Genesis kickoff everyone permission unavailable");
       }
       for (let i = 0; i < 3; i++) {
         const fresh = await readWagerRoom(db);
@@ -225,4 +213,25 @@ export async function syncKickoffEvents(db: SupabaseClient) {
       errors,
     }),
   );
+}
+
+import { getCache } from "@vercel/functions";
+async function checkAccess(guild:string,bot:string){
+ const cache=getCache(),key="kickoff-permissions-v1/"+guild;
+ if(await cache.get(key))return;
+ const base="/guilds/"+guild;
+ const [channels,roles,member]=await Promise.all(["/channels","/roles","/members/"+bot].map(p=>readDiscord(base+p)));
+ const chat=gameDayChat(guild,channels);
+ const ids=new Set<string>([guild,...member.roles]);
+ type Permission={id:string;permissions:string;type:number;allow:string;deny:string};
+ const combine=(items:Permission[],field:"permissions"|"allow"|"deny")=>items.reduce((v,x)=>v|BigInt(x[field]),BigInt(0));
+ let bits=combine(roles.filter((r:Permission)=>ids.has(r.id)),"permissions");
+ const admin=!!(bits&BigInt(8)),events=admin||!!(bits&BigInt("17600775979008"));
+ if(chat){
+ const rules:Permission[]=channels.find((c:Permission)=>c.id===chat.id).permission_overwrites??[];
+ for(const group of [rules.filter(x=>x.id===guild),rules.filter(x=>x.type===0&&x.id!==guild&&ids.has(x.id)),rules.filter(x=>x.type===1&&x.id===bot)])
+ bits=(bits&~combine(group,"deny"))|combine(group,"allow");
+ }
+ console.info("Genesis kickoff access",JSON.stringify({events,chat:chat?.name,canPing:!!chat&&(admin||(bits&BigInt(134144))===BigInt(134144))}));
+ await cache.set(key,true,{ttl:600});
 }

@@ -1,3 +1,4 @@
+import { syncKickoffEvents } from "@/lib/kickoffEvents";
 import {syncMedia} from "@/lib/pvpMedia";
 import { cleanAdvance } from "@/lib/advanceHistory";
 import { refreshBoard, sweepReady } from "@/lib/readyNotice";
@@ -82,6 +83,7 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
+  after(() => syncKickoffEvents(db).catch(() => console.warn("Genesis kickoff events deferred")));
   after(() => syncMedia(db, room));
   after(() => updateHeaders(db, room));
   after(() =>

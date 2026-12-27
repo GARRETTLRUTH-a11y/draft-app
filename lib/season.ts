@@ -132,6 +132,7 @@ export type GenesisPickMatchup = {
   autoLockAtKickoff?: boolean;
   kickoffScheduleMessageId?: string;
   kickoffReminderSentAt?: string;
+  discordKickoff?: { lease?: number; notified?: string; eventId?: string };
   finalAwayScore?: number;
   finalHomeScore?: number;
   atsWinner?: GenesisPickSide | "push";

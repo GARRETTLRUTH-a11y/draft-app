@@ -309,7 +309,7 @@ export function Rulings({ refreshInbox }: { refreshInbox: () => unknown }) {
         </button>
       </div>
       <p>
-        ▶️ Stream detected · ✅ Final. Both ✳️ Fair Sim and ⛔️ Force Win/Loss
+        🗓️ Scheduled · ▶️ Stream detected · ✅ Final · 🎥 Highlights. Both ✳️ Fair Sim and ⛔️ Force Win/Loss
         void all bets and release stakes. Apply the result separately in EA.
         {result?.threads?.archive && (
           <span>

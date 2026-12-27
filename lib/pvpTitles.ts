@@ -12,10 +12,15 @@ export function marker(g: Game) {
   if (g.voidReason === "auto_sim") return "sim";
   if (g.status === "voided" || g.status === "settled") return "normal";
   if (g.threadPlan === "force" || g.threadPlan === "sim") return g.threadPlan;
-  return g.watch?.stream?.url && !g.watch.delayed ? "live" : "normal";
+  if (g.watch?.delayed) return "normal";
+  if (g.watch?.stream?.url) return "live";
+  return Date.parse(g.scheduledKickoffAt || "") > Date.now()
+    ? "scheduled"
+    : "normal";
 }
 const prefixes = {
   normal: "",
+  scheduled: "🗓️ ",
   final: "✅ ",
   live: "▶️ ",
   force: "⛔️ ",
@@ -24,7 +29,7 @@ const prefixes = {
 export function markedTitle(g: Game, original: string, highlight = false) {
   const prefix =
     original.match(
-      /^(?:(?:[✅▶⛔✳🎥]\uFE0F? |\* (?:Force Win|Sim) · ))+/u,
+      /^(?:(?:[✅▶⛔✳🎥🗓]\uFE0F? |\* (?:Force Win|Sim) · ))+/u,
     )?.[0] ?? "";
   const base = original.slice(prefix.length);
   const camera = highlight || prefix.includes("🎥") ? "🎥 " : "";

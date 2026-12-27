@@ -206,3 +206,14 @@ test("camera survives title updates once, alongside each game status", () => {
     null,
   );
 });
+
+test("confirmed kickoff replaces a proposal and yields to live, final or sim",()=>{
+ const scheduled={...g,scheduledKickoffAt:new Date(Date.now()+3600000).toISOString()};
+ const name=markedTitle(scheduled,channel.name,true);
+ assert.equal(name,"🗓️ 🎥 "+channel.name);
+ assert.equal(markedTitle(scheduled,name),name);
+ assert.equal(markedTitle(g,name),"🎥 "+channel.name);
+ assert.equal(markedTitle({...scheduled,threadPlan:"sim"},name),"✳️ 🎥 "+channel.name);
+ assert.equal(markedTitle({...scheduled,watch:{since:0,stream:{url:"url",at:10}}},name),"▶️ 🎥 "+channel.name);
+ assert.equal(markedTitle({...final,scheduledKickoffAt:scheduled.scheduledKickoffAt},name),"✅ 🎥 "+channel.name);
+});

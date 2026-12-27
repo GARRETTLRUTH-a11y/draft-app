@@ -82,7 +82,7 @@ async function put(store: Store, key: string, bytes: Buffer) {
   if (error && !["409", "Duplicate"].includes(String(error.statusCode)))
     throw Error("Copy failed");
 }
-export async function copy(store: Store, g: Gallery, m: Message, a: FileRef) {
+async function copy(store: Store, g: Gallery, m: Message, a: FileRef) {
   const response = await fetch(a.url, {
     redirect: "error",
     cache: "no-store",

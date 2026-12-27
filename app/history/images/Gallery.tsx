@@ -70,6 +70,7 @@ export default function Gallery() {
       requestAnimationFrame(() => choose(id));
   }, []);
   const all = result?.photos || [];
+  const query = search.trim().toLowerCase();
   const filtered = all.filter(
     (p) =>
       (!team || team === p.team) &&
@@ -77,10 +78,10 @@ export default function Gallery() {
       (!author || p.author === author) &&
       (!season || season === p.season) &&
       (!category || p.category === category) &&
-      [p.author, p.caption, p.season, p.team, p.category, date(p)]
+      [p.author, p.author.replace(/\s+/g, ""), p.caption, p.season, p.team, p.category, date(p)]
         .join(" ")
         .toLowerCase()
-        .includes(search.toLowerCase().trim()),
+        .includes(query),
   );
   if (reverse) filtered.reverse();
   const index = filtered.findIndex((p) => p.id === selected);
@@ -173,6 +174,10 @@ export default function Gallery() {
     }
   }
   function reset() {
+    const url = new URL(location.href);
+    url.searchParams.delete("author");
+    url.searchParams.delete("q");
+    history.replaceState(history.state, "", url);
     find("");
     byAuthor("");
     bySeason("");

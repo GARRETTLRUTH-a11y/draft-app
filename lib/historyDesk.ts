@@ -23,6 +23,7 @@ export type Story = Fields & {
   author: string;
   created: string;
   photos?: string[];
+  coachLabels?: string[];
   source?: string;
   missing?: number;
   published?: string;
@@ -235,6 +236,7 @@ export function apply(
       created: original.created,
       source: original.source,
       photos: original.photos,
+      coachLabels: original.coachLabels,
       handle: original.handle,
       film: original.film,
       departure: original.departure,

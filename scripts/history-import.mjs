@@ -85,7 +85,7 @@ export function content(m, kind) {
     .join("\n\n")
     .replace(/<a?:(\w+):\d+>/g, ":$1:")
     .replace(/<@!?(\d+)>/g, (_, id) =>
-      (kind === "graveyard" || kind === "hall") && names.get(id) ? "@" + names.get(id) : "@coach",
+      names.get(id) ? "@" + names.get(id) : "@coach",
     )
     .trim();
 }
@@ -151,6 +151,12 @@ async function capture(store, env, kind) {
       ),
       created: m.timestamp,
       photos,
+      ...(kind === "season" && {
+        coachLabels: (m.mentions || [])
+          .map((u) => u.global_name || u.username)
+          .filter(Boolean)
+          .map((name) => "@" + name),
+      }),
       source:
         "https://discord.com/channels/" + guild + "/" + channel.id + "/" + m.id,
       title,

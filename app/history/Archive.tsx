@@ -116,6 +116,13 @@ function Feedback({ desk }: { desk: DeskHook }) {
 function Body({ text }: { text: string }) {
   return (
     <div className="ar-body">
+      <Inline text={text} />
+    </div>
+  );
+}
+function Inline({ text }: { text: string }) {
+  return (
+    <>
       {text.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s<>*]+)/g).map((v, i) =>
         v.startsWith("**") ? (
           <strong key={i}>{v.slice(2, -2)}</strong>
@@ -127,7 +134,7 @@ function Body({ text }: { text: string }) {
           v
         ),
       )}
-    </div>
+    </>
   );
 }
 
@@ -271,6 +278,156 @@ function CoachStory({ item, view }: { item: Story; view: DeskView }) {
     </div>
   );
 }
+
+function recap(item: Story) {
+  const lines = item.body
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  let title = item.title;
+  if (
+    item.source &&
+    item.photos?.length &&
+    item.body === "See the attached record." &&
+    /^IMG[_-]?\d+\.\w+$/i.test(title)
+  ) {
+    return {
+      title: item.photos.length === 1 ? "Season snapshot" : "Season snapshots",
+      lines: [],
+    };
+  }
+  const first = lines[0] || "";
+  if (
+    first &&
+    first
+      .replace(/[*_#~\x60]/g, "")
+      .trim()
+      .slice(0, 130) === title
+  ) {
+    if (first.length > 110 && item.source) {
+      title = /^The 4th season of the Genesis Dynasty/i.test(first)
+        ? "Genesis Dynasty · Season 4"
+        : "League notes";
+    } else lines.shift();
+  }
+  title = title
+    .replace(
+      /^(\d+)(?:st|nd|rd|th) season of the Genesis( 27)? Dynasty(?: recap)?$/i,
+      (_, n, edition) => "Genesis" + (edition || "") + " Dynasty · Season " + n,
+    )
+    .replace(
+      /^8th\s*\(and final\) season of the cfb26 dynasty$/i,
+      "CFB 26 Dynasty · Season 8 (Final)",
+    )
+    .replace(/^Season overview:$/i, "Season overview");
+  return { title, lines };
+}
+
+const recapLabels: Record<string, string> = {
+  acc: "ACC",
+  sec: "SEC",
+  big10: "Big Ten",
+  big12: "Big 12",
+  "pac 12": "Pac-12",
+  reviving: "Receiving",
+  "hesiman winner": "Heisman winner",
+  "heisman winner": "Heisman winner",
+  "winning user": "Winning coach",
+  "losing user": "Losing coach",
+  ints: "Interceptions",
+  "tackles(by a user player)": "Tackles (user team)",
+};
+
+function SeasonText({ item }: { item: Story }) {
+  const { lines } = recap(item);
+  if (!lines.length) return null;
+  const names = [...(item.coachLabels || [])]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  const pattern = names.length
+    ? new RegExp(
+        "(" +
+          names
+            .map((name) => name.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"))
+            .join("|") +
+          ")",
+        "g",
+      )
+    : null;
+  function copy(value: string) {
+    return (pattern ? value.split(pattern) : [value]).map((part, i) =>
+      i % 2 ? (
+        <span key={i} className="hall-mention">
+          {part}
+        </span>
+      ) : (
+        <Inline key={i} text={part} />
+      ),
+    );
+  }
+  return (
+    <div className="season-copy" data-verbatim="">
+      {lines.map((raw, i) => {
+        const line = raw.replace(/^Key stat (\d)/i, "Key stat: $1");
+        if (/^Champions?:$/i.test(line) && lines[i + 1]) return null;
+        if (
+          /^Champions?:\s*.+/i.test(line) ||
+          /^Champions?:$/i.test(lines[i - 1] || "")
+        ) {
+          return (
+            <div key={i} className="season-winner">
+              <small>National champion</small>
+              <strong>{copy(line.replace(/^Champions?:\s*/i, ""))}</strong>
+            </div>
+          );
+        }
+        if (
+          /^(Conference champs|Stat leaders|Season recap|Playoff summary|CFP summary):$/i.test(
+            line,
+          ) ||
+          /^#{1,3} /.test(line)
+        ) {
+          return (
+            <h3 key={i} data-verbatim="">
+              {copy(
+                line
+                  .replace(/^#{1,3} /, "")
+                  .replace(/:$/, "")
+                  .replace(/^Conference champs$/i, "Conference champions"),
+              )}
+            </h3>
+          );
+        }
+        const pair = line.match(/^(?:- )?([^:]{2,44}):\s+(.+)$/);
+        if (pair && !/[.!?]/.test(pair[1])) {
+          const label = pair[1].replace(/ champs$/i, "");
+          return (
+            <div key={i}>
+              {/ champs$/i.test(pair[1]) &&
+                !/ champs:/i.test(lines[i - 1] || "") && (
+                  <h3 data-verbatim="">Conference champions</h3>
+                )}
+              <div className="season-stat">
+                <strong>
+                  {Object.prototype.hasOwnProperty.call(
+                    recapLabels,
+                    label.toLowerCase(),
+                  )
+                    ? recapLabels[label.toLowerCase()]
+                    : label}
+                </strong>
+                <span>{copy(pair[2])}</span>
+              </div>
+            </div>
+          );
+        }
+        return <p key={i}>{copy(raw)}</p>;
+      })}
+    </div>
+  );
+}
+
 function Content({ item, view }: { item: Story; view: DeskView }) {
   const files =
     view.files?.[item.film || item.source?.split("/").at(-1) || ""] || [];
@@ -302,6 +459,8 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
         item.source &&
         (item.title === hallQuote || item.title === "Championship History") ? (
         <HallText text={item.body} />
+      ) : item.kind === "season" ? (
+        <SeasonText item={item} />
       ) : (
         <Body text={item.body} />
       )}
@@ -612,6 +771,7 @@ export function ArchivePage({
     [
       s.year,
       s.title,
+      season ? recap(s).title : "",
       s.handle,
       s.school,
       s.leftOn,
@@ -821,13 +981,15 @@ export function ArchivePage({
               </div>
               <h2
                 className={s.title === hallQuote ? "hall-quote" : undefined}
-                data-verbatim={grave || kind === "hall" ? "" : undefined}
+                data-verbatim={
+                  grave || season || kind === "hall" ? "" : undefined
+                }
               >
-                {s.title}
+                {season ? recap(s).title : s.title}
                 {s.handle && <small> @{s.handle}</small>}
               </h2>
               <p>
-                {grave && "Submitted by "}
+                {grave ? "Submitted by " : season ? "By " : ""}
                 {s.author}
                 {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
               </p>

@@ -371,6 +371,7 @@
   margin: 1.4em 0 .55em;
   color: #faf8ff;
 }
+.season-copy .hall-mention,
 .hall-copy .hall-mention {
   border-radius: 5px;
   padding: .06em .2em;
@@ -389,3 +390,43 @@
 }
 .hall-result { padding-block: 3px; }
 .hall-name { font-size: 1.06em; font-weight: 600; }
+
+.ar.season .ar-entry h2 {
+  font: 800 clamp(23px, 3vw, 36px)/1.2 var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.ar .season-copy {
+  max-width: 78ch;
+  font-size: clamp(15px, 1.3vw, 17px);
+  color: #eeeef3;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 20px 0;
+}
+.ar .season-copy h3 {
+  margin: 1.45em 0 .5em;
+  font: 750 1.18em/1.3 var(--font-geist-sans), Arial, sans-serif;
+  color: #faf8ff;
+}
+.ar .season-copy p { margin: .85em 0; color: inherit; font: inherit; }
+.season-winner {
+  border-left: 4px solid var(--gold);
+  background: linear-gradient(90deg,#efbc4b16,transparent);
+  padding: 10px 16px;
+  margin-bottom: 18px;
+}
+.season-winner small { display: block; font-weight: 700; color: var(--gold); }
+.season-winner strong { font-size: 1.3em; }
+.season-stat {
+  display: grid;
+  grid-template-columns: minmax(8rem, 28%) 1fr;
+  gap: 1rem;
+  padding: .5em 0;
+  border-bottom: 1px solid #ffffff16;
+}
+.season-stat strong:first-child { color: #c9c7da; }
+@media (max-width: 540px) {
+  .season-stat { grid-template-columns: 1fr; gap: 0; }
+  .season-stat > strong { font-size: .88em; }
+}

@@ -391,7 +391,11 @@
 .hall-result { padding-block: 3px; }
 .hall-name { font-size: 1.06em; font-weight: 600; }
 
-.ar.season .ar-entry h2 {
+.ar.season .season-heading .ar-eyebrow {
+  text-transform: none;
+}
+.ar.season .season-heading h2 {
+  text-transform: none;
   font: 800 clamp(23px, 3vw, 36px)/1.2 var(--font-geist-sans), Arial, sans-serif;
   letter-spacing: -.025em;
   text-wrap: balance;

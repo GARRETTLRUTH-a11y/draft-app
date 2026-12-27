@@ -334,7 +334,7 @@ function seasonArchive(stories: Story[], year: number) {
           n = k % 100;
         const year = 1998 + edition + n;
         return {
-          title: "CFB " + edition + " - Season " + n,
+          title: "CFB " + edition + " Genesis Dynasty - Season " + n,
           year: String(year),
           items: groups.get(k)!,
           final: finals[k] || "",
@@ -620,7 +620,7 @@ function Inputs({
           maxLength={limits.title}
           placeholder={
             season
-              ? "CFB 27 - Season 4"
+              ? "CFB 27 Genesis Dynasty - Season 4"
               : grave
                 ? "Coach name"
                 : "Name · School"
@@ -873,7 +873,13 @@ export function ArchivePage({
       : [];
   const visibleSeasons = archive.filter(
     (g) =>
-      [g.title, g.year, g.final]
+      [
+        g.title,
+        g.title.replace(" Genesis Dynasty", ""),
+        g.year,
+        g.final,
+        g.items[0] && date(g.items[0].created),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase()) || g.items.some(matches),
@@ -1154,14 +1160,29 @@ export function ArchivePage({
                   key={g.items[0]?.id || g.title}
                   className="ar-panel ar-entry ar-anchor"
                   id={
-                    "entry-" + (g.items[0]?.id || g.title.replaceAll(" ", "-"))
+                    "entry-" +
+                    (g.items[0]?.id ||
+                      g.title
+                        .replace(" Genesis Dynasty", "")
+                        .replaceAll(" ", "-"))
                   }
                 >
-                  <div className="ar-eyebrow">
-                    {g.year}
-                    {g.active ? " · In progress" : ""}
-                  </div>
-                  <h2 data-verbatim="">{g.title}</h2>
+                  <header className="season-heading">
+                    <div className="ar-eyebrow" data-verbatim="">
+                      Season Summary ·{" "}
+                      {g.items[0] ? date(g.items[0].created) : g.year}
+                      {g.active ? " · In progress" : ""}
+                    </div>
+                    <h2 data-verbatim="">{g.title}</h2>
+                    {g.items[0] && (
+                      <p data-verbatim="">
+                        By {g.items[0].author}
+                        {g.items[0].updatedBy
+                          ? " · Updated by " + g.items[0].updatedBy
+                          : ""}
+                      </p>
+                    )}
+                  </header>
                   {g.final &&
                     !g.items.some((s) =>
                       /^National championship:/im.test(s.body),
@@ -1175,10 +1196,12 @@ export function ArchivePage({
                     const note = s.id === "discord-1455989531038978305";
                     const body = (
                       <>
-                        <p data-verbatim="">
-                          By {s.author} · {date(s.created)}
-                          {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
-                        </p>
+                        {i > 0 && (
+                          <p data-verbatim="">
+                            By {s.author} · {date(s.created)}
+                            {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
+                          </p>
+                        )}
                         <Content item={s} view={view} />
                         {actions(s)}
                       </>

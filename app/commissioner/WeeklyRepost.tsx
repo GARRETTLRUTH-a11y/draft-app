@@ -5,6 +5,7 @@ import type { inspectWeekly, replaceWeekly } from "@/lib/weeklyRepost";
 type Report = Awaited<ReturnType<typeof inspectWeekly>>;
 export function WeeklyRepost() {
   const [layout,setLayout]=useState<{url:string;updated:number;total:number;images:number}>();
+  const [watch,setWatch]=useState<{done?:boolean;week:number;revision:string;url:string;text:string;count:number}>();
   const [coverage,setCoverage]=useState("");
   const [repair,setRepair]=useState<{done?:boolean;week:number;revision:string;url:string;kept:number;total:number;tail:string;missing:string[]}>();
   const [logos,setLogos]=useState("");
@@ -27,13 +28,14 @@ export function WeeklyRepost() {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          action:action==="finish"?"completeWeekly":action,
-          revision: action==="finish"?repair?.revision:action === "replaceEdition" ? edition?.revision : undefined,
+          action:action==="applyWatch"?"stability":action==="finish"?"completeWeekly":action,
+          revision: action==="applyWatch"?watch?.revision:action==="finish"?repair?.revision:action === "replaceEdition" ? edition?.revision : undefined,
         }),
         cache: "no-store",
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Refresh the weekly report.");
+      if(action==="stability"||action==="applyWatch"){setWatch(data);return;}
       if(action==="jobs"){setCoverage(data.coverage);return;}
       if(action==="completeWeekly"||action==="finish"){setRepair(data);return;}
       if(action==="layout"){setLayout(data);return;}
@@ -57,6 +59,12 @@ export function WeeklyRepost() {
         {busy ? "Checking Discord…" : "Review Weekly Preview"}
       </button>
       <button className="gh-btn" disabled={busy} onClick={()=>void run("logos")}>Sync School Emojis</button><p>{logos}</p>
+      <button className="gh-btn" disabled={busy} onClick={()=>void run("stability")}>Preview Coach Stability Addition</button>
+      {watch&&(watch.done?<p role="status">Verified Coach Stability for {watch.count} schools in <a href={watch.url}>Week {watch.week}</a>. Existing messages kept.</p>:<section>
+        <h3>Coach Stability · Week {watch.week}</h3>
+        <p style={{whiteSpace:"pre-wrap"}}>{watch.text}</p>
+        <button className="gh-btn" disabled={busy} onClick={()=>void run("applyWatch")}>Add Coach Stability To Week {watch.week} In Place</button>
+      </section>)}
       <button className="gh-btn" disabled={busy} onClick={()=>void run("jobs")}>Check Job Tracker Data</button><p>{coverage}</p>
       <button className="gh-btn" disabled={busy} onClick={()=>void run("completeWeekly")}>Review Missing Posts</button>
       {repair&&(repair.done?<p role="status">Verified {repair.total} posts in Discord and the News Room feed. Kept {repair.kept} existing posts. <a href={repair.url}>Open Week {repair.week}</a></p>:

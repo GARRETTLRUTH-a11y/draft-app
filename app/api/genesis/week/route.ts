@@ -1,7 +1,8 @@
+import {stability} from "@/lib/stability";
 import { marks } from "@/lib/weekMarks";
 import {deliverFilm} from "@/lib/filmDiscord";
 import {filmSummary} from "@/lib/filmStorage";
-import { completeWeekly,checkJobData,inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
+import { addStability,completeWeekly,checkJobData,inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
@@ -37,7 +38,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "jobs" | "completeWeekly" | "layout" | "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "stability" | "jobs" | "completeWeekly" | "layout" | "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -112,7 +113,7 @@ async function prepare(
     const waiting = waitingForAdvance(room, opening, league);
     if (waiting) return reply(waiting);
   }
-  const [snap, bot, state, pauses, recruiting] = await Promise.all([
+  const [snap, bot, state, pauses, recruiting, grades] = await Promise.all([
     opening ?? snapshotFrom(source, true),
     checkBot(),
     save ? null : readOperations(scope),
@@ -128,6 +129,7 @@ async function prepare(
           .then((raw) => buildCenter(raw, room, league))
           .catch(() => null)
       : null,
+    save && input.purpose!=="lines" && input.options?.coverage!==false ? source.api.listSchoolGrades().catch(()=>null) : null,
   ]);
   const week = weekNumber(snap.league.data.season_text, room.seasonYear);
   if (week === null)
@@ -177,6 +179,7 @@ async function prepare(
         ).catch(() => null)
       : undefined;
   const plan = prepareWeek({
+    stability:save?stability(grades,snap.standings):undefined,
     icons:routes?.weekly?await marks(room).catch(()=>({})): {},
     weeklyChannel: routes?.weekly ?? null,
     film: save && input.purpose!=="lines" ? (stage>room.currentWeek ? "" : await filmSummary(room.seasonYear,stage-1).catch(()=>"")) : "",
@@ -311,6 +314,10 @@ async function live(request: Request, input: Body) {
       { error: "Only the Genesis room owner can prepare the week." },
       403,
     );
+  if(input.action==="stability"){
+    if(input.revision!==undefined&&(typeof input.revision!=="string"||!/^[a-f0-9]{64}$/.test(input.revision)))return reply({},400);
+    return reply(await addStability(row.season_data,input.revision));
+  }
   if(input.action==="jobs")return reply(await checkJobData());
   if(input.action==="completeWeekly"){
     if(input.revision!==undefined&&!/^[0-9a-f]{64}$/.test(input.revision))return reply({},400);
@@ -380,7 +387,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["stability","jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -393,7 +400,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
-  if (isGenesisPreview() && ["jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
+  if (isGenesisPreview() && ["stability","jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

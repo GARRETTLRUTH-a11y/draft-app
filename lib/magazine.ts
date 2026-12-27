@@ -1,3 +1,4 @@
+import {watchText,watchTitle,type Stability} from "./stability";
 import { gameRule } from "./recapLayout";
 import type { News } from "./newsroom";
 import { winner, loser, scoreLine } from "./newsroom";
@@ -48,6 +49,7 @@ export function magazine(
   tag: (s: string, prior?: boolean) => string,
   icons: Record<string, string>,
   film = "",
+  jobs?:Stability,
 ): Issue {
   const { week, season } = news,
     prior = week - 1;
@@ -580,6 +582,7 @@ export function magazine(
       "GAME OF THE WEEK",
       [watch[0].matchup, "Genesis  /  Week " + week],
     );
+  if(jobs!==undefined)add(div+"\n"+watchTitle,watchText(jobs,tag).split("\n\n"));
   add(section("🔗 League Links"), [
     "[Game Day](<" +
       leagueOrigin +

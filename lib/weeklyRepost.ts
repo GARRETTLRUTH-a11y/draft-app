@@ -275,6 +275,7 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     edition.card,
     tags?.mention ?? ((s) => s),
     await marks(room).catch(() => ({})),
+    "", stability(await source.api.listSchoolGrades().catch(()=>null),snap.standings),
   );
   const parts = issue.posts;
   if (
@@ -543,6 +544,7 @@ export async function completeWeekly(room:SeasonData, revision?:string){
     edition.card,
     tags?.mention ?? ((s) => s),
     await marks(room).catch(() => ({})),
+    "", stability(await source.api.listSchoolGrades().catch(()=>null),snap.standings),
   );
 
  const app=process.env.DISCORD_APPLICATION_ID!.trim();
@@ -571,4 +573,52 @@ export async function completeWeekly(room:SeasonData, revision?:string){
  if(!mirror||mirror.parts.length!==parts.length||live.some((s,i)=>verified[live.length-i-1]?.content!==s))
     throw new ReviewError("Check the published edition in Discord before retrying.");
  return {...review,missing:[],done:true};
+}
+
+import {stability,insertWatch,watchText} from "./stability";
+import {linkedCover} from "./weekIndex";
+import {photos} from "./newsImages";
+import {weekNumber} from "./dynasty";
+
+export async function addStability(room:SeasonData,revision?:string){
+ const league=Number(process.env.GENESIS_LEAGUE_ID);
+ const [source,{weekly,recent,roleFormatter,guild,link}]=await Promise.all([connectDynasty(league,process.env.DYNASTY_API_KEY!.trim()),weeklyChannels()]);
+ const [snap,grades,live]=await Promise.all([snapshotFrom(source,true),source.api.listSchoolGrades(),recent()]);
+ const season=room.seasonYear,week=room.currentWeek-1,app=process.env.DISCORD_APPLICATION_ID!.trim();
+ if(weekNumber(snap.league.data.season_text,season)!==week||snap.standings?.period.season!==season||snap.standings.league_id!==league)throw new ReviewError("Refresh the current Dynasty week.");
+ const data=stability(grades,snap.standings);
+ if(!data)throw new ReviewError("Check Coach Stability coverage. Grades "+grades.data.find(g=>/coach stability/i.test(g.grade))?.rows.length+", standings "+snap.standings.data.length+", conferences "+[...new Set(snap.standings.data.map(s=>s.conference))].join(", "));
+ const old=editionPosts(live.map(m=>({...m,reactions:[],edited_timestamp:null,pinned:false,thread:undefined})),app,weekly,season,week);
+ if(!old.length||old.some(p=>live.find(m=>m.id===p.id)?.attachments?.length))throw new ReviewError("Check the current published edition.");
+ const tags=roleFormatter?.(room);
+ const original=old.map(m=>m.content);
+ let body=watchText(data,tags?.mention);
+ let posts=insertWatch(original,body);
+ if(!posts){
+   body=watchText(data).replaceAll("**","").replaceAll(" · #"," #");
+   posts=insertWatch(original,body);
+ }
+ if(!posts)throw new ReviewError("Check the footer length or an existing Coach Stability section. "+body.length+" characters.");
+ const ids=old.map(m=>m.id);
+ const cover=linkedCover(posts,ids,guild,weekly);
+ const digest=hash([old,posts,cover]);
+ const result={week,url:link+weekly+"/"+ids[0],revision:digest,text:tags?tags.display(body):body,count:data.teams.length};
+ if(!revision)return result;
+ if(digest!==revision)throw new ReviewError("The edition changed. Review again.");
+ const images=await photos(weekly,original);
+ if(images)await storePhotos(weekly,posts,images);
+ const last=old.length-1;
+ const unchanged=await recent();
+ if(old.some(m=>!unchanged.some(x=>x.id===m.id&&x.content===m.content)))throw new ReviewError("Edition changed. Review again.");
+ await editWeeklyPost(weekly,ids[last],posts[last]);
+ try{
+   await editWeeklyPost(weekly,ids[0],cover);
+ }catch(err){
+   const check=await recent();
+   if(check.some(m=>m.id===ids[0]&&m.content===original[0])&&check.some(m=>m.id===ids[last]&&m.content===posts[last]))await editWeeklyPost(weekly,ids[last],original[last]);
+   throw err;
+ }
+ const mirror=publishedWeek(await recent(),[],guild,weekly,app,season,week);
+ if(!mirror||mirror.parts.length!==old.length||mirror.parts[last].text!==posts[last])throw new ReviewError("Verify the Discord edition before retrying.");
+ return {...result,done:true};
 }

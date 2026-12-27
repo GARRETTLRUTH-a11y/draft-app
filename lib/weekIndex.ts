@@ -7,6 +7,7 @@ const entries = [
   "Recruiting Report",
   "Hard Commits",
   "Games to Watch",
+  "Coach Stability",
   "League Links",
 ];
 export function linkedCover(

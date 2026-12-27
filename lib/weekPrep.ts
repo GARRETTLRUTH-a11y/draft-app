@@ -53,6 +53,7 @@ export type Options = AdvancePlan & {
 export type Purpose = "week" | "lines";
 type Input = {
   icons?:Record<string,string>;
+  stability?:import("./stability").Stability;
   film?:string;
   weeklyChannel?: string | null;
   purpose?: Purpose;
@@ -132,6 +133,7 @@ function choices(input: Options) {
 export function prepareWeek({
   weeklyChannel,
   icons={},
+  stability,
   film,
   purpose = "week",
   room,
@@ -269,7 +271,7 @@ export function prepareWeek({
       if (nextWeek && news.week === stage - 1)
         recap = sportsCenterCard(news, awards, recruiting);
       const includeCard = !!recap && options.recap !== false;
-      const issue=magazine(news,target,recruiting,awards,includeCard?recap:null,tags?.mention??(s=>s),icons,film);
+      const issue=magazine(news,target,recruiting,awards,includeCard?recap:null,tags?.mention??(s=>s),icons,film,stability);
       posts=issue.posts;art=issue.art;
     } catch {
       // Keep the check-in available if the optional report is unavailable.

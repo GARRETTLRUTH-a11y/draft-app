@@ -182,7 +182,10 @@ export function OwnerWeek() {
               title={title}
               aria-label={
                 key === "inbox" && alerts
-                  ? title + ", " + alerts + " alerts"
+                  ? title +
+                    ", " +
+                    alerts +
+                    (alerts === 1 ? " alert" : " alerts")
                   : title
               }
             >
@@ -215,9 +218,7 @@ export function OwnerWeek() {
         <Directory dialog={menu} title="Manage league" sections={tools} />
         {selected && (
           <div className="gd-location">
-            <button type="button" onClick={() => menu.current?.showModal()}>
-              Manage
-            </button>
+            <span>Manage</span>
             <span aria-hidden="true"> / </span>
             {selected[1]}
           </div>

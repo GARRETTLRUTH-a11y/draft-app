@@ -45,11 +45,11 @@
   font-weight: 650;
   font-size: 14px;
 }
-.gd-location span {
+.gd-location span[aria-hidden] {
   color: #85868a;
   margin: 0 6px;
 }
-.gd-location button {
+.gd-location span:first-child {
   color: var(--gold);
 }
 .gd-attention {

@@ -58,6 +58,7 @@ export async function sendIssue(
   nonce: (i: number) => string,
   quiet: boolean,
   record?: (i: number, state: "reserved" | "posted") => Promise<void>,
+  previous: string[] = [],
 ) {
   if (
     ![channel, guild].every((s) => /^[1-9]\d{15,20}$/.test(s)) ||
@@ -77,8 +78,9 @@ export async function sendIssue(
   for (const [i, item] of Object.entries(art))
     images[i] = png(await (await graphic(item)).arrayBuffer());
   if (Object.keys(images).length) await storePhotos(channel, posts, images);
-  const ids: string[] = [];
+  const ids = [...previous];
   for (const [i, content] of posts.entries()) {
+    if (i < previous.length) continue;
     await record?.(i, "reserved");
     ids.push(
       await request(channel, {

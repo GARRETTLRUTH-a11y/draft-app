@@ -1,7 +1,7 @@
 import { marks } from "@/lib/weekMarks";
 import {deliverFilm} from "@/lib/filmDiscord";
 import {filmSummary} from "@/lib/filmStorage";
-import { inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
+import { completeWeekly,checkJobData,inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
 import { adminDB } from "@/lib/genesisStore";
 import { archivePending } from "@/lib/pvpArchiveSync";
@@ -37,7 +37,7 @@ import { previewWeek, publishWeek } from "@/lib/weekDelivery";
 
 export const maxDuration = 120;
 type Body = {
-  action: "layout" | "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
+  action: "jobs" | "completeWeekly" | "layout" | "logos" | "inspectWeekly" | "reviewEdition" | "replaceEdition" | "prepare" | "approve" | "postAdvance" | "syncCurrent";
   purpose?: Purpose;
   revision?: string;
   options?: Options;
@@ -311,6 +311,26 @@ async function live(request: Request, input: Body) {
       { error: "Only the Genesis room owner can prepare the week." },
       403,
     );
+  if(input.action==="jobs")return reply(await checkJobData());
+  if(input.action==="completeWeekly"){
+    if(input.revision!==undefined&&!/^[0-9a-f]{64}$/.test(input.revision))return reply({},400);
+    const result=await completeWeekly(row.season_data,input.revision);
+    if("done" in result){
+      for(let attempt=0;attempt<3;attempt++){
+        const {data:latest}=await admin.from("seasons").select("season_data,updated_at").eq("id",genesisRoom).eq("user_id",user.id).single();
+        const room:WeeklyRoom=latest?.season_data;
+        if(!room||room.currentWeek!==row.season_data.currentWeek||room.seasonYear!==row.season_data.seasonYear)break;
+        const key=room.seasonYear+"/"+room.currentWeek+"/";
+        const weekDeliveries={...room.weekDeliveries};
+        for(let i=0;i<result.total;i++)weekDeliveries[key+"weekly-preview/"+i]="posted";
+        weekDeliveries[key+"film-preview"]="posted";
+        const {data}=await admin.from("seasons").update({season_data:{...room,weekDeliveries},updated_at:new Date(Math.max(Date.now(),Date.parse(latest!.updated_at)+1)).toISOString()}).eq("id",genesisRoom).eq("user_id",user.id).eq("updated_at",latest!.updated_at).select("updated_at").single();
+        if(data)return reply(result);
+      }
+      throw new ReviewError("Discord verified. Delivery receipt pending. Do not repost.");
+    }
+    return reply(result);
+  }
   if(input.action==="layout")return reply(await restyleWeekly(row.season_data));
   if(input.action==="logos")return reply({count:Object.keys(await marks(row.season_data,true)).length,total:row.season_data.players.length});
   if(input.action==="inspectWeekly") return reply(await inspectWeekly());
@@ -360,7 +380,7 @@ export async function PUT(request: Request) {
   }
   if (
     !input ||
-    !["layout","logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
+    !["jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition","prepare", "approve", "postAdvance", "syncCurrent"].includes(
       input.action,
     ) ||
     (input.action === "postAdvance" &&
@@ -373,7 +393,7 @@ export async function PUT(request: Request) {
       input.purpose !== "lines")
   )
     return reply({ error: "Invalid action." }, 400);
-  if (isGenesisPreview() && ["layout","logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
+  if (isGenesisPreview() && ["jobs","completeWeekly","layout","logos","inspectWeekly","reviewEdition","replaceEdition"].includes(input.action)) return reply({},404);
   if (isGenesisPreview())
     return withPreviewRoom(request, false, (scope) => prepare(scope, input));
   try {

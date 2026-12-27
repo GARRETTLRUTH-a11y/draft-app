@@ -170,7 +170,16 @@ export async function publishWeek(plan: Plan, revision: unknown, save: Save) {
   // The approved RTA post and matchups take priority over the newsletter.
   if(weeklyChannel && posts.length){
     const key=(i:number)=>plan.data.year+"/"+plan.stage+"/weekly-preview/"+i;
-    await sendIssue(weeklyChannel,plan.guild??"",plan,i=>fingerprint([genesisRoom,key(i)]).slice(0,24),false,(i,state)=>record(key(i),state));
+    // Keep the batch reserved until Discord confirms every page and the index.
+    async function batch(status:"reserved"|"posted"){
+      const weekDeliveries={...current.weekDeliveries};
+      posts.forEach((_,i)=>{weekDeliveries[key(i)]=status});
+      current={...current,weekDeliveries};
+      await save(current);
+    }
+    await batch("reserved");
+    await sendIssue(weeklyChannel,plan.guild??"",plan,i=>fingerprint([genesisRoom,key(i)]).slice(0,24),false);
+    await batch("posted");
   }
   if (!plan.data.check.include && !plan.jobs.length && plan.data.move)
     await save(current);

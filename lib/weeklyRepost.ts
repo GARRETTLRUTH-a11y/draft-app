@@ -478,3 +478,97 @@ export async function restyleWeekly(room: SeasonData) {
     images: Object.keys(images).length,
   };
 }
+
+
+import {resumeIssue} from "./resumeIssue";
+import {publishedWeek} from "./weeklyMirror";
+
+export async function checkJobData() {
+ const {api,league}=await connectDynasty(Number(process.env.GENESIS_LEAGUE_ID),process.env.DYNASTY_API_KEY!.trim());
+ const period="current";
+ const feeds=await Promise.all([league,api.listMembers({period}),api.listStandings({period}),api.listTeamStats({period}),api.listSchoolGrades().catch(()=>null)]);
+ const keys=new Set<string>();
+ for(const feed of feeds) JSON.stringify(feed?.data,(k,v)=>{
+   if(/coach|approval|job|security|contract|carousel|hot.?seat/i.test(k))keys.add(k);
+   if(typeof v==="string" && /^(coach stability|coach prestige|job security|coach approval|approval rating|hot seat)$/i.test(v))keys.add(v);
+   return v;
+ });
+ return {coverage:"Dynasty API · "+feeds[2].data.length+" standings rows · "+(feeds[4]?.data.length??0)+" school grades · Coach and job fields found — "+([...keys].sort().join(", ")||"none")};
+}
+
+export async function completeWeekly(room:SeasonData, revision?:string){
+  const league = Number(process.env.GENESIS_LEAGUE_ID);
+  const [source, { weekly, link, recent, roleFormatter, guild }] =
+    await Promise.all([
+      connectDynasty(league, process.env.DYNASTY_API_KEY!.trim()),
+      weeklyChannels(),
+    ]);
+  const [snap, center] = await Promise.all([
+    snapshotFrom(source, true),
+    recruitingFrom({ ...source, calendar: () => source.calendar(true) }).then(
+      (raw) => buildCenter(raw, room, league),
+    ),
+  ]);
+  const news = buildNews(room, snap, league);
+  const { season, week } = news;
+  if (
+    !news.fresh ||
+    season !== room.seasonYear ||
+    week < 1 ||
+    week + 1 !== room.currentWeek ||
+    !center.fresh ||
+    center.version !== news.version ||
+    center.season !== season
+  )
+    throw new ReviewError(
+      "Verify the current week and refresh the Dynasty feed.",
+    );
+  const awards = await readWeeklyAwards(
+    source,
+    snap,
+    room,
+    league,
+    center,
+    week - 1,
+    cached,
+  );
+  const edition = sportsCenterEdition(news, awards, center);
+  if (!edition) throw new ReviewError("No verified recap available.");
+  const tags = roleFormatter?.(room);
+  const issue = magazine(
+    news,
+    room,
+    center,
+    awards,
+    edition.card,
+    tags?.mention ?? ((s) => s),
+    await marks(room).catch(() => ({})),
+  );
+
+ const app=process.env.DISCORD_APPLICATION_ID!.trim();
+ const title="# Week "+week+" preview · "+season+"\n";
+ const current=async()=>{
+   const all=await recent();
+   const starts=all.filter(m=>m.content.startsWith(title));
+   if(starts.length!==1)throw new ReviewError("Check this week's cover.");
+   return all.slice(0,all.indexOf(starts[0])+1).reverse();
+ };
+ const old=await current();
+ if(old.some(m=>m.type!==0||m.attachments?.length||m.embeds?.length)||old[0].content!==stripIndex(old[0].content))
+   throw new ReviewError("Check for an already linked edition or other bot posts.");
+ const combined=resumeIssue(issue,old.map(m=>m.content));
+ const ids=old.map(m=>m.id);
+ const parts=combined.posts;
+ const digest=hash([weekly,ids,parts]);
+ const url=link+weekly+"/"+ids[0];
+ const review={url,week,revision:digest,total:parts.length,kept:ids.length,
+   tail:old.at(-1)!.content.slice(-340),missing:parts.slice(ids.length).map(s=>tags?tags.display(s):s)};
+ if(!revision)return review;
+ if(digest!==revision)throw new ReviewError("Preview changed. Review the remaining posts again.");
+ const live=await sendIssue(weekly,guild,combined,i=>hash([weekly,ids[0],i]).slice(0,24),true,undefined,ids);
+ const verified=await recent();
+ const mirror=publishedWeek(verified,[],guild,weekly,app,season,week);
+ if(!mirror||mirror.parts.length!==parts.length||live.some((s,i)=>verified[live.length-i-1]?.content!==s))
+    throw new ReviewError("Check the published edition in Discord before retrying.");
+ return {...review,missing:[],done:true};
+}

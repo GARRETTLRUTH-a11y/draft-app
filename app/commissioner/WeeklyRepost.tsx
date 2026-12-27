@@ -5,6 +5,8 @@ import type { inspectWeekly, replaceWeekly } from "@/lib/weeklyRepost";
 type Report = Awaited<ReturnType<typeof inspectWeekly>>;
 export function WeeklyRepost() {
   const [layout,setLayout]=useState<{url:string;updated:number;total:number;images:number}>();
+  const [coverage,setCoverage]=useState("");
+  const [repair,setRepair]=useState<{done?:boolean;week:number;revision:string;url:string;kept:number;total:number;tail:string;missing:string[]}>();
   const [logos,setLogos]=useState("");
   const [edition, setEdition] =
     useState<Awaited<ReturnType<typeof replaceWeekly>>>();
@@ -25,13 +27,15 @@ export function WeeklyRepost() {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          action,
-          revision: action === "replaceEdition" ? edition?.revision : undefined,
+          action:action==="finish"?"completeWeekly":action,
+          revision: action==="finish"?repair?.revision:action === "replaceEdition" ? edition?.revision : undefined,
         }),
         cache: "no-store",
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.error || "Refresh the weekly report.");
+      if(action==="jobs"){setCoverage(data.coverage);return;}
+      if(action==="completeWeekly"||action==="finish"){setRepair(data);return;}
       if(action==="layout"){setLayout(data);return;}
       if(action==="logos"){setLogos(data.count+" of "+data.total+" school emojis verified in Discord. Each sync adds up to six missing logos.");return;}
       if (action === "inspectWeekly") setReport(data);
@@ -53,6 +57,14 @@ export function WeeklyRepost() {
         {busy ? "Checking Discord…" : "Review Weekly Preview"}
       </button>
       <button className="gh-btn" disabled={busy} onClick={()=>void run("logos")}>Sync School Emojis</button><p>{logos}</p>
+      <button className="gh-btn" disabled={busy} onClick={()=>void run("jobs")}>Check Job Tracker Data</button><p>{coverage}</p>
+      <button className="gh-btn" disabled={busy} onClick={()=>void run("completeWeekly")}>Review Missing Posts</button>
+      {repair&&(repair.done?<p role="status">Verified {repair.total} posts in Discord and the News Room feed. Kept {repair.kept} existing posts. <a href={repair.url}>Open Week {repair.week}</a></p>:
+       <section><h3>Week {repair.week} · Keep {repair.kept} Posts · Add {repair.missing.length}</h3>
+        <p>Last Published Lines</p><p>{repair.tail}</p>
+        {repair.missing.map((text,i)=><p key={i} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{text}</p>)}
+        <button className="gh-btn" disabled={busy} onClick={()=>void run("finish")}>Complete Week {repair.week} Quietly And Update Links</button>
+       </section>)}
       {error && <p role="alert">{error}</p>}
       {report && (
         <section style={{ overflowWrap: "anywhere" }}>

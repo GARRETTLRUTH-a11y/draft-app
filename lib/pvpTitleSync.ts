@@ -47,16 +47,26 @@ export function matchingThread(
     return null;
   return true;
 }
-export function safeTitle(g: Game, c: Channel, guild: string, bot: string) {
+export function safeTitle(
+  g: Game,
+  c: Channel,
+  guild: string,
+  bot: string,
+  highlight = false,
+) {
   if (
     !matchingThread(g, c, guild, bot) ||
     c.thread_metadata?.archived !== false ||
     c.thread_metadata?.locked
   )
     return null;
-  return markedTitle(g, c.name);
+  return markedTitle(g, c.name, highlight);
 }
-export async function syncTitles(room: SeasonData, manualId?: string) {
+export async function syncTitles(
+  room: SeasonData,
+  manualId?: string,
+  highlightThread?: string,
+) {
   const games = titleGames(room).filter((g) => !manualId || g.id === manualId);
   const result = { updated: 0, verified: 0, finals: 0, pending: 0 };
   if (!games.length || !weeklyRelease()) return result;
@@ -72,12 +82,22 @@ export async function syncTitles(room: SeasonData, manualId?: string) {
     try {
       if (!snowflake(g.threadId)) throw Error();
       const channel = await readDiscord("/channels/" + g.threadId);
-      const title = safeTitle(g, channel, guild, app);
+      const title = safeTitle(
+        g,
+        channel,
+        guild,
+        app,
+        highlightThread === g.threadId,
+      );
       if (!title) throw Error();
       if (channel.name !== title) {
         if (!(await renameGenesisPvpThread(g.threadId, title))) throw Error();
         const saved = await readDiscord("/channels/" + g.threadId);
-        if (saved.name !== title || safeTitle(g, saved, guild, app) !== title)
+        if (
+          saved.name !== title ||
+          safeTitle(g, saved, guild, app, highlightThread === g.threadId) !==
+            title
+        )
           throw Error();
         result.updated++;
       }

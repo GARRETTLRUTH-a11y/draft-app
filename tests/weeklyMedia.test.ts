@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { publishedWeek } from "../lib/weeklyMirror";
-import { pinCandidates, pinMedia } from "../lib/pvpMedia";
+import { pinCandidates, pinMedia, threadMedia } from "../lib/pvpMedia";
 import { linkedCover, imageName } from "../lib/weekIndex";
 import { sealEdition, editionFooter } from "../lib/editionSeal";
 import type { GenesisPickMatchup as Game } from "../lib/season";
@@ -149,4 +149,23 @@ test("PUT only the original thread message and surface rejected pins for retry",
     return new Response(null, { status: 403 });
   });
   await assert.rejects(pinMedia(channel, msg.id), /403/);
+});
+
+test("only an authorized highlight triggers the camera, including previously pinned highlights", async () => {
+  const pinned = { ...end, pinned: true };
+  const out = await threadMedia([msg, pinned], game, app, yes);
+  assert.equal(out.highlight, pinned);
+  assert.deepEqual(out.pins, [msg]);
+  for (const m of [
+    msg,
+    { ...msg, content: "Highlights coming later!" },
+    { ...end, author: { id: guild } },
+    { ...end, channel_id: guild },
+  ])
+    assert.equal((await threadMedia([m], game, app, yes)).highlight, undefined);
+  assert.equal(
+    (await threadMedia([{ ...msg, content: end.content }], game, app, yes))
+      .highlight,
+    undefined,
+  );
 });

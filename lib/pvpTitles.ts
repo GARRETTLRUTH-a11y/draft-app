@@ -21,9 +21,14 @@ const prefixes = {
   force: "⛔️ ",
   sim: "✳️ ",
 };
-export function markedTitle(g: Game, original: string) {
-  const base = original.replace(/^(?:(?:[✅▶⛔✳]\uFE0F? |\* (?:Force Win|Sim) · ))+/u, "");
-  const name = prefixes[marker(g)] + base;
+export function markedTitle(g: Game, original: string, highlight = false) {
+  const prefix =
+    original.match(
+      /^(?:(?:[✅▶⛔✳🎥]\uFE0F? |\* (?:Force Win|Sim) · ))+/u,
+    )?.[0] ?? "";
+  const base = original.slice(prefix.length);
+  const camera = highlight || prefix.includes("🎥") ? "🎥 " : "";
+  const name = prefixes[marker(g)] + camera + base;
   return name
     .slice(0, 100)
     .replace(/[\uD800-\uDBFF]$/, "")

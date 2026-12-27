@@ -9,8 +9,9 @@ import {
   type Message,
 } from "./pvpStream";
 import { streamLink } from "./broadcast";
-import { thisWeek } from "./playerWeek";
-import { cpuMatch } from "./autopilot";
+import { titleGames } from "./pvpTitles";
+import { syncTitles } from "./pvpTitleSync";
+import { readWagerRoom } from "./wagerStore";
 import { getCache } from "@vercel/functions";
 
 type MediaMessage = Message & {
@@ -21,7 +22,7 @@ type MediaMessage = Message & {
 const highlight = /\b(?:highlights?|recap|reel|film room|game clips?)\b/i;
 const clip =
   /https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/shorts\/[\w-]{11}|clips\.twitch\.tv\/[\w-]+|(?:www\.)?twitch\.tv\/(?:videos\/\d+|[\w-]+\/clip\/[\w-]+)|(?:www\.)?streamable\.com\/[\w-]+|cdn\.discordapp\.com\/attachments\/\d+\/\d+\/[^\s?#]+\.(?:mp4|mov|webm))(?=[/?#\s>.,!)]|$)/i;
-export async function pinCandidates(
+export async function threadMedia(
   messages: MediaMessage[],
   game: Game,
   app: string,
@@ -88,7 +89,14 @@ export async function pinCandidates(
     }
     if (!selected.has(kind) || tracked) selected.set(kind, msg);
   }
-  return [...selected.values()].filter((m) => !m.pinned);
+  return {
+    pins: [...selected.values()].filter((m) => !m.pinned),
+    highlight: selected.get("highlight"),
+  };
+}
+
+export async function pinCandidates(...args: Parameters<typeof threadMedia>) {
+  return (await threadMedia(...args)).pins;
 }
 
 export async function pinMedia(thread: string, id: string) {
@@ -111,34 +119,44 @@ export async function pinMedia(thread: string, id: string) {
 
 // Independent of betting and final-score polling. Never persist message text.
 export async function syncMedia(db: SupabaseClient, room: SeasonData) {
-  const all = room.genesisPicks?.matchups ?? [];
-  const games = all.filter(
-    (g) =>
-      thisWeek(room, g) &&
-      g.status !== "voided" &&
-      !g.ruling &&
-      !cpuMatch(room, g) &&
-      snowflake(g.threadId) &&
-      all.filter((x) => x.threadId === g.threadId).length === 1,
-  );
+  const games = titleGames(room).filter((g) => snowflake(g.threadId));
   const cache = getCache();
   for (const game of games) {
     try {
       const guild = await verifyThread(game);
-      const key = "genesis-media-v1/" + game.threadId;
+      const key = "genesis-media-v2/" + game.threadId;
       const cursor = await cache.get(key).catch(() => null);
       const base = "/channels/" + game.threadId + "/messages?limit=100";
       const messages: MediaMessage[] = await readDiscord(
         base + (snowflake(cursor) ? "&after=" + cursor : ""),
       );
       if (!messages.length) continue;
-      const candidates = await pinCandidates(
+      const { pins, highlight } = await threadMedia(
         messages,
         game,
         process.env.DISCORD_APPLICATION_ID!.trim(),
         (id) => allowed(db, room, game, guild, id),
       );
-      for (const msg of candidates) await pinMedia(game.threadId, msg.id);
+      // Re-read after score polling. Do not advance the cursor on a failed rename.
+      const updateTitle = async () => {
+        if (!highlight) return;
+        const latestRoom = (await readWagerRoom(db))?.season_data;
+        const live =
+          latestRoom &&
+          titleGames(latestRoom).find(
+            (g) => g.id === game.id && g.threadId === game.threadId,
+          );
+        if (!latestRoom || !live) throw Error("Matchup changed");
+        const result = await syncTitles(latestRoom, live.id, live.threadId);
+        if (!result.verified) throw Error("Highlight title pending");
+      };
+      const candidates = game.status === "voided" || game.ruling ? [] : pins;
+      const work = await Promise.allSettled([
+        updateTitle(),
+        ...candidates.map((msg) => pinMedia(game.threadId, msg.id)),
+      ]);
+      for (const item of work)
+        if (item.status === "rejected") throw item.reason;
       const latest = messages.reduce(
         (a, m) => (snowflake(m.id) && BigInt(m.id) > BigInt(a) ? m.id : a),
         snowflake(cursor) ? cursor : "0",

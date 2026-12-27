@@ -152,9 +152,17 @@ test("catch up current finals by editing in place and verifying, no duplicate ed
 
 test("stream starts play, manual labels override it and finals replace all prefixes", () => {
   const stream = { url: "https://www.twitch.tv/genesis", at: 50 };
-  const live: Game = { ...g, threadName: channel.name, status: "locked", watch: { since: 1, stream } };
+  const live: Game = {
+    ...g,
+    threadName: channel.name,
+    status: "locked",
+    watch: { since: 1, stream },
+  };
   assert.equal(marker({ ...g, status: "locked" }), "normal");
-  assert.equal(marker({ ...live, watch: { ...live.watch!, delayed: true } }), "normal");
+  assert.equal(
+    marker({ ...live, watch: { ...live.watch!, delayed: true } }),
+    "normal",
+  );
   const title = "▶️ " + channel.name;
   for (const old of ["* Sim · ", "* Force Win · ", "▶️ ", "⛔ ", "✳️ ", "✅ "])
     assert.equal(markedTitle(live, old + channel.name), title);
@@ -165,7 +173,36 @@ test("stream starts play, manual labels override it and finals replace all prefi
     assert.equal(row.title, (plan === "force" ? "⛔️ " : "✳️ ") + channel.name);
     const reset = setPlan(planned, g.id, "normal")!;
     assert.equal(titleBoard(reset, "v").games[0].title, title);
-    assert.equal(markedTitle({ ...final, watch: live.watch, threadPlan: plan }, row.title),
-      "✅ " + channel.name);
+    assert.equal(
+      markedTitle({ ...final, watch: live.watch, threadPlan: plan }, row.title),
+      "✅ " + channel.name,
+    );
   }
+});
+
+test("camera survives title updates once, alongside each game status", () => {
+  const title = safeTitle(final, channel, guild, bot, true)!;
+  assert.equal(title, "✅ 🎥 " + channel.name);
+  assert.equal(markedTitle(final, title, true), title);
+  assert.equal(markedTitle(final, title), title);
+  assert.equal(
+    markedTitle({ ...g, threadPlan: "sim" }, title),
+    "✳️ 🎥 " + channel.name,
+  );
+  assert.equal(
+    markedTitle({ ...g, threadPlan: "force" }, title),
+    "⛔️ 🎥 " + channel.name,
+  );
+  assert.equal(markedTitle(g, title), "🎥 " + channel.name);
+  assert.equal(markedTitle(final, "🎥 ✅ 🎥 " + channel.name), title);
+  assert.equal(
+    safeTitle(
+      final,
+      { ...channel, thread_metadata: { archived: true } },
+      guild,
+      bot,
+      true,
+    ),
+    null,
+  );
 });

@@ -400,7 +400,10 @@ function SeasonText({ item }: { item: Story }) {
           );
         }
         const pair = line.match(/^(?:- )?([^:]{2,44}):\s+(.+)$/);
-        if (pair && !/[.!?]/.test(pair[1])) {
+        if (
+          pair &&
+          /^(?:(?:acc|sec|big ?1[02]|pac[ -]?12(?: .*)?|american|mountain west)(?: champs)?|(?:passing|rushing|receiving|reviving)(?: yards & TDs)?|sacks|ints|interceptions|tackles(?:\(by a user player\))?|heisman winner|hesiman winner|key stat|national championship MVP|(?:winning|losing) user)$/i.test(pair[1])
+        ) {
           const label = pair[1].replace(/ champs$/i, "");
           return (
             <div key={i}>

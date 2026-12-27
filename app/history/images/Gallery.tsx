@@ -56,7 +56,16 @@ export default function Gallery() {
   const [limit, more] = useState(48);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get("image");
+    const params = new URLSearchParams(location.search);
+    const id = params.get("image");
+    const contributor = params.get("author");
+    const query = params.get("q");
+    if (!id && (contributor || query)) {
+      requestAnimationFrame(() => {
+        if (contributor) byAuthor(contributor);
+        if (query) find(query);
+      });
+    }
     if (id && /^[a-f0-9]{64}$/.test(id))
       requestAnimationFrame(() => choose(id));
   }, []);

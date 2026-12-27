@@ -30,19 +30,54 @@ if (memberRelease()) {
       const r=await fetch("https://discord.com/api/v10/"+path,{headers:{Authorization:"Bot "+process.env.DISCORD_BOT_TOKEN.trim()},redirect:"error",signal:AbortSignal.timeout(7000)});
       if(!r.ok)throw Error("Discord "+r.status);return r.json()
     };
-    const channels=await get("guilds/"+g.guild+"/channels");
-    const threads=await get("guilds/"+g.guild+"/threads/active");
-    const candidates=[...channels,...threads.threads].filter(c=>match(c.name));
-    const author=s=>clean(s).includes("bigred")||clean(s).includes("bigpurp");
-    console.log("HistoryAudit contributors",JSON.stringify([...new Set(g.photos.filter(p=>author(p.author)).map(p=>p.author))].map(a=>[a,g.photos.filter(p=>p.author===a).length])), "captionMatches",g.photos.filter(p=>match(p.caption)).length,"channels",JSON.stringify(candidates.map(c=>[c.name,c.type,c.id])));
-    for(const c of [{id:g.channel},...candidates.filter(c=>[0,5,11].includes(c.type))]){
-      let msgs=[];
-      for(let i=0;i<8;i++){
-        const page=await get("channels/"+c.id+"/messages?limit=100"+(i?"&before="+msgs.at(-1).id:""));
-        msgs.push(...page);if(page.length<100)break;
+    const {writeGallery,privateImages,photoKey}=await import("../lib/galleryStore.ts");
+    const {copy,isPhoto,validPhoto}=await import("../lib/gallerySync.ts");
+    const channel="1459034686226436140", author="Big Red 🔴", title="Big-red-to-big-purp";
+    const src=await get("channels/"+channel);
+    if(src.guild_id!==g.guild||src.name!==title.toLowerCase()||!g.photos.some(p=>p.author===author))throw Error();
+    const rows=await get("channels/"+channel+"/messages?limit=100");
+    if(rows.length!==53||rows.some(m=>m.channel_id!==channel))throw Error();
+    const files=rows.flatMap(m=>m.attachments.map(a=>({m,a})));
+    const images=files.filter(({a})=>isPhoto(a));
+    console.log("HistoryAudit BigRed source",images.length,JSON.stringify(files.filter(({a})=>!isPhoto(a)).map(({a})=>a.content_type)),images.filter(({a})=>!validPhoto(a,channel)).length);
+    const db=adminDB(),store=await privateImages(db);
+    const incoming=[];
+    const queue=[...images];
+    let failures=0;
+    async function worker(){
+      while(queue.length){
+        const {m,a}=queue.shift();
+        if(!validPhoto(a,channel))continue;
+        const staging={photos:[],auto:true};
+        try{
+          await copy(store,staging,{...m,author:{global_name:author,username:author},content:title},a);
+          const photo=staging.photos[0];
+          if(!photo) throw Error();
+          incoming.push(photo);
+        }catch(e){failures++;console.log("HistoryAudit skipped",a.content_type,a.size,e.name)}
       }
-      const selected=msgs.filter(m=>match(m.content)||m.attachments.some(a=>match(a.filename))||match(m.author.global_name)||match(m.author.username));
-      console.log("HistoryAudit matches",c.id,msgs.length,msgs.flatMap(m=>m.attachments).length,selected.length,JSON.stringify(selected.slice(0,8).map(m=>[m.id,match(m.content),m.attachments.filter(a=>match(a.filename)).length,match(m.author.global_name),g.photos.filter(p=>p.message===m.id).map(p=>[p.author,p.status])])))
     }
+    await Promise.all([worker(),worker(),worker()]);
+    const unique=new Map(incoming.map(p=>[p.id,p]));
+    const {value:current,version}=await readGallery(db);
+    if(current.guild!==g.guild||current.channel!==g.channel)throw Error();
+    const existing=new Set(current.photos.map(p=>p.id));
+    const add=[...unique.values()].filter(p=>!existing.has(p.id));
+    console.log("HistoryAudit BigRed processed",incoming.length,unique.size,add.length,failures,"existing",JSON.stringify(current.photos.filter(p=>unique.has(p.id)).map(p=>[p.author===author,p.status]).slice(0,10)));
+    if(add.length){
+      current.photos.push(...add);
+      if(!await writeGallery(db,version,current))throw Error("Conflict");
+    }
+    const saved=(await readGallery(db)).value;
+    const members=saved.photos.filter(p=>p.author===author&&p.status==="published");
+    const added=members.filter(p=>unique.has(p.id));
+    const paths=added.flatMap(p=>[photoKey(p.id,true),photoKey(p.id)]);
+    let verified=0;
+    for(let i=0;i<paths.length;i+=80){
+      const signed=await store.createSignedUrls(paths.slice(i,i+80),600);
+      verified+=signed.data?.filter(item=>item.signedUrl&&!item.error).length||0;
+    }
+    console.log("HistoryAudit BigRed published",added.length,"total",members.length,"signed",verified);
+
   } catch(e){ console.log("HistoryAudit unavailable",/^(?:Discord \d+|Archive check [a-z0-9 ]+)$/i.test(e.message)?e.message:e.name); }
 }

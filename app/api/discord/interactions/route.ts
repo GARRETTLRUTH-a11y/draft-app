@@ -1,3 +1,5 @@
+import { historyChannel, historyKind, historyForm, type SubmissionData } from "@/lib/historySubmission";
+import { submitHistory } from "@/lib/historyInbox";
 import { discordRuling } from "@/lib/commishPvp";
 import {active,editFilm} from "@/lib/filmStorage";
 import {FilmError,vote as castFilmVote} from "@/lib/filmBallot";
@@ -1056,6 +1058,20 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   }
 
   const control = interaction.data?.custom_id;
+  if (control?.startsWith("history:")) {
+    const kind = historyKind(control);
+    if (!kind || !memberRelease() || interaction.guild_id !== historyChannel.guild ||
+        interaction.channel_id !== historyChannel.id || !snowflake(interaction.id) ||
+        interaction.application_id !== process.env.DISCORD_APPLICATION_ID?.trim() ||
+        !snowflake(discordUserId) || !interaction.member ||
+        !(Math.abs(Date.now() - Number(timestamp) * 1000) < 300000)) {
+      return ephemeral("Use the buttons in #history-submissions on the Genesis server.");
+    }
+    if (interaction.type === 3) return NextResponse.json(historyForm(kind));
+    if (interaction.type !== 5 || !interaction.data) return ephemeral("Open a new history form.");
+    const reply = await submitHistory(admin,discordUserId,interaction.id,kind,interaction.data as SubmissionData);
+    return reply.link ? ephemeralNeedsLink(reply.content) : ephemeral(reply.content);
+  }
   if (memberRelease() && typeof control === "string" && control.startsWith("gko:")) {
     const [, action, revision, origin] = control.split(":");
     const message = interaction.message?.id;

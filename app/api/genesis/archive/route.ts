@@ -20,6 +20,7 @@ import {
   loadDesk,
   saveDesk,
   signPhotos,
+  signOriginals,
   signFiles,
   signFilms,
 } from "@/lib/historyDeskStore";
@@ -143,6 +144,7 @@ async function handle(request: Request, write: boolean) {
     if (actor.owner) view.notices = weekly(room);
     await Promise.allSettled([
       signPhotos(db, view),
+      signOriginals(db, view),
       signFiles(db, view),
       signFilms(db, view),
       signCoachUploads(db, view),

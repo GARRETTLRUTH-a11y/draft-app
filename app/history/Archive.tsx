@@ -261,7 +261,7 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
           <a
             className="ar-photo"
             key={id}
-            href={view.images[id]}
+            href={view.originals?.[id] || view.images[id]}
             target="_blank"
             rel="noreferrer"
           >
@@ -272,7 +272,7 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
               src={view.images[id]}
               alt={item.title + " · image " + (i + 1)}
             />
-            Open full image ↗
+            {view.originals?.[id] ? "Open original image ↗" : "Open full image ↗"}
           </a>
         ) : (
           <p key={id}>Refresh to load the saved graphic.</p>
@@ -294,13 +294,8 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
           </a>
         </details>
       )}
-      {(item.missing || 0) > files.length && (
+      {item.kind === "graveyard" && (item.missing || 0) > files.length && (
         <p>See the original Discord post for the remaining attachment.</p>
-      )}
-      {item.source && item.kind !== "graveyard" && (
-        <a href={item.source} target="_blank" rel="noreferrer">
-          Original Discord post ↗
-        </a>
       )}
     </>
   );
@@ -828,7 +823,7 @@ function Review({
       <summary>
         <span className="ar-eyebrow">
           {sections[r.kind]} ·{" "}
-          {r.target ? "Correction" : r.source ? "Discord" : "New"}
+          {r.target ? "Correction" : r.source ? "Archive" : r.id.startsWith("history-") ? "Discord submission" : "Website submission"}
         </span>
         <strong>{r.title}</strong>
         <small>

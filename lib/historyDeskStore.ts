@@ -136,3 +136,21 @@ export async function signFiles(db: SupabaseClient, view: DeskView) {
     (view.files[message] ??= []).push({ ext, url: item.signedUrl });
   }
 }
+
+export async function signOriginals(db: SupabaseClient, view: DeskView) {
+  // Original uploads exist only for the migrated season and Hall entries.
+  const ids = new Set(view.stories
+    .filter(s => s.kind !== "graveyard" && s.source)
+    .flatMap(s => s.photos ?? [])
+    .filter(id => /^\d{15,21}$/.test(id)));
+  if (!ids.size) return;
+  const { data } = await db.storage.from("genesis-history-originals")
+    .createSignedUrls([...ids].map(id => "images/" + id), 1800);
+  for (const file of data ?? []) {
+    const id = file.path?.match(/^images\/(\d+)$/)?.[1];
+    if (id && ids.has(id) && file.signedUrl) {
+      view.originals ??= {};
+      view.originals[id] = file.signedUrl;
+    }
+  }
+}

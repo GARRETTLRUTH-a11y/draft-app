@@ -59,6 +59,7 @@ export type DeskView = {
   queue: Omit<Proposal, "user">[];
   notices: WeeklyNotice[];
   images: Record<string, string>;
+  originals?: Record<string, string>;
   files?: Record<string, { ext: string; url: string }[]>;
   uploads?: Record<string, string>;
   films?: Record<string, { url: string; poster?: string }>;

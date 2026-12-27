@@ -66,7 +66,7 @@ async function copyPhoto(store, attachment) {
   });
   if (!result.error || String(result.error.statusCode) === "409") return id;
 }
-function content(m, kind) {
+export function content(m, kind) {
   const names = new Map(
     (m.mentions || []).map((u) => [u.id, u.global_name || u.username]),
   );

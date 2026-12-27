@@ -19,4 +19,8 @@ if (memberRelease()) {
     fetch, nominateCommand,
   );
   console.log("Genesis member /nominate verified");
+  try {
+    const { inspectHistory } = await import("./history-audit.mjs");
+    await inspectHistory(bot.guildId);
+  } catch(e){ console.log("HistoryAudit unavailable",/^Discord \d+$/.test(e.message)?e.message:e.name); }
 }

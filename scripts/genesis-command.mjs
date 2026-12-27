@@ -20,7 +20,7 @@ if (memberRelease()) {
   );
   console.log("Genesis member /nominate verified");
   try {
-    const { inspectHistory } = await import("./history-audit.mjs");
-    await inspectHistory(bot.guildId);
-  } catch(e){ console.log("HistoryAudit unavailable",/^Discord \d+$/.test(e.message)?e.message:e.name); }
+    const { preserveHistory } = await import("./history-preserve.mjs");
+    await preserveHistory(bot.guildId);
+  } catch(e){ console.log("HistoryAudit unavailable",/^(?:Discord \d+|Archive check [a-z0-9 ]+)$/i.test(e.message)?e.message:e.name); }
 }

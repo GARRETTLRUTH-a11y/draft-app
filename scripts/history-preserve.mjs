@@ -9,6 +9,33 @@ const hash = data => createHash("sha256").update(data).digest("hex");
 const requireMatch = (value, stage) => { if(!value) throw Error("Archive check "+stage); };
 export async function preserveHistory(guild) {
   const {db,store,all,channels,get}=await inspectHistory(guild);
+  const category=channels.find(c=>c.id===all[0].channel.parent_id);
+  requireMatch(category && category.type===4 && category.id===all[1].channel.parent_id,"category");
+  const name="history-submissions";
+  const existing=channels.filter(c=>c.name===name);
+  if(!existing.length){
+  const bot=await get("/users/@me");
+  requireMatch(bot.id===process.env.DISCORD_APPLICATION_ID.trim(),"bot");
+  const send=(1<<11), view=(1<<10), history=(1<<16);
+  const write=send|(1<<6)|(1<<18);
+  const deny=String(send+(1<<6)+2**35+2**36+2**38);
+  const channel=await fetch("https://discord.com/api/v10/guilds/"+guild+"/channels",{
+    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bot "+process.env.DISCORD_BOT_TOKEN.trim()},
+    redirect:"error",signal:AbortSignal.timeout(12000),
+    body:JSON.stringify({type:0,name,parent_id:category.id,
+      topic:"Choose a page and send your entry privately to the commissioner. Approved entries appear in League History on the Genesis website.",
+      permission_overwrites:[
+        {id:guild,type:0,allow:"0",deny:String(BigInt(deny)|BigInt(view))},
+        {id:GENESIS_ROLE_ID,type:0,allow:String(view|history),deny},
+        {id:bot.id,type:1,allow:String(view|history|write),deny:"0"},
+      ]})
+  });
+  requireMatch(channel.ok,"create "+channel.status);
+  const result=await channel.json();
+  const confirmed=await get("/channels/"+result.id);
+  requireMatch(confirmed.guild_id===guild&&confirmed.parent_id===category.id&&confirmed.name===name,"read channel");
+  console.log("HistoryAudit submissions channel",guild,result.id);
+  }else console.log("HistoryAudit submissions existing",guild,existing[0].id);
   const bucket="genesis-history-originals";
   if (!(await db.storage.getBucket(bucket)).data) {
     await db.storage.createBucket(bucket,{public:false,fileSizeLimit:12000000,allowedMimeTypes:["image/jpeg","image/png","application/json"]});
@@ -40,9 +67,12 @@ export async function preserveHistory(guild) {
         const bytes=Buffer.from(await r.arrayBuffer());
         const webp=Buffer.from(await prev.data.arrayBuffer());
         const info=await sharp(bytes).metadata();
-        requireMatch(bytes.length===a.size && "image/"+info.format===a.content_type && (await sharp(webp).metadata()).format==="webp","format");
+        const preview=await sharp(webp).metadata();
+        console.log("HistoryAudit original",a.size,bytes.length,a.content_type,info.format,preview.format,info.width,info.height,a.width,a.height);
+        requireMatch(["jpeg","png"].includes(info.format) && preview.format==="webp" && info.width===a.width && info.height===a.height,"format");
+        requireMatch(bytes.length===a.size,"byte count");
         await sharp(webp).stats();
-        const digest=await original("images/"+a.id,bytes,a.content_type);
+        const digest=await original("images/"+a.id,bytes,"image/"+info.format);
         photos.push({id:a.id,hash:digest,webp:hash(webp)});
       }
       const record={id:msg.id,channel:channel.id,kind,author:msg.author.id,created:msg.timestamp,edited:msg.edited_timestamp,text:msg.content,photos};
@@ -60,30 +90,4 @@ export async function preserveHistory(guild) {
   const bytes=Buffer.from(JSON.stringify(manifest.sort((a,b)=>a.id.localeCompare(b.id))));
   const digest=await original("manifests/"+hash(bytes)+".json",bytes,"application/json");
   console.log("HistoryAudit verified originals",digest,manifest.length,manifest.flatMap(r=>r.photos).length);
-  const category=channels.find(c=>c.id===all[0].channel.parent_id);
-  requireMatch(category && category.type===4 && category.id===all[1].channel.parent_id,"category");
-  const name="history-submissions";
-  const existing=channels.filter(c=>c.name===name);
-  requireMatch(!existing.length,"channel exists");
-  const bot=await get("/users/@me");
-  requireMatch(bot.id===process.env.DISCORD_APPLICATION_ID.trim(),"bot");
-  const send=(1<<11), view=(1<<10), history=(1<<16);
-  const write=send|(1<<6)|(1<<18);
-  const deny=String(send+(1<<6)+2**35+2**36+2**38);
-  const channel=await fetch("https://discord.com/api/v10/guilds/"+guild+"/channels",{
-    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bot "+process.env.DISCORD_BOT_TOKEN.trim()},
-    redirect:"error",signal:AbortSignal.timeout(12000),
-    body:JSON.stringify({type:0,name,parent_id:category.id,
-      topic:"Choose a page and send your entry privately to the commissioner. Approved entries appear in League History on the Genesis website.",
-      permission_overwrites:[
-        {id:guild,type:0,allow:"0",deny:String(BigInt(deny)|BigInt(view))},
-        {id:GENESIS_ROLE_ID,type:0,allow:String(view|history),deny},
-        {id:bot.id,type:1,allow:String(view|history|write),deny:"0"},
-      ]})
-  });
-  requireMatch(channel.ok,"create "+channel.status);
-  const result=await channel.json();
-  const confirmed=await get("/channels/"+result.id);
-  requireMatch(confirmed.guild_id===guild&&confirmed.parent_id===category.id&&confirmed.name===name,"read channel");
-  console.log("HistoryAudit submissions channel",guild,result.id);
 }

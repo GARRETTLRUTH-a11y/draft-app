@@ -411,6 +411,8 @@ async function dispatch(
           ? e.message
           : "Delivery needs a retry. Verify the bot and private video storage.";
     });
+    // A failed result must not hold up the next approved vote.
+    return true;
   } finally {
     await editFilm((s) => {
       delete s.lease;

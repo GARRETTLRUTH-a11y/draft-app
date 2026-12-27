@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { seasonArchive } from "@/lib/seasonArchive";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabaseClient";
@@ -402,7 +403,9 @@ function SeasonText({ item }: { item: Story }) {
         const pair = line.match(/^(?:- )?([^:]{2,44}):\s+(.+)$/);
         if (
           pair &&
-          /^(?:(?:acc|sec|big ?1[02]|pac[ -]?12(?: .*)?|american|mountain west)(?: champs)?|(?:passing|rushing|receiving|reviving)(?: yards & TDs)?|sacks|ints|interceptions|tackles(?:\(by a user player\))?|heisman winner|hesiman winner|key stat|national championship MVP|(?:winning|losing) user)$/i.test(pair[1])
+          /^(?:(?:acc|sec|big ?1[02]|pac[ -]?12(?: .*)?|american|mountain west)(?: champs)?|(?:passing|rushing|receiving|reviving)(?: yards & TDs)?|sacks|ints|interceptions|tackles(?:\(by a user player\))?|heisman winner|hesiman winner|key stat|national championship MVP|(?:winning|losing) user)$/i.test(
+            pair[1],
+          )
         ) {
           const label = pair[1].replace(/ champs$/i, "");
           return (
@@ -545,7 +548,11 @@ function Inputs({
           required
           maxLength={limits.title}
           placeholder={
-            season ? "Season 4 recap" : grave ? "Coach name" : "Name · School"
+            season
+              ? "CFB 27 - Season 4"
+              : grave
+                ? "Coach name"
+                : "Name · School"
           }
           value={fields.title}
           onChange={(e) => set({ ...fields, title: e.target.value })}
@@ -762,7 +769,7 @@ export function ArchivePage({
     view = desk.result;
   const [q, search] = useState(""),
     [draft, set] = useState<Draft>(),
-    [old, sort] = useState(kind === "hall");
+    [old, sort] = useState(kind !== "graveyard");
   const form = useRef<HTMLDivElement>(null);
   const season = kind === "season";
   const grave = kind === "graveyard";
@@ -770,7 +777,7 @@ export function ArchivePage({
   const stories = (view?.stories || [])
     .filter((s) => s.kind === kind)
     .sort((a, b) => (old ? 1 : -1) * sortDate(a).localeCompare(sortDate(b)));
-  const list = stories.filter((s) =>
+  const matches = (s: Story) =>
     [
       s.year,
       s.title,
@@ -784,14 +791,57 @@ export function ArchivePage({
     ]
       .join(" ")
       .toLowerCase()
-      .includes(q.trim().toLowerCase()),
+      .includes(q.trim().toLowerCase());
+  const list = stories.filter(matches);
+  const archive =
+    season && view
+      ? seasonArchive(
+          [...stories].sort((a, b) => a.created.localeCompare(b.created)),
+          history?.season ?? 2029,
+        )
+      : [];
+  const visibleSeasons = archive.filter(
+    (g) =>
+      [g.title, g.year, g.final]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()) || g.items.some(matches),
   );
+  if (!old) visibleSeasons.reverse();
+  function actions(s: Story) {
+    if (!view) return null;
+    return (
+      <div className="ar-row">
+        <button onClick={() => start(s, s)}>Suggest an update</button>
+        {view.owner && (
+          <button
+            disabled={desk.saving}
+            onClick={() => {
+              if (
+                confirm(
+                  "Remove this entry from member view? Its history will be retained.",
+                )
+              )
+                void desk.save(
+                  { action: "archive", id: s.id },
+                  "Removed from member view.",
+                );
+            }}
+          >
+            Unpublish
+          </button>
+        )}
+      </div>
+    );
+  }
   const mine =
     view?.queue.filter((r) => r.kind === kind && !r.source && !view.owner) ||
     [];
-  function start(s?: Story, target?: Story) {
+  function start(s?: Story, target?: Story, preset = blank) {
     set(
-      s ? { ...values(s), target: target?.id, base: target?.published } : blank,
+      s
+        ? { ...values(s), target: target?.id, base: target?.published }
+        : preset,
     );
     requestAnimationFrame(() =>
       form.current?.scrollIntoView({ block: "start" }),
@@ -810,10 +860,19 @@ export function ArchivePage({
           {season ? "Season " : grave ? "Coach " : "CFB "}
           <em>{season ? "Summary" : grave ? "Graveyard" : "Hall of Fame"}</em>
         </h1>
+        {!grave && (
+          <div className="ar-manager" data-verbatim="">
+            Managed by{" "}
+            <strong>{season ? "Teddy (@TeddysDad)" : "@Jimmy"}</strong>
+          </div>
+        )}
         <div className="ar-row">
           <span>
-            {stories.length} published{" "}
-            {stories.length === 1 ? "entry" : "entries"}
+            {season
+              ? archive.length + " seasons"
+              : stories.length +
+                " published " +
+                (stories.length === 1 ? "entry" : "entries")}
           </span>
           {view && (
             <button className="ar-gold" onClick={() => start()}>
@@ -942,7 +1001,7 @@ export function ArchivePage({
               {old ? "Oldest first ↑" : "Newest first ↓"}
             </button>
           </div>
-          {!list.length && (
+          {!(season ? visibleSeasons : list).length && (
             <p>
               {q
                 ? "No matching entries."
@@ -971,55 +1030,106 @@ export function ArchivePage({
               ))}
             </nav>
           )}
-          {list.map((s) => (
-            <article
-              className="ar-panel ar-entry ar-anchor"
-              id={"entry-" + s.id}
-              tabIndex={-1}
-              key={s.id}
-            >
-              <div className="ar-eyebrow">
-                {s.year || sections[s.kind]} · {grave ? "Recorded " : ""}
-                {date(s.created)}
-              </div>
-              <h2
-                className={s.title === hallQuote ? "hall-quote" : undefined}
-                data-verbatim={
-                  grave || season || kind === "hall" ? "" : undefined
-                }
-              >
-                {season ? recap(s).title : s.title}
-                {s.handle && <small> @{s.handle}</small>}
-              </h2>
-              <p>
-                {grave ? "Submitted by " : season ? "By " : ""}
-                {s.author}
-                {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
-              </p>
-              <Content item={s} view={view} />
-              <div className="ar-row">
-                <button onClick={() => start(s, s)}>Suggest an update</button>
-                {view.owner && (
-                  <button
-                    disabled={desk.saving}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Remove this entry from member view? Its history will be retained.",
-                        )
-                      )
-                        void desk.save(
-                          { action: "archive", id: s.id },
-                          "Removed from member view.",
-                        );
-                    }}
+          {season
+            ? visibleSeasons.map((g) => (
+                <article
+                  key={g.items[0]?.id || g.title}
+                  className="ar-panel ar-entry ar-anchor"
+                  id={
+                    "entry-" + (g.items[0]?.id || g.title.replaceAll(" ", "-"))
+                  }
+                >
+                  <div className="ar-eyebrow">
+                    {g.year}
+                    {g.active ? " · In progress" : ""}
+                  </div>
+                  <h2 data-verbatim="">{g.title}</h2>
+                  {g.final && (
+                    <div className="season-winner">
+                      <small>National championship</small>
+                      <strong data-verbatim="">{g.final}</strong>
+                    </div>
+                  )}
+                  {g.items.map((s, i) => {
+                    const note = s.id === "discord-1455989531038978305";
+                    const body = (
+                      <>
+                        <p data-verbatim="">
+                          By {s.author} · {date(s.created)}
+                          {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
+                        </p>
+                        <Content item={s} view={view} />
+                        {actions(s)}
+                      </>
+                    );
+                    return (
+                      <div
+                        key={s.id}
+                        id={i ? "entry-" + s.id : undefined}
+                        className="season-part"
+                      >
+                        {note ? (
+                          <details>
+                            <summary>League note from {s.author}</summary>
+                            {body}
+                          </details>
+                        ) : (
+                          <>
+                            {s.id === "discord-1472758879237705790" && (
+                              <h3>Season overview</h3>
+                            )}
+                            {body}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {!g.items.length && (
+                    <div className="ar-row">
+                      <button
+                        onClick={() =>
+                          start(undefined, undefined, {
+                            title: g.title,
+                            year: g.year,
+                            body: "",
+                          })
+                        }
+                      >
+                        Submit recap
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))
+            : list.map((s) => (
+                <article
+                  className="ar-panel ar-entry ar-anchor"
+                  id={"entry-" + s.id}
+                  tabIndex={-1}
+                  key={s.id}
+                >
+                  <div className="ar-eyebrow">
+                    {s.year || sections[s.kind]} · {grave ? "Recorded " : ""}
+                    {date(s.created)}
+                  </div>
+                  <h2
+                    className={s.title === hallQuote ? "hall-quote" : undefined}
+                    data-verbatim={
+                      grave || season || kind === "hall" ? "" : undefined
+                    }
                   >
-                    Unpublish
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                    {s.title}
+                    {s.handle && <small> @{s.handle}</small>}
+                  </h2>
+                  <p>
+                    {grave ? "Submitted by " : season ? "By " : ""}
+                    {s.author}
+                    {s.updatedBy ? " · Updated by " + s.updatedBy : ""}
+                  </p>
+                  <Content item={s} view={view} />
+                  {actions(s)}
+                </article>
+              ))}
         </>
       )}
       {season && !desk.login && (

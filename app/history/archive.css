@@ -430,3 +430,8 @@
   .season-stat { grid-template-columns: 1fr; gap: 0; }
   .season-stat > strong { font-size: .88em; }
 }
+
+.ar .ar-manager { margin: 6px 0 18px; color: #d5d4db; font-size: 16px; }
+.ar .ar-manager strong { color: var(--gold); font-weight: 750; }
+.season-part + .season-part { margin-top: 24px; padding-top: 18px; border-top: 1px solid #ffffff25; }
+.season-part summary { cursor: pointer; color: #ccc9df; }

@@ -19,6 +19,7 @@ import {
   type Kind,
   type Proposal,
 } from "@/lib/historyDesk";
+import { hallQuote, hallNames } from "@/lib/hallChampions";
 import "./archive.css";
 
 const date = (v: string) =>
@@ -126,6 +127,50 @@ function Body({ text }: { text: string }) {
           v
         ),
       )}
+    </div>
+  );
+}
+
+const hallMentions = new RegExp("(" + hallNames.join("|") + ")", "g");
+function HallText({ text }: { text: string }) {
+  return (
+    <div className="hall-copy">
+      {text.split("\n").map((raw, i) => {
+        const line = raw.trim().replace(/\*\*/g, "");
+        if (!line) return null;
+        if (
+          /^(Former Champions|Teams with Championships|NCAA 2[67]):?$/i.test(
+            line,
+          )
+        )
+          return (
+            <h3 data-verbatim="" key={i}>
+              {line}
+            </h3>
+          );
+        if (/^>|^\*/.test(line))
+          return (
+            <blockquote key={i}>
+              {line.replace(/^>+\s*/, "").replace(/^\*|\*$/g, "")}
+            </blockquote>
+          );
+        return (
+          <div
+            className={/^(?:@|CPU)/.test(line) ? "hall-name" : "hall-result"}
+            key={i}
+          >
+            {line.split(hallMentions).map((part, j) =>
+              j % 2 ? (
+                <span className="hall-mention" key={j}>
+                  {part}
+                </span>
+              ) : (
+                part
+              ),
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -253,6 +298,10 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
       )}
       {item.kind === "graveyard" ? (
         <CoachStory item={item} view={view} />
+      ) : item.kind === "hall" &&
+        item.source &&
+        (item.title === hallQuote || item.title === "Championship History") ? (
+        <HallText text={item.body} />
       ) : (
         <Body text={item.body} />
       )}
@@ -272,7 +321,9 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
               src={view.images[id]}
               alt={item.title + " · image " + (i + 1)}
             />
-            {view.originals?.[id] ? "Open full-resolution image ↗" : "Open full image ↗"}
+            {view.originals?.[id]
+              ? "Open full-resolution image ↗"
+              : "Open full image ↗"}
           </a>
         ) : (
           <p key={id}>Refresh to load the saved graphic.</p>
@@ -549,7 +600,7 @@ export function ArchivePage({
     view = desk.result;
   const [q, search] = useState(""),
     [draft, set] = useState<Draft>(),
-    [old, sort] = useState(false);
+    [old, sort] = useState(kind === "hall");
   const form = useRef<HTMLDivElement>(null);
   const season = kind === "season";
   const grave = kind === "graveyard";
@@ -587,7 +638,11 @@ export function ArchivePage({
     <div className={"ar " + kind}>
       <section className="hb-hero">
         <div className="gh-kicker">Genesis Dynasty · League history</div>
-        {!season&&!grave&&<a className="gh-btn" href="/film-vault?view=Champions">Play of the Year Champions →</a>}
+        {!season && !grave && (
+          <a className="gh-btn" href="/film-vault?view=Champions">
+            Play of the Year Champions →
+          </a>
+        )}
         <h1>
           {season ? "Season " : grave ? "Coach " : "CFB "}
           <em>{season ? "Summary" : grave ? "Graveyard" : "Hall of Fame"}</em>
@@ -764,7 +819,10 @@ export function ArchivePage({
                 {s.year || sections[s.kind]} · {grave ? "Recorded " : ""}
                 {date(s.created)}
               </div>
-              <h2 data-verbatim={grave ? "" : undefined}>
+              <h2
+                className={s.title === hallQuote ? "hall-quote" : undefined}
+                data-verbatim={grave || kind === "hall" ? "" : undefined}
+              >
                 {s.title}
                 {s.handle && <small> @{s.handle}</small>}
               </h2>
@@ -823,7 +881,13 @@ function Review({
       <summary>
         <span className="ar-eyebrow">
           {sections[r.kind]} ·{" "}
-          {r.target ? "Correction" : r.source ? "Archive" : r.id.startsWith("history-") ? "Discord submission" : "Website submission"}
+          {r.target
+            ? "Correction"
+            : r.source
+              ? "Archive"
+              : r.id.startsWith("history-")
+                ? "Discord submission"
+                : "Website submission"}
         </span>
         <strong>{r.title}</strong>
         <small>

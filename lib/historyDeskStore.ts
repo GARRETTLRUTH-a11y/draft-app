@@ -1,3 +1,4 @@
+import { restoreChampions } from "./hallChampions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Changed, type Desk, type Story, type DeskView } from "./historyDesk";
 const bucket = "genesis-history-library";
@@ -43,6 +44,7 @@ export async function loadDesk(db: SupabaseClient): Promise<Desk> {
       }
     }
   }
+  for (const row of [...d.published, ...d.requests]) restoreChampions(row);
   return d;
 }
 export async function saveDesk(db: SupabaseClient, d: Desk) {

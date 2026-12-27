@@ -351,3 +351,41 @@
   margin-top: 8px;
   font-size: 14px;
 }
+
+.ar .ar-entry h2.hall-quote {
+  font: 800 clamp(23px, 3.25vw, 40px)/1.24 var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+  color: #faf8ff;
+  max-width: 44ch;
+}
+.hall-copy {
+  max-width: 86ch;
+  font-size: clamp(15px, 1.45vw, 18px);
+  line-height: 1.6;
+  margin-bottom: 24px;
+  color: #e6e4f5;
+}
+.ar .hall-copy h3 {
+  font: 800 1.12em/1.35 var(--font-geist-sans), Arial, sans-serif;
+  margin: 1.4em 0 .55em;
+  color: #faf8ff;
+}
+.hall-copy .hall-mention {
+  border-radius: 5px;
+  padding: .06em .2em;
+  background: #9288ff26;
+  color: #bbb9ff;
+  font-weight: 650;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.hall-copy blockquote {
+  margin: .45em 0 1.5em;
+  padding-left: .9em;
+  border-left: 4px solid #716c91;
+  color: #c2bfd5;
+  font-style: italic;
+}
+.hall-result { padding-block: 3px; }
+.hall-name { font-size: 1.06em; font-weight: 600; }

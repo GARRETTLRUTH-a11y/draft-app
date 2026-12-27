@@ -85,7 +85,7 @@ export function content(m, kind) {
     .join("\n\n")
     .replace(/<a?:(\w+):\d+>/g, ":$1:")
     .replace(/<@!?(\d+)>/g, (_, id) =>
-      kind === "graveyard" && names.get(id) ? "@" + names.get(id) : "@coach",
+      (kind === "graveyard" || kind === "hall") && names.get(id) ? "@" + names.get(id) : "@coach",
     )
     .trim();
 }

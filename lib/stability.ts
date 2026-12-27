@@ -26,6 +26,7 @@ function power(name: string) {
 export function stability(
   grades: SchoolGradesResponse | null,
   standings: StandingsResponse | null,
+  previous: SchoolGradesResponse | null = null,
 ) {
   if (
     !grades ||
@@ -39,21 +40,33 @@ export function stability(
     (g) => g.grade.toLowerCase() === "coach stability",
   )?.rows;
   if (
-    !rows?.length ||
+    !rows?.length || rows.length !== schools.size ||
     new Set(rows.map((r) => r.team_key)).size !== schools.size ||
     rows.some((r) => r.team_key == null || !schools.has(r.team_key))
   )
     return null;
+  const old = previous?.data.find(g => g.grade.toLowerCase() === "coach stability")?.rows;
+  const ranks = new Map<number, number>();
+  if (grades.period.id === standings.period.id && previous &&
+      previous.period.id !== grades.period.id && previous.period.season === grades.period.season &&
+      previous.league_id === grades.league_id && old?.length === rows.length &&
+      new Set(old.map(r => r.team_key)).size === rows.length) {
+    for (const r of old)
+      if (r.team_key != null && Number.isInteger(r.rank) && r.rank > 0 &&
+          r.rank <= old.length && /^[A-F][+-]?$/.test(r.letter)) ranks.set(r.team_key, r.rank);
+  }
   const eligible = rows.flatMap((r) => {
     const school = schools.get(r.team_key!)!;
     if (
       !Number.isInteger(r.rank) ||
-      r.rank < 1 ||
+      r.rank < 1 || r.rank > rows.length ||
       !/^[A-F][+-]?$/.test(r.letter)
     )
       return [];
+    const before = ranks.get(school.team_key);
     return [
       {
+        change: before == null ? null : before - r.rank,
         name: school.name,
         conference: power(school.conference),
         rank: r.rank,
@@ -63,15 +76,15 @@ export function stability(
   });
   if (
     !eligible.length ||
-    conferences.some((c) => !eligible.some((r) => r.conference === c))
+    conferences.some((c) => !standings.data.some((r) => power(r.conference) === c))
   )
     return null;
   const teams = eligible
-    .filter((r) => r.conference && r.rank > (eligible.length + 1) / 2)
+    .filter((r) => r.conference && r.rank > (rows.length + 1) / 2)
     .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
   return {
     teams,
-    total: eligible.length,
+    total: rows.length,
     prior: grades.period.id !== standings.period.id,
   };
 }
@@ -88,7 +101,9 @@ export function watchText(
     teams.length +
     " schools\nGrade and national rank out of " +
     total +
-    " · Lowest stability first in each conference." +
+    (teams.some(t => t.change != null)
+      ? " · Weekly rank change: ↑ improved, ↓ fell, = unchanged, — unavailable."
+      : " · Weekly change unavailable.") +
     (prior ? " Latest available grades from a prior period." : "");
   const groups = conferences.map((c) => {
     const list = teams.filter((t) => t.conference === c);
@@ -99,17 +114,25 @@ export function watchText(
       list.length +
       "\n" +
       (list
-        .map((t) => tag(t.name) + " · **" + t.letter + "** · #" + t.rank)
+        .map((t) => {
+          const d = t.change;
+          const move = d == null ? "—" : d > 0 ? "↑" + d : d < 0 ? "↓" + -d : "=";
+          return tag(t.name) + " · **" + t.letter + "** · #" + t.rank + " " + move;
+        })
         .join("\n") || "None")
     );
   });
   return [header, ...groups].join("\n\n");
 }
-export function insertWatch(original: string[], body: string) {
+export function insertWatch(original: string[], body: string, refresh = false) {
   const posts = original.map(stripIndex);
   const i = posts.length - 1;
+  if (!checkEdition(posts)) return null;
+  const footer = "\n\n" + endLine + "\n## 🔗 League Links";
+  const split = posts[i].indexOf(footer);
+  if (refresh && posts[i].startsWith(endLine + "\n" + watchTitle + "\n\n") && split > 0)
+    posts[i] = posts[i].slice(split + 2);
   if (
-    !checkEdition(posts) ||
     posts.some((p) => p.includes(watchTitle)) ||
     !posts[i].startsWith(endLine + "\n## 🔗 League Links")
   )

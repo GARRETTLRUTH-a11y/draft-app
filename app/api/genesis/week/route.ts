@@ -1,3 +1,4 @@
+import {readStability} from "@/lib/readStability";
 import {stability} from "@/lib/stability";
 import { marks } from "@/lib/weekMarks";
 import {deliverFilm} from "@/lib/filmDiscord";
@@ -129,7 +130,7 @@ async function prepare(
           .then((raw) => buildCenter(raw, room, league))
           .catch(() => null)
       : null,
-    save && input.purpose!=="lines" && input.options?.coverage!==false ? source.api.listSchoolGrades().catch(()=>null) : null,
+    save && input.purpose!=="lines" && input.options?.coverage!==false ? readStability(source) : null,
   ]);
   const week = weekNumber(snap.league.data.season_text, room.seasonYear);
   if (week === null)
@@ -179,7 +180,7 @@ async function prepare(
         ).catch(() => null)
       : undefined;
   const plan = prepareWeek({
-    stability:save?stability(grades,snap.standings):undefined,
+    stability:save?stability(grades?.[0]??null,snap.standings,grades?.[1]):undefined,
     icons:routes?.weekly?await marks(room).catch(()=>({})): {},
     weeklyChannel: routes?.weekly ?? null,
     film: save && input.purpose!=="lines" ? (stage>room.currentWeek ? "" : await filmSummary(room.seasonYear,stage-1).catch(()=>"")) : "",

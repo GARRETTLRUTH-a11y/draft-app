@@ -1,3 +1,4 @@
+import {weeklyStability,previousStability} from "./readStability";
 import { graphic } from "./weekArt";
 import { checkBot } from "./launchRoster";
 import { weekChannels } from "./discordWeekChannels";
@@ -275,7 +276,7 @@ export async function replaceWeekly(room: SeasonData, revision?: string) {
     edition.card,
     tags?.mention ?? ((s) => s),
     await marks(room).catch(() => ({})),
-    "", stability(await source.api.listSchoolGrades().catch(()=>null),snap.standings),
+    "", await weeklyStability(source,snap.standings),
   );
   const parts = issue.posts;
   if (
@@ -544,7 +545,7 @@ export async function completeWeekly(room:SeasonData, revision?:string){
     edition.card,
     tags?.mention ?? ((s) => s),
     await marks(room).catch(() => ({})),
-    "", stability(await source.api.listSchoolGrades().catch(()=>null),snap.standings),
+    "", await weeklyStability(source,snap.standings),
   );
 
  const app=process.env.DISCORD_APPLICATION_ID!.trim();
@@ -586,17 +587,17 @@ export async function addStability(room:SeasonData,revision?:string){
  const [snap,grades,live]=await Promise.all([snapshotFrom(source,true),source.api.listSchoolGrades(),recent()]);
  const season=room.seasonYear,week=room.currentWeek-1,app=process.env.DISCORD_APPLICATION_ID!.trim();
  if(weekNumber(snap.league.data.season_text,season)!==week||snap.standings?.period.season!==season||snap.standings.league_id!==league)throw new ReviewError("Refresh the current Dynasty week.");
- const data=stability(grades,snap.standings);
+ const data=stability(grades,snap.standings,await previousStability(source,grades).catch(()=>null));
  if(!data)throw new ReviewError("Check Coach Stability coverage. Grades "+grades.data.find(g=>/coach stability/i.test(g.grade))?.rows.length+", standings "+snap.standings.data.length+", conferences "+[...new Set(snap.standings.data.map(s=>s.conference))].join(", "));
  const old=editionPosts(live.map(m=>({...m,reactions:[],edited_timestamp:null,pinned:false,thread:undefined})),app,weekly,season,week);
  if(!old.length||old.some(p=>live.find(m=>m.id===p.id)?.attachments?.length))throw new ReviewError("Check the current published edition.");
  const tags=roleFormatter?.(room);
  const original=old.map(m=>m.content);
  let body=watchText(data,tags?.mention);
- let posts=insertWatch(original,body);
+ let posts=insertWatch(original,body,true);
  if(!posts){
    body=watchText(data).replaceAll("**","").replaceAll(" · #"," #");
-   posts=insertWatch(original,body);
+   posts=insertWatch(original,body,true);
  }
  if(!posts)throw new ReviewError("Check the footer length or an existing Coach Stability section. "+body.length+" characters.");
  const ids=old.map(m=>m.id);

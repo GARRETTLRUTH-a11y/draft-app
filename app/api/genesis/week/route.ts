@@ -1,4 +1,5 @@
 import { marks } from "@/lib/weekMarks";
+import {deliverFilm} from "@/lib/filmDiscord";
 import {filmSummary} from "@/lib/filmStorage";
 import { inspectWeekly,replaceWeekly,restyleWeekly } from "@/lib/weeklyRepost";
 import { sweepReady } from "@/lib/readyNotice";
@@ -178,7 +179,7 @@ async function prepare(
   const plan = prepareWeek({
     icons:routes?.weekly?await marks(room).catch(()=>({})): {},
     weeklyChannel: routes?.weekly ?? null,
-    film: save && input.purpose!=="lines" ? await filmSummary(room.seasonYear,stage-1).catch(()=>"") : "",
+    film: save && input.purpose!=="lines" ? (stage>room.currentWeek ? "" : await filmSummary(room.seasonYear,stage-1).catch(()=>"")) : "",
     stats,
     purpose: input.purpose,
     room,
@@ -230,7 +231,18 @@ async function prepare(
     }
   } else if (save && !state) {
     try {
-      const trigger = await publishWeek(plan, input.revision, save);
+      let committed=false;
+      const last=plan.data.year+"/"+plan.stage+"/weekly-preview/"+(plan.posts.length-1);
+      const receipt=plan.data.year+"/"+plan.stage+"/film-preview";
+      const trigger = await publishWeek(plan, input.revision, async next=>{
+        const moved=plan.data.move && next.currentWeek===room.currentWeek+1;
+        const include=moved && plan.posts.length>0 && next.weekDeliveries?.[last]==="posted";
+        await save(include ? {...next,weekDeliveries:{...next.weekDeliveries,[receipt]:"posted"}} : next);
+        if(moved && !committed){
+          committed=true;
+          after(async()=>{await deliverFilm().catch(()=>console.warn("Film advance queued for retry"))});
+        }
+      });
       if (plan.data.check.include)
         after(async () => {
           await sweepReady(adminDB(), plan.target, snap, league);

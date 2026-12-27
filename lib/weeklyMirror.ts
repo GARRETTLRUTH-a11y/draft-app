@@ -6,6 +6,7 @@ import { leagueServer } from "./leagueGuild";
 import { readDiscord } from "./pvpStream";
 import { roleSchool, type Role } from "./teamRoles";
 export type PublishedWeek = {
+  season?: number; week?: number;
   url: string;
   parts: { text: string; image?: string }[];
   schools: Record<string, { name: string; color: string }>;
@@ -63,6 +64,7 @@ export function publishedWeek(
     return { text, image };
   });
   return {
+    season,week,
     url:
       "https://discord.com/channels/" +
       guild +

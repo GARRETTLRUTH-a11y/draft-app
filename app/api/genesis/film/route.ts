@@ -98,7 +98,7 @@ async function serve(request: Request) {
     const { op, id } = input;
     if (op === "vote") {
       const c = await editFilm((s) =>
-        vote(s, input.ballot, id, voter, Date.now()),
+        vote(s, input.ballot, id, voter, Date.now(),undefined,room),
       );
       return json({ message: "Vote saved for " + c.team + "." });
     }

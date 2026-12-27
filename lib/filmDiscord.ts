@@ -1,3 +1,4 @@
+import { weekChannels } from "./discordWeekChannels";
 import { readyForDelivery } from "./filmWindow";
 import { leagueServer } from "./leagueGuild";
 import { gameDayChat } from "./galleryDaily";
@@ -5,6 +6,8 @@ import { weeklyRelease } from "./genesisRelease";
 import { leagueOrigin } from "./leagueShare";
 import { clipBytes, editFilm, filmRoom, hashFilm, ledger } from "./filmStorage";
 import {
+  advancedPast,
+  closeOnAdvance,
   type Ballot,
   type Clip,
   type Vault,
@@ -104,7 +107,14 @@ async function routes(create: boolean) {
       "Check the new channel.",
     );
   }
-  return { target: target?.id, day: day.id };
+  return {
+    target: target?.id,
+    day: day.id,
+    weekly: weekChannels(
+      guild,
+      channels.map((c) => ({ ...c, guild_id: c.guild_id ?? guild })),
+    ).weekly,
+  };
 }
 export async function channelStatus(create = false) {
   const r = await routes(create);
@@ -184,20 +194,55 @@ function eligible(s: Vault, b: Ballot) {
 }
 export async function deliverFilm() {
   if (!weeklyRelease()) return;
+  const room = await filmRoom();
+  const { state: first } = await ledger();
+  if (first.ballots.some((b) => advancedPast(b, room)))
+    await editFilm((s) => closeOnAdvance(s, room, Date.now()));
+  // The result, new poll and weekly video are independent retryable deliveries.
+  const attempted = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    try {
+      if (!(await dispatch(room, attempted))) break;
+    } catch (e) {
+      if (!attempted.size) throw e;
+      console.warn("Film delivery pending retry");
+    }
+  }
+}
+async function dispatch(
+  room: Awaited<ReturnType<typeof filmRoom>> & {
+    weekDeliveries?: Record<string, string>;
+  },
+  attempted: Set<string>,
+) {
   const now = Date.now(),
     { state } = await ledger();
+  const preview = (b: Ballot) =>
+    !!(
+      b.advancedAt &&
+      b.announced &&
+      b.winner &&
+      !b.previewSent &&
+      room.weekDeliveries?.[b.season + "/" + (b.week + 3) + "/film-preview"] ===
+        "posted"
+    );
+  const task = (b: Ballot) => b.id + (preview(b) ? "/preview" : "/ballot");
   if ((state.lease ?? 0) > now) return;
   const due = state.ballots.filter(
     (b) =>
       eligible(state, b) &&
-      !b.announced &&
+      !attempted.has(task(b)) &&
+      (!b.announced || preview(b)) &&
       status(b, now) !== "Open" &&
       !(status(b, now) === "Closed" && scores(b)[0].n === scores(b)[1].n),
   );
   if (!due.length) return;
-  const room = await filmRoom();
-  const b = due.find((t) => readyForDelivery(t, room));
+  const b =
+    due.find((t) => !!t.opened && !t.announced) ??
+    due.find((t) => !t.announced && readyForDelivery(t, room)) ??
+    due.find(preview);
   if (!b) return;
+  attempted.add(task(b));
   await editFilm((s) => {
     requireFilm((s.lease ?? 0) <= Date.now(), "A delivery is already running.");
     s.lease = Date.now() + 150000;
@@ -209,18 +254,18 @@ export async function deliverFilm() {
       !current ||
       !eligible(before, current) ||
       !readyForDelivery(current, room) ||
-      current.announced ||
+      (current.announced && !preview(current)) ||
       status(current, Date.now()) === "Open"
     )
       return;
-    const { target, day } = await routes(true);
+    const { target, day, weekly } = await routes(true);
     requireFilm(
       target && (!current.channel || current.channel === target),
       "Verify the original voting channel.",
     );
     const title = stage(current) + " · " + current.season;
-    const clips = current.ids.map(
-      (id) => before.clips.find((c) => c.id === id)!,
+    const clips = current.ids.map((id) =>
+      before.clips.find((c) => c.id === id)!,
     );
     const apply = async (fn: (item: Ballot) => void) =>
       editFilm((s) => fn(s.ballots.find((x) => x.id === b.id)!));
@@ -236,7 +281,35 @@ export async function deliverFilm() {
         .filter(Boolean)
         .map(clean)
         .join(" · ");
-    if (!current.opened) {
+    if (preview(current)) {
+      requireFilm(
+        weekly &&
+          weekly !== day &&
+          weekly !== target &&
+          weekly !== process.env.DISCORD_CHANNEL_ID?.trim(),
+        "Check #weekly-preview before sending the winning play.",
+      );
+      const win = clips.find((c) => c.id === current.winner)!;
+      await send(
+        weekly,
+        current,
+        "preview",
+        "## 🏆 " +
+          title +
+          " Winner\n" +
+          caption(win) +
+          "\n[Watch in Film Vault](<" +
+          leagueOrigin +
+          "/film-vault?play=" +
+          win.id +
+          ">)",
+        [],
+        win,
+      );
+      await apply((t) => {
+        t.previewSent = true;
+      });
+    } else if (!current.opened) {
       await apply((t) => {
         t.wait = false;
         t.channel = target;
@@ -271,9 +344,11 @@ export async function deliverFilm() {
           title +
           "\n" +
           clips.map((c, i) => letters[i] + " · " + caption(c)).join("\n") +
-          "\n\nOne vote per active coach. Change it until <t:" +
-          Math.floor((start + hours48) / 1000) +
-          ":f>. No voting for your own team. Results stay hidden until the decision.\n[Watch and vote on Genesis](<" +
+          "\n\nOne vote per active coach. Change it until " +
+          (current.round
+            ? "<t:" + Math.floor((start + hours48) / 1000) + ":f>"
+            : "the next league advance") +
+          ". No voting for your own team. Results stay hidden until the decision.\n[Watch and vote on Genesis](<" +
           leagueOrigin +
           "/film-vault?ballot=" +
           b.id +
@@ -324,9 +399,11 @@ export async function deliverFilm() {
         t.announced = true;
       });
     }
-    await editFilm((s) => {
-      delete s.error;
-    });
+    if (state.error && attempted.size === 1)
+      await editFilm((s) => {
+        delete s.error;
+      });
+    return true;
   } catch (e) {
     await editFilm((s) => {
       s.error =

@@ -1,4 +1,5 @@
 "use client";
+import { nextFilmReady } from "../film-vault/Vault";
 
 import { PreAdvancePanel, PriorWeek } from "./PreAdvancePanel";
 import {
@@ -139,6 +140,12 @@ export function WeekPrep({
       if (!session) {
         signIn(true);
         throw Error("Sign in with the room owner account.");
+      }
+      if(action==="approve" && review?.move && !preview && nextPurpose==="week"){
+        const ready=await nextFilmReady().catch(()=>null);
+        if(!ready && !window.confirm((ready===null?"Could not verify Play of the Week.":"No new Play of the Week ballot is approved.")+" Advance anyway? Cancel to review nominations.")){
+          document.getElementById("advance-film")?.scrollIntoView();return;
+        }
       }
       const response = await fetch("/api/genesis/week", {
         method: "PUT",
@@ -817,6 +824,7 @@ export function WeekPrep({
                       ? "Each selected matchup creates one Discord thread with pick buttons and tags Genesis and both schools. No weekly check-in will be sent."
                       : "Approval updates live RTA and sends the selected Discord posts. Each game tags Genesis and both schools."}
                 </p>
+                {review.move && !preview && !linesOnly && <p>Publishing closes weekly voting and opens the approved ballot. Ties wait for your decision.{review.check.coverage ? " The winning video will follow the weekly preview." : ""}</p>}
                 {schedule?.window && (
                   <p>
                     Next advance ·{" "}

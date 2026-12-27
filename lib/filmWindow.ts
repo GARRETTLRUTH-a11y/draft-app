@@ -10,7 +10,7 @@ export const filmWeekName = (week: number) =>
 export function filmWindow(currentWeek: number) {
   const game = currentWeek - 1;
   const week = Math.min(championshipWeek, game);
-  const votingWeek = Math.min(championshipWeek, game - 1);
+  const votingWeek = game > championshipWeek + 1 ? -1 : game - 1;
   return {
     week,
     votingWeek: Math.max(-1, votingWeek),
@@ -37,7 +37,7 @@ export function readyForDelivery(
   },
   room: { seasonYear: number; currentWeek: number },
 ) {
-  // Never interrupt the full 48-hour vote, a partial delivery or an approved tournament.
+  // Finish partial deliveries and settle opened ballots even after the week changes.
   if (ballot.opened || ballot.round || ballot.sent.length) return true;
   return (
     ballot.season === room.seasonYear &&

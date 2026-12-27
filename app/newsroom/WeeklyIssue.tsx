@@ -1,4 +1,6 @@
 "use client";
+import {WeeklyWinner} from "../film-vault/Vault";
+import "../film-vault/film.css";
 import type { PublishedWeek } from "@/lib/weeklyMirror";
 import { Fragment } from "react";
 import "./issue.css";
@@ -172,6 +174,7 @@ export function WeeklyIssue({ issue }: { issue: PublishedWeek }) {
             </div>
           );
         })}
+        {issue.season != null && issue.week != null && <WeeklyWinner season={issue.season} week={issue.week-2}/>}
         <a href="#weekly-top">↑ Back To Headlines</a>
       </div>
     </div>

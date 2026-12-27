@@ -26,6 +26,8 @@ export type Ballot = {
   winner?: string;
   closed?: number;
   announced?: boolean;
+  previewSent?: boolean;
+  advancedAt?: number;
   tieBreak?: boolean;
   channel?: string;
   sent: string[];
@@ -45,6 +47,7 @@ export function requireFilm(test: unknown, message: string): asserts test {
 export function status(b: Ballot, now: number) {
   if (b.winner) return "Final";
   if (!b.opened) return b.wait ? "On Advance" : "Publishing";
+  if (!b.round) return b.advancedAt ? "Closed" : "Open";
   return now < b.opened + hours48 ? "Open" : "Closed";
 }
 export const stage = (b: Pick<Ballot, "round" | "pair" | "week">) =>
@@ -67,6 +70,26 @@ export function scores(b: Ballot) {
     }))
     .sort((a, b) => b.n - a.n);
 }
+// Season stages count preseason. A week N clip votes during game week N+1.
+type FilmClock = { seasonYear: number; currentWeek: number };
+export function advancedPast(b: Ballot, room: FilmClock) {
+  return (
+    !b.round &&
+    !!b.approved &&
+    !!b.opened &&
+    !b.winner &&
+    !b.advancedAt &&
+    (room.seasonYear > b.season ||
+      (room.seasonYear === b.season && room.currentWeek >= b.week + 3))
+  );
+}
+export function closeOnAdvance(s: Vault, room: FilmClock, now: number) {
+  for (const b of s.ballots) {
+    if (!advancedPast(b, room)) continue;
+    b.advancedAt = now;
+    settle(b, now);
+  }
+}
 export function vote(
   s: Vault,
   bid: string,
@@ -74,6 +97,7 @@ export function vote(
   voter: Voter | undefined,
   now: number,
   channel?: string,
+  room?: FilmClock,
 ) {
   const b = s.ballots.find((item) => item.id === bid),
     c = s.clips.find((item) => item.id === id);
@@ -81,6 +105,7 @@ export function vote(
     b?.approved &&
       b.opened &&
       !b.winner &&
+      (!room || !advancedPast(b, room)) &&
       status(b, now) === "Open" &&
       b.ids.includes(id) &&
       c &&
@@ -227,6 +252,7 @@ export function publicView(
           ? scores(b)
           : undefined,
       announced: b.announced,
+      voteCount: owner ? Object.keys(b.votes).length : undefined,
     }));
   const live = new Set(ballots.flatMap((b) => b.ids));
   const clips = s.clips

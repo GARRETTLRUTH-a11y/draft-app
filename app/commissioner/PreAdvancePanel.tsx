@@ -1,4 +1,6 @@
 "use client";
+import { AdvanceFilm } from "../film-vault/Vault";
+import "../film-vault/film.css";
 import { useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -186,6 +188,7 @@ export function PreAdvancePanel({
           {loading ? "Checking Dynasty…" : "Pre-Advance Check"}
         </button>
       </div>
+      <AdvanceFilm busy={busy} checked={!!data && !loading} />
       <Link href="/markets?view=model">Weekly model reports →</Link>
       {error && (
         <p role="alert" className="wp-alert">

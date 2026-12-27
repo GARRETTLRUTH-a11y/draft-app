@@ -1439,7 +1439,7 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
       const [,bid,id]=customId.split(":")
       const voter=active(resolved.seasonData,resolved.player.name)
       try{
-        const selected=await editFilm(s=>castFilmVote(s,bid,id,voter,Date.now(),interaction.channel_id))
+        const selected=await editFilm(s=>castFilmVote(s,bid,id,voter,Date.now(),interaction.channel_id,resolved.seasonData))
         return ephemeral("Vote saved for "+selected.team+". Vote again to change your selection before closing.")
       }catch(e){return ephemeral(e instanceof FilmError?e.message:"Unable to save your vote. Please retry.")}
     }

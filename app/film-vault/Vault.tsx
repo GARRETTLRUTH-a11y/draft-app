@@ -367,7 +367,7 @@ export default function Vault({
           w ??
           (q && /^\d+$/.test(q) && Number(q) <= d.week
             ? Number(q)
-            : Math.max(0, d.votingWeek))
+            : Math.max(0, d.week))
         );
       });
     } catch (e) {
@@ -530,7 +530,7 @@ export default function Vault({
           {data.votingWeek < 0
             ? "Voting starts after Week 0."
             : data.afterTitle
-              ? "CFP National Championship · Final weekly ballot. Voting lasts 48 hours after publication."
+              ? "CFP National Championship · Final weekly ballot. Voting closes on the next advance."
               : "Voting for " +
                 filmWeekName(data.votingWeek) +
                 " · Collecting plays for " +
@@ -776,7 +776,7 @@ export default function Vault({
               <h2>{tab === "Ballots" ? "No Open Ballots" : tab}</h2>
               <p>
                 {tab === "Ballots"
-                  ? "Watch for the next ballot in #play-of-the-week. Voting lasts 48 hours."
+                  ? "Watch for the next ballot in #play-of-the-week. Voting closes on the next advance."
                   : "The first results will appear here."}
               </p>
             </section>
@@ -786,7 +786,9 @@ export default function Vault({
               <small>
                 {b.season} / {b.status}
                 {b.opened && !b.winner
-                  ? " · " + new Date(b.opened + hours48).toLocaleString()
+                  ? b.round
+                    ? " · " + new Date(b.opened + hours48).toLocaleString()
+                    : " · Closes On Advance"
                   : ""}
                 {b.tieBreak ? " · Commissioner Tiebreak" : ""}
               </small>
@@ -848,6 +850,267 @@ export default function Vault({
           ))}
         </>
       )}
+    </div>
+  );
+}
+
+export async function nextFilmReady() {
+  const d: Data = await api(true);
+  return (
+    d.afterTitle ||
+    d.week < 0 ||
+    d.ballots.some(
+      (b) => !b.round && b.season === d.season && b.week === d.week,
+    )
+  );
+}
+
+export function AdvanceFilm({
+  busy,
+  checked,
+}: {
+  busy: boolean;
+  checked: boolean;
+}) {
+  const [d, set] = useState<Data>(),
+    [ids, pick] = useState<string[]>([]),
+    [saving, lock] = useState(false),
+    [error, warn] = useState("");
+  const seq = useRef(0);
+  const refresh = useCallback(async () => {
+    const n = ++seq.current;
+    try {
+      const data: Data = await api(true);
+      if (n !== seq.current) return;
+      set(data);
+      pick((prev) =>
+        prev.filter((id) =>
+          data.clips.some(
+            (c) =>
+              c.id === id &&
+              !c.rejected &&
+              c.week === data.week &&
+              c.season === data.season,
+          ),
+        ),
+      );
+      warn("");
+    } catch {
+      if (n === seq.current)
+        warn("Couldn’t verify nominations. Refresh before advancing.");
+    }
+  }, []);
+  useEffect(() => {
+    const run = () => {
+      if (!document.hidden) void refresh();
+    };
+    const start = setTimeout(run, 0),
+      timer = setInterval(run, 30000);
+    window.addEventListener("focus", run);
+    return () => {
+      seq.current++;
+      clearTimeout(start);
+      clearInterval(timer);
+      window.removeEventListener("focus", run);
+    };
+  }, [refresh, checked]);
+  if (!d)
+    return (
+      <p role="status">
+        {error || "Checking Play of the Week…"}{" "}
+        {error && <button onClick={refresh}>Retry</button>}
+      </p>
+    );
+  const { season, week } = d;
+  const pool = d.clips.filter(
+    (c) => c.week === week && c.season === season && !c.rejected,
+  );
+  const next = d.ballots.find(
+    (b) => b.season === season && !b.round && b.week === week && !d.afterTitle,
+  );
+  const current = d.ballots.find(
+    (b) => b.season === season && !b.round && b.week === d.votingWeek,
+  );
+  const ties = d.ballots.filter(
+    (b) =>
+      !b.round &&
+      b.status === "Closed" &&
+      b.totals &&
+      b.totals[0].n === b.totals[1].n,
+  );
+  const can = week >= 0 && !d.afterTitle && !next;
+  async function submit() {
+    if (
+      saving ||
+      busy ||
+      !window.confirm(
+        "Lock these " +
+          ids.length +
+          " nominees for " +
+          filmWeekName(week) +
+          "? Voting starts on the next website advance.",
+      )
+    )
+      return;
+    lock(true);
+    try {
+      await api(true, {
+        op: "approve",
+        ids,
+        week,
+        season,
+        wait: true,
+        confirm: true,
+      });
+      await refresh();
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <div className="film-page" id="advance-film">
+      <div className="fv" style={{ margin: "18px 0" }}>
+        <div className="fv-panel">
+          <div className="wp-tag">Commissioner Only · Film Room</div>
+          <h2>Play of the Week</h2>
+          {current?.status === "Open" && (
+            <p>
+              <b>
+                {filmWeekName(current.week)} · {current.voteCount} Votes
+              </b>{" "}
+              · Voting closes when you publish the advance. The bot reveals the
+              winner in Discord and adds the video to the weekly preview if
+              enabled. You break ties.
+            </p>
+          )}
+          {ties.map((b) => (
+            <p key={b.id} role="alert">
+              {filmWeekName(b.week)} is tied.{" "}
+              <Link href={"/film-vault?manage=1&view=Ballots&ballot=" + b.id}>
+                Break Tie &amp; Announce →
+              </Link>
+            </p>
+          ))}
+          {next && (
+            <div role="status">
+              ✓ {filmWeekName(week)} · {next.ids.length} Approved for Next
+              Advance
+              <ol>
+                {next.ids.map((id) => {
+                  const c = pool.find((c) => c.id === id);
+                  return (
+                    <li key={id}>
+                      {c?.team} · {c?.title}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+          {can && (
+            <>
+              <p style={{ color: "#ffda86" }}>
+                <b>{filmWeekName(week)} · No Ballot Approved</b> · Advancing now
+                will skip the new vote. Select 2–5 plays from {pool.length}{" "}
+                private submissions.
+              </p>
+              <details>
+                <summary style={{ cursor: "pointer", padding: "12px 0" }}>
+                  <b>Review Nominees · {ids.length} / 5 Selected</b>
+                </summary>
+                <div className="fv-grid">
+                  {pool.map((c) => (
+                    <Movie key={c.id} owner clip={c}>
+                      <button
+                        type="button"
+                        disabled={
+                          saving ||
+                          busy ||
+                          (!ids.includes(c.id) && ids.length >= 5)
+                        }
+                        aria-pressed={ids.includes(c.id)}
+                        onClick={() =>
+                          pick((old) =>
+                            old.includes(c.id)
+                              ? old.filter((id) => id !== c.id)
+                              : [...old, c.id],
+                          )
+                        }
+                      >
+                        {ids.includes(c.id) ? "✓ Selected" : "Select Nominee"}
+                      </button>
+                    </Movie>
+                  ))}
+                </div>
+                <ol>
+                  {ids.map((id) => {
+                    const c = pool.find((c) => c.id === id);
+                    return (
+                      <li key={id}>
+                        {c?.team} · {c?.title}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <button
+                  type="button"
+                  className="fv-primary"
+                  disabled={saving || busy || ids.length < 2}
+                  onClick={submit}
+                >
+                  {saving ? "Saving…" : "Approve For Next Advance"}
+                </button>
+              </details>
+            </>
+          )}
+          {(error || d.error) && <p role="alert">{error || d.error}</p>}
+          <button type="button" onClick={refresh} disabled={saving}>
+            Refresh Clips
+          </button>{" "}
+          <Link href={"/film-vault?manage=1&week=" + week}>
+            Open Film Vault →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function WeeklyWinner({
+  season,
+  week,
+}: {
+  season: number;
+  week: number;
+}) {
+  const [item, show] = useState<Play>();
+  useEffect(() => {
+    if (week < 0) return;
+    let active = true;
+    api(false)
+      .then((data: Data) => {
+        const winner = data.ballots.find(
+          (b) =>
+            b.season === season && !b.round && b.week === week && b.announced,
+        )?.winner;
+        if (active) show(data.clips.find((c) => c.id === winner));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [season, week]);
+  if (!item || item.season !== season || item.week !== week) return null;
+  return (
+    <div className="film-page">
+      <div className="fv" style={{ maxWidth: 740, margin: "24px auto" }}>
+        <h2>🏆 {filmWeekName(week)} · Play of the Week</h2>
+        <Movie owner={false} clip={item}>
+          <Link href={"/film-vault?play=" + item.id}>Open Winning Play →</Link>
+        </Movie>
+      </div>
     </div>
   );
 }

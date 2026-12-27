@@ -486,7 +486,48 @@ import {resumeIssue} from "./resumeIssue";
 import {publishedWeek} from "./weeklyMirror";
 
 export async function checkJobData() {
- const {api,league}=await connectDynasty(Number(process.env.GENESIS_LEAGUE_ID),process.env.DYNASTY_API_KEY!.trim());
+ const source=await connectDynasty(Number(process.env.GENESIS_LEAGUE_ID),process.env.DYNASTY_API_KEY!.trim());
+ const {api,league}=source;
+ const audit = async () => {
+   const [cal, periods] = await Promise.all([source.calendar(true),api.listPeriods()]);
+   const now = cal.league.data.current_period;
+   if(!now || periods.league_id!==league.league_id) return "No current period.";
+   const year=now.season;
+   const week=weekNumber(now.season_text,year);
+   if(week===null || week<1) return "No previous regular season week.";
+   const [before,after]=await Promise.all([week-1,week].map(async n=>{
+     const matches=periods.data.map(cal.period).filter(p=>p.season===year && weekNumber(p.season_text,year)===n);
+     if(matches.length!==1)throw Error("ambiguous period");
+     const id=matches[0].id;
+     const response=await api.listSchoolGrades({period:String(id)});
+     const p=response.period;
+     const label="Week "+n+" requested "+id+", returned "+p.id+" ("+p.season+" "+p.season_text+", first seen "+p.first_seen_at+")";
+     const valid=response.league_id===league.league_id && p.id===id && p.season===year &&
+       weekNumber(cal.label(p.season_text),year)===n && response.data_version===periods.data_version;
+     return {label,valid,response};
+   }));
+   const info=before.label+" · "+after.label+". ";
+   if(!before.valid || !after.valid || before.response.period.id===after.response.period.id ||
+     after.response.period.id!==now.id) return info+"Period or sync mismatch. Comparison skipped.";
+   const summaries=after.response.data.flatMap(g=>{
+     const prior=before.response.data.find(x=>x.grade===g.grade);
+     if(!prior || g.grade==="Conference Prestige") return [];
+     const rows=new Map(prior.rows.map(r=>[r.team_key,r]));
+     const pairs=g.rows.flatMap(r=>{
+       const old=rows.get(r.team_key);
+       return r.team_key!=null && old ? [{old,r}] : [];
+     });
+     const ranks=pairs.filter(({old,r})=>r.rank!==old.rank).length;
+     const letters=pairs.filter(({old,r})=>r.letter!==old.letter).length;
+     const changed=pairs.filter(({old,r})=>r.letter!==old.letter || r.rank!==old.rank).length;
+     if(g.grade.toLowerCase()==="coach stability")
+       return [g.grade+" ("+prior.changes+" → "+g.changes+"): "+prior.rows.length+" vs "+g.rows.length+
+         " rows, "+new Set(pairs.map(({r})=>r.team_key)).size+" matched schools, "+ranks+" rank changes, "+letters+" letter changes."];
+     return changed?[g.grade+" "+changed+"/"+pairs.length]:[];
+   });
+   return info+"Changes by grade · "+summaries.join(" · ");
+ };
+ const report=audit().catch(()=>"Weekly comparison unavailable.");
  const period="current";
  const feeds=await Promise.all([league,api.listMembers({period}),api.listStandings({period}),api.listTeamStats({period}),api.listSchoolGrades().catch(()=>null)]);
  const keys=new Set<string>();
@@ -495,7 +536,7 @@ export async function checkJobData() {
    if(typeof v==="string" && /^(coach stability|coach prestige|job security|coach approval|approval rating|hot seat)$/i.test(v))keys.add(v);
    return v;
  });
- return {coverage:"Dynasty API · "+feeds[2].data.length+" standings rows · "+(feeds[4]?.data.length??0)+" school grades · Coach and job fields found — "+([...keys].sort().join(", ")||"none")};
+ return {coverage:(await report)+" | Dynasty API · "+feeds[2].data.length+" standings rows · "+(feeds[4]?.data.length??0)+" school grades · Coach and job fields found — "+([...keys].sort().join(", ")||"none")};
 }
 
 export async function completeWeekly(room:SeasonData, revision?:string){

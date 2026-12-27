@@ -272,7 +272,7 @@ function Content({ item, view }: { item: Story; view: DeskView }) {
               src={view.images[id]}
               alt={item.title + " · image " + (i + 1)}
             />
-            {view.originals?.[id] ? "Open original image ↗" : "Open full image ↗"}
+            {view.originals?.[id] ? "Open full-resolution image ↗" : "Open full image ↗"}
           </a>
         ) : (
           <p key={id}>Refresh to load the saved graphic.</p>

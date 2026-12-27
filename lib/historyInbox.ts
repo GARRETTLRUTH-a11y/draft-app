@@ -82,7 +82,12 @@ async function storeImage(db: SupabaseClient, file: Picture) {
   )
     throw Error("Image fetch");
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length !== file.size) throw Error("Incomplete image");
+  // Discord may serve a lossless PNG for an upload described as JPEG.
+  // Enforce the decoded type and actual wire size independently of that hint.
+  const length = response.headers.get("content-length");
+  if (!bytes.length || bytes.length > 10_000_000 ||
+      (length && !response.headers.has("content-encoding") && bytes.length !== Number(length)))
+    throw Error("Incomplete image");
   const image = sharp(bytes, { limitInputPixels: 42_000_000 });
   const info = await image.metadata();
   if (

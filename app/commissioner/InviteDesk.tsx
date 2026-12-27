@@ -317,12 +317,12 @@ export function InviteDesk({
               <>
                 <p>
                   {i.contact.discord} · {i.contact.zone} · {i.contact.platform}{" "}
-                  / {i.contact.tag} · EA / {i.contact.dynastyName}
+                  / {i.contact.tag}
                 </p>
                 {i.state === "Joined" ? (
                   <p>
                     {i.method === "invite"
-                      ? "Send the in-game invite using the IDs above."
+                      ? "Send the in-game invite using the platform username above."
                       : "Check for their request to join the dynasty."}{" "}
                     <a href="#coaches">Check Discord Role Sync →</a>{" "}
                     {!i.role && (

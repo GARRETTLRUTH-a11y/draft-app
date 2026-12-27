@@ -11,8 +11,8 @@ export const zones = {
 export const labels = {
   name: "Display name / nickname",
   discord: "Discord username",
-  platform: "Console",
-  tag: "Gamertag / PSN ID",
+  platform: "Platform",
+  tag: "Platform username",
   dynastyName: "Dynasty screen name",
   zone: "Time zone",
 };
@@ -21,7 +21,7 @@ export const fields = Object.keys(labels) as Field[];
 export type Contact = {
   name: string;
   discord: string | null;
-  platform: "PS" | "Xbox" | null;
+  platform: "PS" | "Xbox" | "PC" | null;
   tag: string | null;
   dynastyName: string | null;
   zone: keyof typeof zones | null;

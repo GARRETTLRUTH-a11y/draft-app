@@ -21,11 +21,11 @@ export function parseChanges(value: unknown): Profile {
       text.length > 80 ||
       /[<>\x00-\x1F\x7F]/.test(text) ||
       (key === "name" && !text) ||
-      (key === "platform" && text && !["PS", "Xbox"].includes(text)) ||
+      (key === "platform" && text && !["PS", "Xbox", "PC"].includes(text)) ||
       (key === "zone" && text && !Object.hasOwn(zones, text))
     )
       throw new ReviewError(
-        "Check the name, console and time zone. Use up to 80 characters per field.",
+        "Check the name, platform and time zone. Use up to 80 characters per field.",
       );
     out[key] = text || null;
   }

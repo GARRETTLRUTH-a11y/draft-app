@@ -65,6 +65,7 @@ export function ContactEditor({
     const changes = form
       ? Object.fromEntries(
           fields
+            .filter((k) => k !== "dynastyName")
             .map((k) => [k, String(form.get(k) || "").trim()])
             .filter(([k, v]) => v !== (initial.row[k as keyof Contact] ?? "")),
         )
@@ -108,35 +109,38 @@ export function ContactEditor({
         }}
       >
         {initial
-          ? fields.map((k) => (
-              <label key={k}>
-                {labels[k]}
-                {k === "zone" || k === "platform" ? (
-                  <select name={k} defaultValue={initial.row[k] ?? ""}>
-                    <option value="">Unconfirmed</option>
-                    {k === "zone" ? (
-                      Object.keys(zones).map((z) => (
-                        <option key={z}>{z}</option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="PS">PlayStation</option>
-                        <option>Xbox</option>
-                      </>
-                    )}
-                  </select>
-                ) : (
-                  <input
-                    name={k}
-                    required={k === "name"}
-                    defaultValue={initial.row[k] ?? ""}
-                    maxLength={80}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                )}
-              </label>
-            ))
+          ? fields
+              .filter((k) => k !== "dynastyName")
+              .map((k) => (
+                <label key={k}>
+                  {labels[k]}
+                  {k === "zone" || k === "platform" ? (
+                    <select name={k} defaultValue={initial.row[k] ?? ""}>
+                      <option value="">Unconfirmed</option>
+                      {k === "zone" ? (
+                        Object.keys(zones).map((z) => (
+                          <option key={z}>{z}</option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="PS">PlayStation</option>
+                          <option>Xbox</option>
+                          <option>PC</option>
+                        </>
+                      )}
+                    </select>
+                  ) : (
+                    <input
+                      name={k}
+                      required={k === "name"}
+                      defaultValue={initial.row[k] ?? ""}
+                      maxLength={80}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  )}
+                </label>
+              ))
           : !error && <p>Loading contacts…</p>}
         {error && <p role="alert">{error}</p>}
         <div className="gr-actions">

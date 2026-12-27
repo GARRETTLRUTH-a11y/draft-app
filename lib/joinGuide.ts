@@ -12,6 +12,7 @@ import { verifiedIdentity } from "./coachAccess";
 
 type DB = ReturnType<typeof adminDB>;
 export type Guide = {
+  leagueId?: string;
   name: string;
   description: string;
   discordUrl: string;
@@ -39,6 +40,7 @@ function key(owner: string) {
 export function guideView(guide: Guide, version: number): GuideView {
   return {
     version,
+    ...(guide.leagueId ? { leagueId: guide.leagueId } : {}),
     name: guide.name,
     description: guide.description,
     discordUrl: guide.discordUrl,
@@ -50,6 +52,14 @@ export function validateGuide(
   previous: Guide,
 ): Guide {
   const { name, description, discordUrl } = input;
+  const leagueId =
+    input.leagueId === undefined ? (previous.leagueId ?? "") : input.leagueId;
+  if (
+    typeof leagueId !== "string" ||
+    leagueId.length > 100 ||
+    /[\r\n]/.test(leagueId)
+  )
+    throw new ReviewError("Enter a league ID of up to 100 characters.");
   const password =
     input.password === undefined ? previous.password : input.password;
   if (
@@ -77,6 +87,7 @@ export function validateGuide(
       "Use a Discord invite starting with https://discord.gg/ or leave it blank.",
     );
   return {
+    ...(leagueId.trim() ? { leagueId: leagueId.trim() } : {}),
     name: name.trim(),
     description: description.trim(),
     discordUrl: discordUrl.trim(),
@@ -156,14 +167,12 @@ export async function connectBot(db: DB, user: User, discord: string) {
   const username = String(
     id?.preferred_username || id?.user_name || discord,
   ).slice(0, 80);
-  const { error } = await db
-    .from("discord_links")
-    .insert({
-      user_id: user.id,
-      discord_user_id: discord,
-      discord_username: username,
-      linked_at: new Date().toISOString(),
-    });
+  const { error } = await db.from("discord_links").insert({
+    user_id: user.id,
+    discord_user_id: discord,
+    discord_username: username,
+    linked_at: new Date().toISOString(),
+  });
   if (error && !(await botConnected(db, user.id, discord)))
     throw new ReviewError(
       "Could not link this Discord account. Run /link in Genesis Discord or ask the commissioner for help.",

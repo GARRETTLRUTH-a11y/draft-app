@@ -181,7 +181,7 @@ export function validateProfile(
 ) {
   const p = parseChanges(input);
   if (
-    fields.some((k) => !p[k]) ||
+    fields.some((k) => k !== "dynastyName" && !p[k]) ||
     !p.name ||
     p.name.length > 48 ||
     p.name.includes("@")
@@ -197,7 +197,7 @@ export function validateProfile(
     throw new ReviewError(
       "That coach name is taken. Choose a different display name.",
     );
-  return p as Contact;
+  return { ...p, dynastyName: p.dynastyName || null } as Contact;
 }
 export function prepareCoach(
   room: SeasonData,

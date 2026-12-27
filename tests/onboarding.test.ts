@@ -41,7 +41,7 @@ const input = {
   name: "Coach Bear",
   discord: "cb",
   tag: "coach-123",
-  dynastyName: "EA123",
+
   platform: "Xbox",
   zone: "Pacific",
 };
@@ -151,6 +151,13 @@ test("rejects wrong Discord, cross-account, revoked, prior-season and expired in
   assert.throws(() => requireRules(i, 2));
 });
 test("validates all contact fields and preserves encrypted directory data, history and ratings", () => {
+  const pc = validateProfile({ ...input, platform: "PC" }, room, []);
+  assert.equal(pc.dynastyName, null);
+  assert.equal(pc.platform, "PC");
+  assert.equal(
+    readProfile(prepareCoach(room, pc, school, "Genesis", []).room, 2).platform,
+    "PC",
+  );
   for (const k of Object.keys(input))
     assert.throws(() => validateProfile({ ...input, [k]: " " }, room, []));
   for (const changes of [
@@ -458,14 +465,12 @@ function seasonFeed() {
   };
   const members = {
     ...snap.members,
-    data: sides
-      .slice(1, 5)
-      .map((s, k) => ({
-        team_name: s.team,
-        team_key: s.team_key,
-        user_id: k,
-        user_name: k === 2 ? "pc-sync-01" : "Coach" + k,
-      })),
+    data: sides.slice(1, 5).map((s, k) => ({
+      team_name: s.team,
+      team_key: s.team_key,
+      user_id: k,
+      user_name: k === 2 ? "pc-sync-01" : "Coach" + k,
+    })),
   };
   return { ...snap, schedule, members } as unknown as ReturnType<typeof feed>;
 }

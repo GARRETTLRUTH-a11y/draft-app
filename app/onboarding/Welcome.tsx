@@ -163,39 +163,32 @@ function ContactCard({
           />
         </label>
         <label>
-          Console
+          Platform
           <select
             name="platform"
             required
             value={platform}
             onChange={(e) => set(e.target.value)}
           >
-            <option value="">Choose Console</option>
+            <option value="">Choose Platform</option>
             <option value="PS">PlayStation 5</option>
             <option>Xbox</option>
+            <option>PC</option>
           </select>
         </label>
         <label>
           {platform === "PS"
             ? "PSN ID"
-            : platform
-              ? "Xbox Gamertag"
-              : "Gamertag / PSN ID"}
+            : platform === "PC"
+              ? "PC Username"
+              : platform === "Xbox"
+                ? "Xbox Gamertag"
+                : "Platform Username"}
           <input
             name="tag"
             required
             maxLength={80}
             defaultValue={data.profile?.tag || ""}
-            autoCapitalize="none"
-          />
-        </label>
-        <label>
-          Dynasty Screen Name / EA ID
-          <input
-            name="dynastyName"
-            required
-            maxLength={80}
-            defaultValue={data.profile?.dynastyName || ""}
             autoCapitalize="none"
           />
         </label>
@@ -346,7 +339,8 @@ function Finish({
       </article>
       <article>
         <small>
-          Step 2 · {d.profile?.platform === "PS" ? "PlayStation 5" : "Xbox"}
+          Step 2 ·{" "}
+          {d.profile?.platform === "PS" ? "PlayStation 5" : d.profile?.platform}
         </small>
         <h2>Join The Online Dynasty</h2>
         <p>
@@ -354,7 +348,15 @@ function Finish({
           the website. You still need to join in the game.
         </p>
         <div className="ob-note">
-          <small>Dynasty Name</small>
+          {d.guide.leagueId && (
+            <>
+              <small>League ID</small>
+              <p>
+                <strong data-verbatim>{d.guide.leagueId}</strong>
+              </p>
+            </>
+          )}
+          <small>League Name</small>
           <p>
             <strong data-verbatim>{d.league}</strong>
           </p>
@@ -370,7 +372,7 @@ function Finish({
                 aria-expanded={!!secret}
                 onClick={toggle}
               >
-                {secret ? "Hide" : "Show"} Dynasty Password
+                {secret ? "Hide" : "Show"} League Password
               </button>
               {secret && (
                 <>
@@ -401,11 +403,8 @@ function Finish({
         <ol>
           {d.method === "invite" ? (
             <li>
-              Accept the commissioner’s in-game invite for this dynasty. They’ll
-              use your EA ID{" "}
-              <strong data-verbatim>{d.profile?.dynastyName}</strong> or console
-              ID <strong data-verbatim>{d.profile?.tag}</strong>. Enter the
-              password if prompted.
+              Accept the commissioner’s in-game invite on your selected
+              platform. Enter the league password if prompted.
             </li>
           ) : (
             <li>
@@ -415,9 +414,12 @@ function Finish({
             </li>
           )}
           <li>
-            Choose <strong>{d.team}</strong> and create your coach according to
-            the rules. If your team is unavailable, stop and message the
-            commissioner.
+            Choose <strong>{d.team}</strong>. If it’s unavailable, stop and
+            message the commissioner.
+          </li>
+          <li>
+            <strong>Custom coaches only.</strong> Select Create Coach and build
+            a new coach. Do not use an existing coach.
           </li>
         </ol>
       </article>

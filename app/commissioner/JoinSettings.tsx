@@ -41,6 +41,7 @@ export function JoinSettings({ account }: { account: string }) {
         {
           action: "saveGuide",
           version: guide.version,
+          leagueId: fields.get("leagueId"),
           name: fields.get("dynasty"),
           description: fields.get("description"),
           discordUrl: fields.get("discordUrl"),
@@ -60,14 +61,14 @@ export function JoinSettings({ account }: { account: string }) {
   return (
     <div className="ob-note">
       <div className="ob-row">
-        <b>Final Welcome Page</b>
+        <b>League ID, Name &amp; Password</b>
         <button
           disabled={saving}
           type="button"
           aria-expanded={open}
           onClick={toggle}
         >
-          {open ? "Close Settings" : "Edit Joining Instructions"}
+          {open ? "Close Settings" : "Edit League Details"}
         </button>
       </div>
       {guide && open && (
@@ -80,14 +81,26 @@ export function JoinSettings({ account }: { account: string }) {
           }}
         >
           <p>
-            These settings apply to all completed signups. Changing them here
-            only changes the website instructions. The team comes from each
-            coach’s selection.
+            Coaches see these details after they accept the rules and claim a
+            team. Enter the credentials for the in-game dynasty here. Changes
+            apply to the welcome page only.
           </p>
           <fieldset disabled={saving} style={{ minWidth: 0 }}>
             <div className="ob-grid">
               <label>
-                Online Dynasty Name
+                League ID (optional)
+                <input
+                  name="leagueId"
+                  data-verbatim
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={100}
+                  defaultValue={guide.leagueId || ""}
+                  placeholder="In-game league ID"
+                />
+              </label>
+              <label>
+                League Name
                 <input
                   data-verbatim
                   autoCapitalize="none"
@@ -99,7 +112,7 @@ export function JoinSettings({ account }: { account: string }) {
                 />
               </label>
               <label>
-                Dynasty Password · {guide.protected ? "Saved" : "Not Set"}
+                League Password · {guide.protected ? "Saved" : "Not Set"}
                 <input
                   name="password"
                   type="password"
@@ -149,7 +162,7 @@ export function JoinSettings({ account }: { account: string }) {
               />
             </label>
             <button className="ob-go" type="submit">
-              Save Joining Instructions
+              Save League Details
             </button>
           </fieldset>
         </form>

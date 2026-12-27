@@ -78,13 +78,14 @@ export function Contacts() {
           placeholder="Search team, coach, handle or time zone"
         />
         <select
-          aria-label="Console"
+          aria-label="Platform"
           value={filter}
           onChange={(e) => choose(e.target.value)}
         >
-          <option value="">All consoles</option>
+          <option value="">All platforms</option>
           <option value="PS">PlayStation</option>
           <option>Xbox</option>
+          <option>PC</option>
         </select>
       </div>
       <p>
@@ -94,7 +95,7 @@ export function Contacts() {
       <div className="gc-head">
         <span>Team &amp; coach</span>
         <span>Discord</span>
-        <span>Console &amp; gamertag</span>
+        <span>Platform &amp; username</span>
         <span>Local time</span>
       </div>
       {rows.map((r) => (
@@ -116,8 +117,16 @@ export function Contacts() {
             <Copy label="Discord" value={r.discord} />
           </div>
           <div>
-            <small className={r.platform === "Xbox" ? "gc-xbox" : "gc-ps"}>
-              {r.platform && (
+            <small
+              className={
+                r.platform === "Xbox"
+                  ? "gc-xbox"
+                  : r.platform === "PS"
+                    ? "gc-ps"
+                    : ""
+              }
+            >
+              {r.platform && r.platform !== "PC" && (
                 <Image
                   unoptimized
                   src={r.platform === "Xbox" ? "/xbox.svg" : "/playstation.svg"}
@@ -137,12 +146,6 @@ export function Contacts() {
             />
             {!r.platform && !r.tag && r.dynastyName && (
               <small>Console unconfirmed</small>
-            )}
-            {r.tag && r.dynastyName && r.tag !== r.dynastyName && (
-              <>
-                <small>Dynasty username</small>
-                <Copy label="Dynasty username" value={r.dynastyName} />
-              </>
             )}
           </div>
           <div className="gc-time">

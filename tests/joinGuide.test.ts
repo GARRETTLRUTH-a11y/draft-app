@@ -13,6 +13,7 @@ type DB = ReturnType<typeof adminDB>;
 const draft = {
   ...emptyGuide,
   name: "CFB Test",
+  leagueId: "00127",
   description: "Check the advance clock",
   discordUrl: "https://discord.gg/abcdef",
   password: "pAsSOnly",
@@ -43,6 +44,7 @@ test("joining guide is encrypted separately, versioned, redacted and preserves t
   const first = await guideStore(db, "owner");
   const v = await first.save({ ...draft, version: 0 });
   assert.equal(v.protected, true);
+  assert.equal(v.leagueId, "00127");
   assert.equal("password" in v, false);
   assert.equal(
     JSON.stringify([...files.values()]).includes(draft.password),

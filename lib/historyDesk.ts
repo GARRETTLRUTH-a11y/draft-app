@@ -255,24 +255,7 @@ export function visible(d: Desk, actor: Actor): DeskView {
   return {
     version: d.version,
     owner: actor.owner,
-    // Retire the four image posts and detach the remaining joke image
-    // from the member view. Preserve originals and future submissions.
-    stories: d.published
-      .filter(
-        (s) =>
-          s.kind !== "season" ||
-          ![
-            "discord-1580269025219584162",
-            "discord-1580267647667544188",
-            "discord-1580267638528020540",
-            "discord-1580267596400566365",
-          ].includes(s.id),
-      )
-      .map((s) =>
-        s.kind === "season" && s.id === "discord-1455989531038978305"
-          ? { ...s, photos: [] }
-          : s,
-      ),
+    stories: d.published,
     notices: [],
     images: {},
     queue: d.requests

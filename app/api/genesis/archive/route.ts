@@ -141,6 +141,24 @@ async function handle(request: Request, write: boolean) {
       if (actor.owner) await audit(room, "History · " + input.action);
     }
     const view = visible(desk, actor);
+    // Retire the four image posts and detach the remaining joke image
+    // from the member view. Preserve originals and future submissions.
+    view.stories = view.stories
+      .filter(
+        (s) =>
+          s.kind !== "season" ||
+          ![
+            "discord-1580269025219584162",
+            "discord-1580267647667544188",
+            "discord-1580267638528020540",
+            "discord-1580267596400566365",
+          ].includes(s.id),
+      )
+      .map((s) =>
+        s.kind === "season" && s.id === "discord-1455989531038978305"
+          ? { ...s, photos: [] }
+          : s,
+      );
     if (actor.owner) view.notices = weekly(room);
     await Promise.allSettled([
       signPhotos(db, view),

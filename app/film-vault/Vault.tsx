@@ -353,7 +353,6 @@ export default function Vault({
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [week, setWeek] = useState<number>(),
-    [selected, choose] = useState<string[]>([]),
     [team, setTeam] = useState(""),
     [search, query] = useState("");
   const refresh = useCallback(async () => {
@@ -391,7 +390,6 @@ export default function Vault({
     try {
       const r = await api(manage, body);
       setMessage(r.message);
-      if (body.op === "approve") choose([]);
       await refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -467,6 +465,7 @@ export default function Vault({
   const taken = entries.some(
     (b) => b.season === year && (b.round || b.week === ws),
   );
+  const selected = taken ? [] : pending.filter(c => c.drafted && !c.rejected).map(c => c.id);
   const results =
     tab === "Champions"
       ? entries.filter((b) => b.round === 2 && b.winner)
@@ -553,7 +552,6 @@ export default function Vault({
                 value={data.week < 0 ? -1 : ws}
                 onChange={(e) => {
                   setWeek(Number(e.target.value));
-                  choose([]);
                 }}
               >
                 {Array.from(
@@ -588,24 +586,18 @@ export default function Vault({
           ) : (
             <p>Nominees locked. See Ballots or Weekly Winners.</p>
           )}
-          <h2>Private Shortlist · {selected.length} / 5</h2>
+          <h2>Private Ballot Draft · {selected.length} / 5</h2>
           {!pending.length && <p>There are no pending clips for this week.</p>}
           <div className="fv-grid">
             {pending.map((c) => (
               <Movie clip={c} owner key={c.id}>
                 {canReview && !c.rejected && !taken && (
                   <button
-                    disabled={!selected.includes(c.id) && selected.length >= 5}
+                    disabled={busy || (!selected.includes(c.id) && selected.length >= 5)}
                     aria-pressed={selected.includes(c.id)}
-                    onClick={() =>
-                      choose(
-                        selected.includes(c.id)
-                          ? selected.filter((id) => id !== c.id)
-                          : [...selected, c.id],
-                      )
-                    }
+                    onClick={() => act({op:"draft", id:c.id, season:year, week:ws, add:!selected.includes(c.id)})}
                   >
-                    {selected.includes(c.id) ? "✓ Selected" : "Select Nominee"}
+                    {selected.includes(c.id) ? "✓ On Draft · Remove" : "Add to Draft"}
                   </button>
                 )}
                 <button
@@ -873,7 +865,6 @@ export function AdvanceFilm({
   checked: boolean;
 }) {
   const [d, set] = useState<Data>(),
-    [ids, pick] = useState<string[]>([]),
     [saving, lock] = useState(false),
     [error, warn] = useState("");
   const seq = useRef(0);
@@ -883,17 +874,6 @@ export function AdvanceFilm({
       const data: Data = await api(true);
       if (n !== seq.current) return;
       set(data);
-      pick((prev) =>
-        prev.filter((id) =>
-          data.clips.some(
-            (c) =>
-              c.id === id &&
-              !c.rejected &&
-              c.week === data.week &&
-              c.season === data.season,
-          ),
-        ),
-      );
       warn("");
     } catch {
       if (n === seq.current)
@@ -925,6 +905,16 @@ export function AdvanceFilm({
   const pool = d.clips.filter(
     (c) => c.week === week && c.season === season && !c.rejected,
   );
+  const ids = pool.filter(c => c.drafted).map(c => c.id);
+  async function toggleClip(id:string) {
+    if(busy || saving)return;
+    lock(true);
+    try {
+      await api(true,{op:"draft", id, season, week, add:!ids.includes(id)});
+      await refresh();
+    } catch(e) { warn((e as Error).message); }
+    finally {lock(false);}
+  }
   const next = d.ballots.find(
     (b) => b.season === season && !b.round && b.week === week && !d.afterTitle,
   );
@@ -1031,15 +1021,9 @@ export function AdvanceFilm({
                           (!ids.includes(c.id) && ids.length >= 5)
                         }
                         aria-pressed={ids.includes(c.id)}
-                        onClick={() =>
-                          pick((old) =>
-                            old.includes(c.id)
-                              ? old.filter((id) => id !== c.id)
-                              : [...old, c.id],
-                          )
-                        }
+                        onClick={() => void toggleClip(c.id)}
                       >
-                        {ids.includes(c.id) ? "✓ Selected" : "Select Nominee"}
+                        {ids.includes(c.id) ? "✓ On Draft · Remove" : "Add to Draft"}
                       </button>
                     </Movie>
                   ))}

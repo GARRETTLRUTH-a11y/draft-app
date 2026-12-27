@@ -6,8 +6,8 @@ type Metadata = {
   title:string; player:string; match:string; team:string; note:string;
   season:number; week:number; digest:string;
 };
-type ClipRequest = Metadata & { bytes:string };
-type QuickHost = Window & { genesisPrivateCheck?: (input:Metadata)=>Promise<string>; genesisPrivateUpload?: (request:ClipRequest) => Promise<string> };
+type ClipRequest = Metadata & { bytes:string; draft?:boolean };
+type QuickHost = Window & { genesisPrivateDraft?: (input:Metadata)=>Promise<string>; genesisPrivateCheck?: (input:Metadata)=>Promise<string>; genesisPrivateUpload?: (request:ClipRequest) => Promise<string> };
 
 async function request(body?:Record<string,unknown>) {
   const session=await browserSession();
@@ -39,7 +39,7 @@ async function upload(input:ClipRequest) {
   const result=await supabase.storage.from("genesis-film-vault").uploadToSignedUrl(
     ticket.path,ticket.token,new Blob([bytes],{type:"video/mp4"}),{contentType:"video/mp4",upsert:false});
   if(result.error)throw Error("Private upload failed. Keep the recording and retry.");
-  await request({...details,op:"submit",id:ticket.id});
+  await request({...details,op:"submit",id:ticket.id,draft:input.draft===true});
   const saved=await verify();
   if(!saved.verified || saved.id!==ticket.id)throw Error("Could not verify the saved clip. Retry verification.");
   return saved;
@@ -71,6 +71,16 @@ export default function QuickTransfer(){
           try{return JSON.stringify(await request({op:"quickCheck",title,player,team,match,note,season,week,digest}));}
           catch(e){return JSON.stringify({error:e instanceof Error?e.message:"Private lookup failed."});}
         };
+        host.genesisPrivateDraft=async input=>{
+          const {title,player,team,match,note,season,week,digest}=input;
+          const read=()=>request({op:"quickCheck",title,player,team,match,note,season,week,digest});
+          try{
+            const receipt=await read();
+            if(!receipt.verified)throw Error("Verify this clip before adding it to the ballot.");
+            await request({op:"draft",id:receipt.id,season,week,add:true});
+            return JSON.stringify(await read());
+          }catch(e){return JSON.stringify({error:e instanceof Error?e.message:"Check the private ballot draft."});}
+        };
         host.genesisPrivateUpload=async input=>{
           try{
             setMessage("Checking "+input.team+" · "+input.title);
@@ -89,7 +99,7 @@ export default function QuickTransfer(){
       }
     }
     void boot();
-    return ()=>{active=false;delete host.genesisPrivateCheck;delete host.genesisPrivateUpload;};
+    return ()=>{active=false;delete host.genesisPrivateCheck;delete host.genesisPrivateUpload;delete host.genesisPrivateDraft;};
   },[]);
   return <main style={{background:"#0b141f",color:"#eff4f8",minHeight:"100vh",padding:"36px",fontFamily:"system-ui"}}>
     <strong style={{color:"#f7c359",letterSpacing:"2px"}}>GENESIS / QUICK HIGHLIGHTS</strong>

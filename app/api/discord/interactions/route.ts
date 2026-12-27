@@ -2,6 +2,7 @@ import { discordRuling } from "@/lib/commishPvp";
 import {active,editFilm} from "@/lib/filmStorage";
 import {FilmError,vote as castFilmVote} from "@/lib/filmBallot";
 import { syncSavedFinal } from "@/lib/discordFinal";
+import { sendPlayRequest } from "@/lib/playRequest";
 import { receiptKind, receiptTarget, finishReceipt } from "@/lib/discordReceipt";
 import { reportDisconnect } from "@/lib/ruleGame";
 import { postReady } from "@/lib/readyNotice";
@@ -1255,6 +1256,50 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
           : []),
       ].join("\n")
     );
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "nominate") {
+    const { guild_id: guild, channel_id: thread, id: event } = interaction;
+    if (!memberRelease() || !guild || !thread || !event || !discordUserId ||
+        guild !== await leagueServer() || !snowflake(thread) || !snowflake(event) ||
+        !snowflake(discordUserId)) return ephemeral("Use /nominate in your Genesis PvP game thread.");
+    const when = interaction.data.options?.find(o => o.name === "when")?.value;
+    const play = interaction.data.options?.find(o => o.name === "play")?.value;
+    if (typeof when !== "string" || !when.trim() || typeof play !== "string" || !play.trim())
+      return ephemeral("Enter the game clock or video timestamp and a description of the play.");
+
+    const resolved = await resolveGenesisMatchupForThread(
+      admin,
+      thread,
+      genesisRoom
+    );
+    if ("error" in resolved) return respondToResolveError(resolved);
+
+    const auth = await authorizeGenesisScheduleOrFinal(
+      admin,
+      resolved.matchup,
+      interaction.guild_id,
+      interaction.member?.roles,
+      resolved.seasonData.discordTeamRoleIds,
+      resolved.commissionerUserId,
+      discordUserId
+    );
+    if (!auth.ok) return ephemeral(auth.error);
+
+    const m = resolved.matchup;
+    if (m.status === "voided") return ephemeral("This matchup has been voided.");
+    const failure = "I couldn’t confirm a private DM. Send the play directly to the commissioner.";
+    if (!resolved.commissionerUserId) return ephemeral(failure);
+    const {data: owner, error} = await admin.from("discord_links")
+      .select("discord_user_id").eq("user_id", resolved.commissionerUserId).maybeSingle();
+    if (error || !owner?.discord_user_id) return ephemeral(failure);
+    const period = m.stage?.trim() || (m.seasonWeek ? "Week " + (m.seasonWeek - 1) : "");
+    const ok = await sendPlayRequest({
+      guild, thread, event, recipient: owner.discord_user_id, sender: discordUserId,
+      displayName: discordDisplayName, when, play,
+      game: [m.awayTeam + " @ " + m.homeTeam, period, m.seasonYear].filter(Boolean).join(" · "),
+    }, process.env.DISCORD_BOT_TOKEN?.trim() || "");
+    return ephemeral(ok ? "✅ Sent privately to the commissioner for review. Remember /final if the score is missing." : failure);
   }
 
   // Slash command: /final

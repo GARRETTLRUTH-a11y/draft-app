@@ -67,7 +67,8 @@ async function post(room: SeasonData, m: Match) {
         teams,
         m.watch?.review
           ? "This result needs review. Confirm a played final or ask the commissioner to void a simulation or force win."
-          : "Genesis hasn’t confirmed the final yet. Submit the score if the game is over. Still Playing checks again in 30 minutes. Game Delayed pauses automatic grading.",
+          : "Genesis hasn’t confirmed the final yet. If the game is over, use **/final** to enter the score. Still Playing checks again in 30 minutes. Game Delayed pauses automatic grading.",
+        "⭐ After **/final**, use **/nominate** here with the game clock and play description to DM the commissioner.",
       ].join("\n")
     : [
         kind === "kickoff"

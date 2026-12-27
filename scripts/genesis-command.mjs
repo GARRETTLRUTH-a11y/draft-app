@@ -1,7 +1,7 @@
 // Reconcile only the verified production app after a successful build.
 import { memberRelease } from "../lib/genesisRelease.ts";
 import { checkBot } from "../lib/launchRoster.ts";
-import { ensureRtaCommand } from "../lib/rtaCommand.ts";
+import { ensureRtaCommand, nominateCommand } from "../lib/rtaCommand.ts";
 
 if (memberRelease()) {
   const bot = await checkBot();
@@ -12,4 +12,11 @@ if (memberRelease()) {
     process.env.DISCORD_BOT_TOKEN.trim(),
   );
   console.log("Genesis member /rta verified");
+  await ensureRtaCommand(
+    bot.guildId,
+    process.env.DISCORD_APPLICATION_ID.trim(),
+    process.env.DISCORD_BOT_TOKEN.trim(),
+    fetch, nominateCommand,
+  );
+  console.log("Genesis member /nominate verified");
 }

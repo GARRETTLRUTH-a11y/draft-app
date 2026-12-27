@@ -826,7 +826,7 @@ export async function postGenesisFinalScorePrompt(
           matchup.stage?.trim()
             ? `Stage: **${matchup.stage.trim()}, ${matchup.seasonYear}**`
             : `Season: **${matchup.seasonYear}**`,
-          "If the game is over, submit the score so Genesis can grade the locked picks.",
+          "Use **/final** to enter the score. Then use **/nominate** with the game clock and play description to DM the commissioner.",
         ].join("\n"),
         components: [
           {
@@ -959,6 +959,7 @@ export async function postGenesisFinalToThread(input: {
           input.matchup.stage?.trim()
             ? `Stage: **${input.matchup.stage.trim()}, ${input.matchup.seasonYear}**`
             : `Season: **${input.matchup.seasonYear}**`,
+          "⭐ Play of the Week? Use **/nominate** here with the clock and a description to DM the commissioner.",
           `Locked line: **${input.matchup.displayLine}**`,
           ...(genesisLineMovementText(input.matchup)
             ? [`Line movement: **${genesisLineMovementText(input.matchup)}**`]

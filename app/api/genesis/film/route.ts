@@ -17,6 +17,7 @@ import {
   FilmError,
   publicView,
   approve,
+  selectDraft,
   bracket,
   nextRound,
   settle,
@@ -155,7 +156,7 @@ async function serve(request: Request) {
           "An existing clip has different details or was passed over. Check Commissioner Review.");
         await clipBytes(found.id, found.digest);
         return json({ verified:true, id:found.id, digest:found.digest,
-          season:found.season, week:found.week, team:found.team });
+          season:found.season, week:found.week, team:found.team, drafted:!!found.drafted });
       }
       requireFilm(!state.clips.some(samePlay), "This play is already in the vault with a different clip. Check Commissioner Review.");
       requireFilm(validWeek && (timing === "publish" || timing === "schedule"),
@@ -165,6 +166,12 @@ async function serve(request: Request) {
       requireFilm(!state.ballots.some((b) => b.season === season &&
           (b.week === input.week || b.round)), "This ballot is locked. Keep your recording.");
       return json({ verified:false });
+    }
+    if (op === "draft") {
+      requireFilm(validWeek && (timing === "schedule" || timing === "publish") &&
+        typeof id === "string" && typeof input.add === "boolean", "Refresh the ballot week.");
+      const drafted = await editFilm(s => selectDraft(s,id,season,input.week,input.add));
+      return json({ drafted, message: drafted ? "Added to the private ballot draft." : "Removed from the ballot draft. Clip kept." });
     }
     if (op === "submit") {
       requireFilm(
@@ -206,6 +213,7 @@ async function serve(request: Request) {
           "That clip has already been saved.",
         );
         s.clips.push(c);
+        if (input.draft === true) selectDraft(s, c.id, season, c.week, true);
       });
       return json({
         message: "Verified and saved privately. No Discord post.",
@@ -219,6 +227,7 @@ async function serve(request: Request) {
           "Only unpublished clips can be changed.",
         );
         c.rejected = op === "reject";
+        if (c.rejected) c.drafted = false;
       });
       return json({ message: "Review updated." });
     }
@@ -238,7 +247,10 @@ async function serve(request: Request) {
           input.confirm === true,
         "Approve the selected nominees first.",
       );
-      await editFilm((s) =>
+      await editFilm((s) => {
+        const saved = s.clips.filter(c => c.season === season && c.week === input.week && c.drafted && !c.rejected);
+        requireFilm(saved.length === input.ids.length && saved.every(c => input.ids.includes(c.id)),
+          "The draft changed. Refresh and review the nominees before approval.");
         approve(
           s,
           input.ids,
@@ -246,8 +258,8 @@ async function serve(request: Request) {
           input.week,
           timing === "schedule",
           Date.now(),
-        ),
-      );
+        );
+      });
     } else if (op === "bracket") {
       requireFilm(
         input.confirm === true &&

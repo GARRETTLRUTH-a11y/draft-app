@@ -11,6 +11,7 @@ export type Clip = {
   note: string;
   digest: string;
   rejected?: boolean;
+  drafted?: boolean;
 };
 export type Ballot = {
   id: string;
@@ -120,6 +121,18 @@ export function vote(
   );
   b.votes[String(voter.id)] = id;
   return c;
+}
+// Private selections are not ballots. Only approval creates a deliverable ballot.
+export function selectDraft(s: Vault, id: string, season: number, week: number, add: boolean) {
+  const c = s.clips.find(t => t.id === id && t.season === season && t.week === week);
+  requireFilm(c && !c.rejected, "Check the clip and its week in Film Vault.");
+  requireFilm(!s.ballots.some(b => b.season === season && (b.week === week || b.round)),
+    "This ballot is locked. No changes were made.");
+  if (add && !c.drafted) requireFilm(s.clips.filter(t => t.drafted && !t.rejected &&
+    t.season === season && t.week === week).length < 5,
+    "Five nominees are already selected. Remove one from the website draft and retry.");
+  c.drafted = add;
+  return c.drafted;
 }
 export function approve(
   s: Vault,
@@ -268,6 +281,7 @@ export function publicView(
       week: c.week,
       note: owner ? c.note : undefined,
       rejected: c.rejected,
+      drafted: owner ? !!c.drafted : undefined,
       eligible: !!voter && voter.team !== c.team && voter.name !== c.coach,
     }));
   return {

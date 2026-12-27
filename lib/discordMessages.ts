@@ -2,6 +2,7 @@
 // host-triggered /api/discord/notify route and the background
 // /api/cron/season-reminders route, so both produce identical formatting.
 
+import { advanceReminder } from "./advancePolicy";
 import { leagueOrigin } from "@/lib/leagueShare";
 import { formatWeekLabel, REMINDER_TIMEZONE } from "@/lib/season";
 import type {
@@ -215,7 +216,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
       // Same big/bold + red + @everyone treatment as the granted alert --
       // the requested-until date gets its own "## " header line instead
       // of being buried in the embed, same as New Advance Time does below.
-      content: `@everyone\n# ⏸️ Extension Requested\n## 🕒 Requested Until: ${formatRequestedDate(payload.requestedUntilDate)}`,
+      content: `@everyone\n# ⏸️ Extension Requested\n## 🕒 Requested Until: ${formatRequestedDate(payload.requestedUntilDate)}\n${advanceReminder}`,
       embeds: [
         {
           description: `${personLine({ name: payload.playerName, team: payload.team })} requested an extension for ${formatWeekLabel(payload.week)}.${reasonLine}`,
@@ -235,7 +236,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
       // Same big/bold + red + @everyone treatment as the request alert,
       // and the new time gets the same "## " header size/placement as
       // Planned Advance elsewhere instead of being buried in the embed.
-      content: `@everyone\n# ✅ Extension Granted\n## 🕒 New Advance Time: ${payload.newTime}`,
+      content: `@everyone\n# ✅ Extension Granted\n## 🕒 New Advance Time: ${payload.newTime}\n${advanceReminder}`,
       embeds: [
         {
           description: `${personLine({ name: payload.playerName, team: payload.team })}'s extension for ${formatWeekLabel(payload.week)} was granted.`,
@@ -258,7 +259,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
     }
 
     return {
-      content: `@everyone\n# ❌ Extension Denied\n## 🗓️ Advance Remains: ${payload.plannedAdvanceTime}`,
+      content: `@everyone\n# ❌ Extension Denied\n## 🗓️ Advance Remains: ${payload.plannedAdvanceTime}\n${advanceReminder}`,
       embeds: [
         {
           description: `${personLine({ name: payload.playerName, team: payload.team })}'s extension request for ${formatWeekLabel(payload.week)} was denied. The planned advance time is unchanged.`,
@@ -279,7 +280,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
     // get bigger text, since embeds don't support custom font sizes.
     // Planned Advance Time lives here (not as an embed field) so it's
     // actually readable at a glance instead of small embed text.
-    const summaryHeader = `# ${payload.periodHeading}\n## 🗓️ Planned Advance: ${plannedAdvance}`;
+    const summaryHeader = `# ${payload.periodHeading}\n## 🗓️ Planned Advance: ${plannedAdvance}\n${advanceReminder}`;
 
     return {
       content: payload.pingEveryone ? `@everyone\n${summaryHeader}` : summaryHeader,
@@ -299,7 +300,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
     if (!payload.periodHeading || !payload.summary || !payload.seasonId) return null;
 
     const plannedAdvance = payload.plannedAdvanceTime || "Not set";
-    const header = `# ⏰ ${payload.periodHeading}\n## 🗓️ Planned Advance: ${plannedAdvance}`;
+    const header = `# ⏰ ${payload.periodHeading}\n## 🗓️ Planned Advance: ${plannedAdvance}\n${advanceReminder}`;
 
     return {
       content: payload.pingEveryone ? `@everyone\n${header}` : header,
@@ -320,7 +321,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
     if (!payload.periodHeading || !payload.seasonId) return null;
 
     const plannedAdvance = payload.plannedAdvanceTime || "Not set";
-    const nudgeHeader = `# ${payload.periodHeading}\n## 🗓️ Planned advance: ${plannedAdvance}`;
+    const nudgeHeader = `# ${payload.periodHeading}\n## 🗓️ Planned advance: ${plannedAdvance}\n${advanceReminder}`;
 
     return {
       content: payload.pingEveryone ? `@everyone\n${nudgeHeader}` : nudgeHeader,

@@ -1,4 +1,5 @@
 "use client";
+import { advancePolicy } from "@/lib/advancePolicy";
 import { useState } from "react";
 import { advancePlan, type AdvancePlan } from "@/lib/advancePlan";
 import { AdvancePlanFields } from "./AdvancePlanFields";
@@ -366,6 +367,7 @@ export function AdvanceDesk({
         <h3>Extension requests</h3>
         <b>{pending.length} pending</b>
       </div>
+      <p>{advancePolicy}</p>
       {pending.map(card)}
       {resolved.length > 0 && (
         <details>

@@ -1,4 +1,5 @@
 "use client";
+import { advancePolicy } from "@/lib/advancePolicy";
 import { useState } from "react";
 import { localInput, timeValue } from "@/lib/rtaActions";
 import {
@@ -58,6 +59,7 @@ export function AdvancePlanFields({
           <h3>When is the next advance?</h3>
         </>
       )}
+      <p>{advancePolicy}</p>
       <div className="wp-options" role="group" aria-label="Advance format">
         {Object.entries({
           time: "Date & time",

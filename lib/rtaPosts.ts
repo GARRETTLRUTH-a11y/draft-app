@@ -1,3 +1,4 @@
+import { advanceReminder } from "./advancePolicy";
 import { boardMessage } from "./rtaBoard";
 import { createHash } from "node:crypto";
 import {
@@ -64,13 +65,14 @@ export function rtaPost(
       description = "Advance unchanged · " + advance;
     }
   }
+  description += "\n\n" + advanceReminder;
   const announce = action === "repost";
   const key = r
     ? [r.id, r.status]
     : [action, Math.floor(now / 15000), description, fields];
   return {
     content: announce
-      ? "# " + week + "\n## 🗓️ " + "Planned advance" + " · " + advance
+      ? "# " + week + "\n## 🗓️ " + "Planned advance" + " · " + advance + "\n" + advanceReminder
       : undefined,
     embeds: announce
       ? []

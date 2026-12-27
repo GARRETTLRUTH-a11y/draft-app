@@ -1,4 +1,5 @@
 "use client";
+import { advancePolicy } from "@/lib/advancePolicy";
 import { cpuAt } from "@/lib/autopilot";
 import { SchoolName } from "@/components/School";
 import Link from "next/link";
@@ -65,6 +66,7 @@ export function RtaPanel({
             ? formatAdvanceWindow(room.advanceWindow)
             : "Time to be announced"}
         </p>
+        <p>{advancePolicy}</p>
         {countdown && <strong>{countdown}</strong>}
         <div className="pl-metric">
           <b>

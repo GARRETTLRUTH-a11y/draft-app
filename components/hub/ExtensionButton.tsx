@@ -1,4 +1,5 @@
 "use client";
+import { advancePolicy, requestGuidance } from "@/lib/advancePolicy";
 import { useEffect, useRef, useState } from "react";
 import {
   deadline,
@@ -141,6 +142,8 @@ export function ExtensionButton({
               </div>
               <h2 id="gx-heading">Request extension</h2>
               <p>Current advance · {deadline(room)}</p>
+              <p>{advancePolicy}</p>
+              <p>{requestGuidance}</p>
               <label>
                 Why do you need more time?
                 <textarea
@@ -170,8 +173,7 @@ export function ExtensionButton({
                       .timeZone.replaceAll("_", " ")}
               </small>
               <p>
-                Discord will show your team, reason and play time. The advance
-                stays the same until the commissioner approves.
+                Discord will show your team, reason and play time.
               </p>
               {error && <p role="alert">{error}</p>}
               <div className="gx-actions">

@@ -1,3 +1,4 @@
+import { advanceReminder } from "./advancePolicy";
 import { nextGames, waitingGame, type Slate } from "./rtaGame";
 import { createHash } from "node:crypto";
 import { genesisRoom } from "./genesisRelease";
@@ -97,6 +98,7 @@ export function boardMessage(
   const header = [
     "# " + boardTitle(room),
     "## ⏰ Next Advance · " + planned,
+    advanceReminder,
     "**RTA · " +
       count("ready") +
       " of " +

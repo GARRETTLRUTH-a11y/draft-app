@@ -1,3 +1,4 @@
+import { advancePolicy } from "@/lib/advancePolicy";
 import { PlayerLink } from "./PlayerLink";
 import { Broadcasts, Install } from "./GenesisApp";
 import { ExtensionButton } from "./ExtensionButton";
@@ -367,6 +368,7 @@ export function PlayerHome({
                 <Mark icon="ready" />
                 <h2>Ready To Advance</h2>
               </div>
+              <p>{advancePolicy}</p>
               <div className="pl-metric">
                 <b className={ready ? "pl-done" : ""}>
                   {ready && <Mark icon="check" />}

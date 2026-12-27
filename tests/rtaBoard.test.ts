@@ -40,6 +40,9 @@ function room() {
 test("One compact roster with two sources, a prominent advance window and no autopilot in the count", () => {
   const r = room(),
     b = boardMessage(r, opts.ready);
+  assert.match(b.content, /48-hour target/);
+  assert.match(b.content, /72 hours total with commissioner approval/);
+  assert.match(b.content, /rare circumstances/);
   assert.deepEqual(b.embeds, []);
   assert.deepEqual(b.allowed_mentions, { parse: [] });
   assert.equal(b.flags, 4096);

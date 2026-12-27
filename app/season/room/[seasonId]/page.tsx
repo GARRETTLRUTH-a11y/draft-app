@@ -1,4 +1,5 @@
 "use client";
+import { advancePolicy } from "@/lib/advancePolicy";
 
 import { realMessage } from "@/lib/advancePlan";
 import { cpuAt } from "@/lib/autopilot";
@@ -4786,6 +4787,7 @@ export default function SeasonRoomPage() {
 
             <div className="mt-6 border-t border-white/10 pt-6">
               <h3 className="text-lg font-black">Anticipated Advance Time</h3>
+              <p className="mt-2 text-sm text-slate-400">{advancePolicy}</p>
               <p className="mt-2 text-sm text-slate-400">
                 A rough window for when you plan to advance — hour precision
                 only, e.g. 7:00 PM – 10:00 PM. Or skip the date/time below and
@@ -5416,6 +5418,7 @@ export default function SeasonRoomPage() {
                 {!readyPlayerIds.has(myPlayer.id) && (
                   <div className="mt-6 border-t border-white/10 pt-6">
                     <h3 className="text-lg font-black">Request an Extension</h3>
+              <p className="mt-2 text-sm text-slate-400">{advancePolicy}</p>
 
                     {!myPendingOrGrantedRequest ? (
                       <>
@@ -6352,6 +6355,7 @@ export default function SeasonRoomPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
             <h3 className="text-lg font-black">Estimated Advance Time</h3>
+              <p className="mt-2 text-sm text-slate-400">{advancePolicy}</p>
             <p className="mt-2 text-sm text-slate-400">
               Enter a time or custom message for{" "}
               {formatWeekLabel(currentWeek + 1)} so it&apos;s included in the
@@ -6442,6 +6446,7 @@ export default function SeasonRoomPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
             <h3 className="text-lg font-black">Grant Extension</h3>
+              <p className="mt-2 text-sm text-slate-400">{advancePolicy}</p>
             <p className="mt-2 text-sm text-slate-400">
               {players.find((p) => p.id === grantModalRequest.playerId)?.name || "This player"}{" "}
               asked for until{" "}

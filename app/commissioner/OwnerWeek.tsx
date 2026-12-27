@@ -13,15 +13,23 @@ import { Rules } from "../rules/Rules";
 import "../rules/rules.css";
 import { CheckIns } from "./CheckIns";
 import { RosterPanel } from "./RosterPanel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { browserSession, supabase } from "@/lib/supabaseClient";
 import { DashboardBar } from "@/components/hub/DashboardBar";
+import { Directory } from "@/components/hub/Directory";
+import {
+  reports,
+  type Destination,
+  type Section,
+} from "@/components/hub/sections";
+import "./tools.css";
 import { WeekPrep } from "./WeekPrep";
 
 const WarRoom = dynamic(() => import("./WarRoom"), { ssr: false });
 
 export function OwnerWeek() {
+  const menu = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState("weekly");
   const [visitedRules, keepRules] = useState(false);
   const draft = mode === "draft";
@@ -122,119 +130,148 @@ export function OwnerWeek() {
       subscription.unsubscribe();
     };
   }, []);
+  const primary = [
+    ["weekly", "Weekly", "Weekly tools"],
+    ["rta", "RTA", "RTA, extensions & Discord"],
+    ["pvp-status", "PvP", "PvP status & rulings"],
+    ["inbox", "Inbox", "Inbox"],
+  ];
+  const tools: Section[] = [
+    {
+      title: "League setup",
+      links: [
+        ["#onboarding", "Invite New Player", "onboarding join settings"],
+        ["#coaches", "Coaches", "roster management"],
+        ["#rules", "Rulebook", "rules"],
+        ["#draft", "Draft Room", "assignments"],
+        [room, "Manage Season"],
+      ],
+    },
+    {
+      title: "Game management",
+      links: [
+        ["#operations", "Operations & Alerts"],
+        [room + "#matchup-form", "Manual Line Controls", "betting odds"],
+        ["/film-vault?manage=1", "Review Play of the Week", "film vault"],
+        ...(personal
+          ? [["#war-room", "War Room", "recruiting"] as Destination]
+          : []),
+      ],
+    },
+    reports.history,
+  ];
+  const active = mode === "war-room" && !personal ? "weekly" : mode;
+  const selected = tools
+    .flatMap((group) => group.links)
+    .find(([url]) => url === "#" + active);
   if (access === "owner" && room)
     return (
       <>
         <h1 className="sr-only">Commissioner dashboard</h1>
         <DashboardBar admin canManage />
-        <a className="ob-invite" href="#onboarding" aria-current={mode === "onboarding" ? "page" : undefined}>
-          <span aria-hidden="true">＋</span> Invite New Player
-        </a>
-        <JoinAlerts key={account} account={account} />
-        <div className="gd-modes" role="group" aria-label="Commissioner tools">
-          {[
-            "Weekly tools",
-            "Operations",
-            "War Room",
-            "Inbox",
-            "PvP Status & Rulings",
-            "RTA",
-            "Coaches",
-            "Rules",
-            "Draft",
-          ].map((text, i) => {
-            const key = [
-              "weekly",
-              "operations",
-              "war-room",
-              "inbox",
-              "pvp-status",
-              "rta",
-              "coaches",
-              "rules",
-              "draft",
-            ][i];
-            if (key === "war-room" && !personal) return null;
-            return (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={mode === key}
-                onClick={() => {
-                  if (key === "rules") keepRules(true);
-                  remember(account, key);
-                  setMode(key);
-                  history.replaceState(null, "", "#" + key);
-                }}
-              >
-                {text}
-                {key === "inbox" && alerts > 0 && (
-                  <b className="gd-count">{alerts}</b>
-                )}
-              </button>
-            );
-          })}
+        <div
+          className="gd-primary"
+          role="navigation"
+          aria-label="Commissioner tools"
+        >
+          {primary.map(([key, label, title]) => (
+            <a
+              key={key}
+              href={"#" + key}
+              aria-current={active === key ? "page" : undefined}
+              title={title}
+              aria-label={
+                key === "inbox" && alerts
+                  ? title + ", " + alerts + " alerts"
+                  : title
+              }
+            >
+              {label}
+              {key === "inbox" && alerts > 0 && (
+                <b className="gd-count">{alerts}</b>
+              )}
+            </a>
+          ))}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            data-selected={!!selected}
+            onClick={() => menu.current?.showModal()}
+          >
+            Manage
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              fill="none"
+            >
+              <path d="m3 6 5 5 5-5" />
+            </svg>
+          </button>
         </div>
-        {mode === "onboarding" && <InviteDesk key={account} account={account} room={room} />}
+        <Directory dialog={menu} title="Manage league" sections={tools} />
+        {selected && (
+          <div className="gd-location">
+            <button type="button" onClick={() => menu.current?.showModal()}>
+              Manage
+            </button>
+            <span aria-hidden="true"> / </span>
+            {selected[1]}
+          </div>
+        )}
+        <JoinAlerts key={account} account={account} />
+        {mode === "onboarding" && (
+          <InviteDesk key={account} account={account} room={room} />
+        )}
         {mode === "operations" && <Operations />}
         {mode === "war-room" && personal && (
           <WarRoom key={account} account={account} />
         )}
         {mode === "inbox" && <Inbox desk={desk} />}
-        {mode === "pvp-status" && <Rulings key={account} refreshInbox={desk.refresh} />}
+        {mode === "pvp-status" && (
+          <Rulings key={account} refreshInbox={desk.refresh} />
+        )}
         {mode === "rta" && <CheckIns refreshInbox={desk.refresh} />}
         {visitedRules && (
           <div className="g-rulebook rb-console" hidden={mode !== "rules"}>
             <Rules admin />
           </div>
         )}
-        {mode === "coaches" && <RosterPanel room={room} stories={desk.result?.stories} refreshArchive={desk.refresh} />}
-        {(mode === "weekly" || (mode === "war-room" && !personal)) && (
+        {mode === "coaches" && (
+          <RosterPanel
+            room={room}
+            stories={desk.result?.stories}
+            refreshArchive={desk.refresh}
+          />
+        )}
+        {active === "weekly" && (
           <div>
-            <a className="gd-alerts" href="#inbox">
-              <strong>Notification center →</strong>
-              <span>
-                {desk.error
-                  ? "Check inbox connection"
-                  : desk.result
-                    ? pending +
-                      " awaiting review · " +
-                      weekly +
-                      " weekly alerts"
-                    : "Checking for updates…"}
-              </span>
-            </a>
-            <div className="gd-tools gd-jumps">
-              <div>
-                <a href="#operations">Operations &amp; alerts</a>
-                <a href="/history#season-summary">Season Summary</a>
-                <a href="/history#cfb-hall-of-fame">CFB Hall of Fame</a>
-                <a href="/history#coach-graveyard">Coach Graveyard</a>
-                <a href="#rulings">PvP Status &amp; Rulings</a>
-                <a href="#rta">Extensions &amp; Discord</a>
-                <a href="#post-advance">Week opener &amp; lines</a>
-              </div>
-            </div>
-            <a
-              href="#rta"
-              className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-amber-200"
-            >
-              <strong>Manage team RTA →</strong>
-              <span className="text-sm">
-                Post status · Advance time · Extensions · Team check-ins
-              </span>
-            </a>
+            {(desk.error || alerts > 0) && (
+              <a className="gd-attention" href="#inbox">
+                <span>
+                  {desk.error
+                    ? "Check inbox connection"
+                    : [
+                        pending && pending + " awaiting review",
+                        weekly &&
+                          weekly +
+                            " weekly " +
+                            (weekly === 1 ? "alert" : "alerts"),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                </span>
+                Open inbox →
+              </a>
+            )}
             <WeekPrep preview={false} />
-            <div className="gd-tools"><h2>Film Room</h2>
-            <Link className="gh-btn" href="/film-vault?manage=1">Review Play of the Week →</Link></div>
-            <WeeklyRepost />
-            <div className="gd-tools">
-              <h2>League management</h2>
-              <div>
-                <Link href={room}>Manage season</Link>
-                <Link href={room + "#matchup-form"}>Manual line controls</Link>
-              </div>
-            </div>
+            <details className="gd-repost">
+              <summary>Weekly Preview · Review &amp; Repost</summary>
+              <WeeklyRepost />
+            </details>
           </div>
         )}
         <div hidden={!draft} className="gd-tools">

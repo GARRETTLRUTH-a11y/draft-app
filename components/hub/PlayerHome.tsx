@@ -608,16 +608,12 @@ export function PlayerHome({
             />
           )}
           <section className="pd-desk">
-            <h2>League Desk</h2>
+            <h2>Program Tools</h2>
             <Install />
             {[
               ["Depth Chart", "/programs?view=depth"],
               ["Player Tracker", "/programs?view=tracker"],
               ["Recruiting Intelligence", "/programs?view=scouting"],
-              ["SportsCenter", "/sportscenter"],
-              ["Game Day", "/gameday"],
-              ["Power Rankings", "/newsroom"],
-              ["Weekly Awards", "/awards"],
               ["Recruiting Updates", "/recruiting#updates"],
             ].map(([title, url]) => (
               <PlayerLink key={url} href={url}>

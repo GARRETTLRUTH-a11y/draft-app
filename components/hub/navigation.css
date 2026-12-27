@@ -1,11 +1,8 @@
 .gh .gn-dock,
-.gh .gn-shortcuts,
-.gh .gn-sheet:not([open]) {
+.gh .gn-shortcuts {
   display: none;
 }
-.gh.genesis .pl-top .gh-bar nav {
-  gap: clamp(12px, 1.65vw, 25px);
-}
+
 .gh.genesis .pl-top .gh-bar nav a {
   min-width: 0;
   color: #c7c9cd;
@@ -22,76 +19,30 @@
 .gh.genesis .pl-top .gh-bar {
   height: 72px;
 }
-.gh.genesis .pl-top .pl-extra {
-  white-space: nowrap;
+.gh.genesis .pl-top .gh-bar nav {
+  gap: clamp(20px, 3vw, 46px);
 }
-.gn-sheet {
-  background: #131518;
-  color: #fff;
-  width: min(100%, 520px);
-  max-width: 100%;
-  max-height: 88dvh;
-  margin: auto auto 0;
-  border: 1px solid #393b40;
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
-  overscroll-behavior: contain;
-}
-.gn-sheet::backdrop {
-  background: #000b;
-}
-body:has(.gn-sheet[open]) {
-  overflow: hidden;
-}
-.gn-sheet > div {
-  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
-}
-.gn-heading {
+.gh.genesis .pl-top .gn-more {
+  justify-self: end;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-.gn-heading strong {
-  font: 400 26px/1 var(--hub-display);
-  text-transform: uppercase;
-}
-.gn-heading button {
-  height: 44px;
-  width: 44px;
-  font-size: 28px;
-  border-radius: 50%;
-  background: #292b2e;
-}
-.gn-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 16px 0;
-}
-.gn-group strong {
-  grid-column: 1/-1;
-  color: var(--gold);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 3px;
-}
-.gn-group a,
-.gn-leagues {
-  display: flex;
-  align-items: center;
-  font-weight: 650;
+  gap: 10px;
+  color: #f2f2ef;
   font-size: 14px;
-  min-height: 46px;
+  font-weight: 650;
+  padding: 0 16px;
+  min-height: 42px;
+  border-radius: 9px;
+  background: #1b1c1e;
+  border: 1px solid #37383c;
 }
-.gn-group a {
-  padding: 8px 12px;
-  background: #202225;
-  border: 1px solid #33353a;
-  border-radius: 7px;
+.gn-more svg {
+  width: 17px;
+  color: var(--gold);
 }
-.gn-leagues {
-  justify-content: center;
+.gh.genesis .pl-top .gn-more:is(:hover, [data-selected="true"]) {
+  border-color: #b9985090;
+  background: #ebc56811;
   color: var(--gold);
 }
 @media (max-width: 940px) {
@@ -103,7 +54,7 @@ body:has(.gn-sheet[open]) {
     padding: 0;
   }
   .gh.genesis .pl-top .gh-bar nav,
-  .gh.genesis .pl-top .pl-extra {
+  .gh.genesis .pl-top .gn-more {
     display: none;
   }
   .gh.genesis .pl-top .genesis-logo {
@@ -175,27 +126,43 @@ body:has(.gn-sheet[open]) {
     bottom: calc(74px + env(safe-area-inset-bottom));
   }
   .gh.genesis .report-menu {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 7px;
-    overflow: auto;
-    padding: 3px 2px 8px;
-    scrollbar-width: thin;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
     margin-top: 12px;
   }
-  .gh.genesis .report-menu a {
-    flex: none;
-    min-height: 42px;
-    padding: 8px 13px;
-    font-size: 13px;
+  .gh.genesis .report-menu:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .gh.genesis .report-menu a[aria-current] {
-    order: -1;
+  .gh.genesis .report-menu a {
+    grid-column: auto;
+    min-height: 44px;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: clamp(12px, 3.3vw, 14px);
+    line-height: 1.25;
   }
   .gh.genesis .member-report {
     margin-top: 10px;
   }
 }
-.gh .gn-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:12px auto;padding:10px 14px;background:#231f15;border-left:3px solid var(--gold);font-size:14px;font-weight:750}
-.gh .gn-admin a{color:var(--gold);padding:6px 0}
-.gh .gn-admin a:last-child{margin-left:auto;color:#fff}
+.gh .gn-admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 12px auto;
+  padding: 10px 14px;
+  background: #231f15;
+  border-left: 3px solid var(--gold);
+  font-size: 14px;
+  font-weight: 750;
+}
+.gh .gn-admin a {
+  color: var(--gold);
+  padding: 6px 0;
+}
+.gh .gn-admin a:last-child {
+  margin-left: auto;
+  color: #fff;
+}

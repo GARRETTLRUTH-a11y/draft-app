@@ -8,29 +8,8 @@ import { PreviewHeader } from "./PreviewHeader";
 import { MemberProvider } from "./MemberView";
 import "./reports.css";
 
-const history = [
-  ["/history", "Record Books"],
-  ["/film-vault", "Film Vault"],
-  ["/history/images", "ChatGPT Imaging"],
-  ["/history#season-summary", "Season Summary"],
-  ["/history#cfb-hall-of-fame", "CFB Hall of Fame"],
-  ["/history#coach-graveyard", "Coach Graveyard"],
-  ["/stats", "Stat Leaders"],
-  ["/legacy", "Coach Legacy"],
-  ["/coaches", "Coaching Résumés"],
-  ["/#picks/leaderboard", "Betting Leaders"],
-];
-const news = [
-  ["/sportscenter", "SportsCenter"],
-  ["/gameday", "Game Day"],
-  ["/newsroom", "Power Rankings & Results"],
-  ["/awards", "Weekly Awards"],
-  ["/recruiting", "Recruiting Center"],
-];
-const teams = [
-  ["/teams", "Team Dashboard"],
-  ["/programs", "Rosters & Development"],
-];
+import { reports } from "./sections";
+
 type Path =
   | "/markets"
   | "/gameday"
@@ -73,21 +52,11 @@ export function ReportPage({
   )
     notFound();
   const group =
-    path === "/markets"
-      ? "picks"
-      : history.some(([p]) => p === path)
-        ? "history"
-        : teams.some(([p]) => p === path)
-          ? "teams"
-          : "news";
-  const links =
-    group === "picks"
-      ? []
-      : group === "history"
-        ? history
-        : group === "news"
-          ? news
-          : teams;
+    Object.keys(reports).find((key) =>
+      reports[key].links.some(([url]) => url === path),
+    ) ?? "picks";
+  const section = reports[group];
+  const links = section?.links.map(([url, label]) => [url, label]) ?? [];
   return (
     <div className="gh genesis">
       {member ? (
@@ -97,7 +66,8 @@ export function ReportPage({
           checkIn={"/season/room/" + genesisRoom + "?view=player"}
         />
       ) : (
-        path !== "/film-vault" && path !== "/history/images" &&
+        path !== "/film-vault" &&
+        path !== "/history/images" &&
         path !== "/markets" &&
         path !== "/stats" &&
         path !== "/awards" &&
@@ -110,13 +80,7 @@ export function ReportPage({
         <div
           className="gh-wrap report-menu"
           role="navigation"
-          aria-label={
-            group === "history"
-              ? "League History"
-              : group === "teams"
-                ? "Team Reports"
-                : "Weekly News"
-          }
+          aria-label={section.title}
         >
           {group === "history" ? (
             <HistoryTabs links={links} path={path} />

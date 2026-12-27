@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState, useEffect } from "react";
 import { remembered, playerMode } from "@/lib/dashboardMode";
 import { supabase } from "@/lib/supabaseClient";
+import { Directory } from "./Directory";
+import { directory } from "./sections";
 import "./hub.css";
 import "./genesis.css";
 import "./player.css";
@@ -87,50 +89,18 @@ export function PlayerNav({
     ["picks", "Betting", root + "#picks"],
     ["news", "News", "/newsroom"],
   ] as const;
-  const school = ["teams", "Teams", "/teams"] as const;
-  const extra = [
-    ["history", "History", "/history"],
+  const desktop = [
+    ...main,
+    ["teams", "Teams", "/teams"],
     ["contacts", "Contacts", "/contacts"],
-    ["rules", "Rules", "/rules"],
   ] as const;
-  const draft = root + "#draft";
   const current = (id: string) =>
     active === id ? ("page" as const) : undefined;
-  const groups = [
-    [
-      "League",
-      [
-        ["Teams", "/teams"],
-        ["Roster & Development", "/programs"],
-        ["Recruiting Intelligence", "/programs?view=scouting"],
-        ["Contacts", "/contacts"],
-        ["Rulebook", "/rules"],
-        ["Annual Draft", draft],
-      ],
-    ],
-    [
-      "This Week",
-      [
-        ["SportsCenter", "/sportscenter"],
-        ["Game Day", "/gameday"],
-        ["Recruiting", "/recruiting"],
-        ["Weekly Awards", "/awards"],
-      ],
-    ],
-    [
-      "History",
-      [
-        ["Record Books", "/history"],
-        ["ChatGPT Imaging", "/history/images"],
-        ["Season Summary", "/history#season-summary"],
-        ["CFB Hall of Fame", "/history#cfb-hall-of-fame"],
-        ["Coach Graveyard", "/history#coach-graveyard"],
-        ["Coach Legacy", "/legacy"],
-        ["Stat Leaders", "/stats"],
-        ["Betting Leaders", root + "#picks/leaderboard"],
-      ],
-    ],
-  ] as const;
+  function openMenu() {
+    sheet.current?.showModal();
+    if (window.matchMedia("(pointer:fine)").matches)
+      sheet.current?.querySelector("input")?.focus();
+  }
   return (
     <>
       <header className="gh-top pl-top">
@@ -141,27 +111,26 @@ export function PlayerNav({
             aria-label="Genesis Dynasty home"
           />
           <nav aria-label="League sections">
-            {[main[0], main[1], main[2], school, main[3], ...extra].map(
-              ([id, label, url]) => (
-                <PlayerLink
-                  key={id}
-                  href={url}
-                  aria-current={current(id)}
-                  title={id === "weekly" ? "Ready To Advance" : undefined}
-                >
-                  {label}
-                </PlayerLink>
-              ),
-            )}
+            {desktop.map(([id, label, url]) => (
+              <PlayerLink
+                key={id}
+                href={url}
+                aria-current={current(id)}
+                title={id === "weekly" ? "Ready To Advance" : undefined}
+              >
+                {label}
+              </PlayerLink>
+            ))}
           </nav>
-          <div className="pl-extra">
-            <PlayerLink href={draft} aria-current={current("draft")}>
-              Draft
-            </PlayerLink>
-            <Link className="gh-subtle" href="/league">
-              My leagues
-            </Link>
-          </div>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="gn-more"
+            data-selected={!desktop.some(([id]) => id === active)}
+            onClick={openMenu}
+          >
+            <Icon name="more" /> More
+          </button>
           <div className="gn-shortcuts">
             <PlayerLink href="/teams" aria-current={current("teams")}>
               Teams
@@ -199,54 +168,17 @@ export function PlayerNav({
           type="button"
           aria-haspopup="dialog"
           data-selected={!main.some(([id]) => active === id)}
-          onClick={() => sheet.current?.showModal()}
+          onClick={openMenu}
         >
           <Icon name="more" />
           More
         </button>
       </nav>
-      <dialog
-        ref={sheet}
-        aria-labelledby="gn-heading"
-        className="gn-sheet"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) sheet.current?.close();
-        }}
-      >
-        <div>
-          <div className="gn-heading">
-            <strong id="gn-heading">Genesis Dynasty</strong>
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={() => sheet.current?.close()}
-            >
-              ×
-            </button>
-          </div>
-          {groups.map(([label, links]) => (
-            <div key={label} className="gn-group">
-              <strong>{label}</strong>
-              {links.map(([text, url]) => (
-                <PlayerLink
-                  key={url}
-                  href={url}
-                  onClick={() => sheet.current?.close()}
-                >
-                  {text}
-                </PlayerLink>
-              ))}
-            </div>
-          ))}
-          <Link
-            className="gn-leagues"
-            href="/league"
-            onClick={() => sheet.current?.close()}
-          >
-            My leagues →
-          </Link>
-        </div>
-      </dialog>
+      <Directory
+        dialog={sheet}
+        title="League directory"
+        sections={directory(root)}
+      />
     </>
   );
 }

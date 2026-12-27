@@ -8,6 +8,7 @@ import { latestRevision, readEdition } from "@/lib/handbookStore";
 import { ReviewError } from "@/lib/dynasty";
 import { readSnapshot } from "@/lib/readDynasty";
 import {
+  defaultPrestigeCap,
   newCoachLimits,
   publicLimits,
   unrestricted,
@@ -237,7 +238,7 @@ export async function POST(request: Request) {
       );
       return reply({
         defaults: {
-          cap: previous?.cap ?? 3.5,
+          cap: defaultPrestigeCap,
           limits: previous?.limits ?? newCoachLimits,
         },
         notice,

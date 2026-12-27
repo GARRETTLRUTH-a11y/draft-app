@@ -1,7 +1,11 @@
 "use client";
 import { useState } from "react";
 import { CFB_TEAMS } from "@/lib/cfbTeams";
-import { describeLimits, type TeamLimits } from "@/lib/teamLimits";
+import {
+  prestigePolicy,
+  describeLimits,
+  type TeamLimits,
+} from "@/lib/teamLimits";
 const schools = CFB_TEAMS.map((t) => t.name).sort((a, b) => a.localeCompare(b));
 const counts = Array.from({ length: 13 }, (_, i) => i);
 export function TeamEligibility({
@@ -96,7 +100,7 @@ export function TeamEligibility({
               >
                 {Array.from({ length: 10 }, (_, i) => (i + 1) / 2).map((n) => (
                   <option value={n} key={n}>
-                    {n} ★ And Below
+                    {n.toFixed(1)} ★ And Below{n === 3 ? " (Default)" : ""}
                   </option>
                 ))}
               </select>
@@ -173,9 +177,9 @@ export function TeamEligibility({
             </div>
           )}
           <p>
-            These settings apply to this invite. Your last invite this season
-            supplies the defaults for the next one. Existing invites keep their
-            own limits.
+            {prestigePolicy} Your prestige selection applies to this invitation.
+            The next invitation starts at 3.0 stars. Other filters carry over.
+            Existing invitations keep their own limits.
           </p>
           <button
             type="button"

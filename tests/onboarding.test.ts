@@ -16,7 +16,13 @@ import {
   type Invite,
   type Claim,
 } from "../lib/onboarding";
-import { unrestricted, newCoachLimits, publicLimits } from "../lib/teamLimits";
+import {
+  defaultPrestigeCap,
+  describeLimits,
+  unrestricted,
+  newCoachLimits,
+  publicLimits,
+} from "../lib/teamLimits";
 import {
   confirmedSchool,
   eligibleSchools,
@@ -122,7 +128,9 @@ test("uses exact half-star cap, excludes CPU reservations, players, wagers, EA u
     eligibleSchools(room, feed(), 3.5, 123).map((s) => s.name),
     ["Colorado"],
   );
-  assert.deepEqual(eligibleSchools(room, feed(), 3, 123), []);
+  assert.equal(defaultPrestigeCap, 3);
+  assert.match(describeLimits(defaultPrestigeCap, newCoachLimits), /≤ 3\.0 ★/);
+  assert.deepEqual(eligibleSchools(room, feed(), defaultPrestigeCap, 123), []);
   assert.equal(eligibleSchools(room, feed(), 4, 123).length, 2);
   const changed = feed();
   changed.members.data_version++;

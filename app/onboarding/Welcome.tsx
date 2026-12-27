@@ -9,7 +9,11 @@ import type { Edition } from "@/lib/handbook";
 import { zones, type Profile } from "@/lib/contactFields";
 import type { School } from "@/lib/onboardingTeams";
 import { TeamLogo } from "@/components/School";
-import { describeLimits, type PlayerLimits } from "@/lib/teamLimits";
+import {
+  prestigePolicy,
+  describeLimits,
+  type PlayerLimits,
+} from "@/lib/teamLimits";
 import { call, date, Schools } from "./Shared";
 export type State = {
   revision: number;
@@ -682,7 +686,11 @@ export function PlayerSteps({
       {data?.step === "team" && (
         <>
           <p>
-            <strong>{describeLimits(data.cap, data.limits)}</strong>
+            {prestigePolicy}
+            <br />
+            <strong>
+              Your invitation · {describeLimits(data.cap, data.limits)}
+            </strong>
             <br />
             These are potential matchups against current coaches. Games marked
             “This Week” count only if you join before kickoff. We’ll check again

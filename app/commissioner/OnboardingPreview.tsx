@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { describeLimits, type TeamLimits } from "@/lib/teamLimits";
+import {
+  prestigePolicy,
+  describeLimits,
+  type TeamLimits,
+} from "@/lib/teamLimits";
 import { call } from "../onboarding/Shared";
 import { PlayerSteps, type State } from "../onboarding/Welcome";
 
@@ -133,8 +137,8 @@ function Walk({
         <h1>You’re Invited To Genesis Dynasty!</h1>
         <p>
           Review the rules, complete your contact card and choose an available
-          program. {describeLimits(cap, limits)}. This private invite expires in
-          7 days.
+          program. {prestigePolicy} Your invitation ·{" "}
+          {describeLimits(cap, limits)}. This private invite expires in 7 days.
         </p>
         <button
           className="ob-go"

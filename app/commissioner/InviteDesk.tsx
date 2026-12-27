@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { JoinSettings } from "./JoinSettings";
 import { TeamEligibility } from "./TeamEligibility";
 import {
+  defaultPrestigeCap,
   describeLimits,
   newCoachLimits,
   type TeamLimits,
@@ -51,7 +52,7 @@ export function InviteDesk({
     [note, tell] = useState(""),
     [error, fail] = useState("");
   const [target, enter] = useState(""),
-    [cap, limit] = useState(3.5),
+    [cap, limit] = useState(defaultPrestigeCap),
     [instructions, write] = useState(""),
     [method, choose] = useState("search"),
     [pool, preview] = useState<Pool>();
@@ -110,6 +111,7 @@ export function InviteDesk({
       show(result);
       tell(result.notice);
       if (action === "create") {
+        limit(result.defaults.cap);
         enter("");
         preview(undefined);
       }

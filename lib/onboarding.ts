@@ -12,7 +12,12 @@ import { changeRoster } from "./coachJobs";
 import { fields, type Contact } from "./contactFields";
 import { parseChanges, updateProfile } from "./contactEdits";
 import { readLimits, type School } from "./onboardingTeams";
-import { describeLimits, unrestricted, type TeamLimits } from "./teamLimits";
+import {
+  prestigePolicy,
+  describeLimits,
+  unrestricted,
+  type TeamLimits,
+} from "./teamLimits";
 import type { SeasonData } from "./season";
 import { saveSeason } from "./saveSeason";
 
@@ -354,6 +359,8 @@ export async function sendInvitation(i: Invite) {
   await call("/channels/" + dm.id + "/messages", {
     content:
       "🏈 **You’re invited to Genesis Dynasty!**\nReview the rules, complete your contact card and choose an available program.\n" +
+      prestigePolicy +
+      "\nYour invitation · " +
       describeLimits(i.cap, i.limits ?? unrestricted) +
       "\nThis private invite expires <t:" +
       Math.floor(i.expires / 1000) +

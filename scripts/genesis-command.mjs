@@ -69,7 +69,11 @@ if (memberRelease()) {
         if(!full.ok)return;
         buf=Buffer.from(await full.arrayBuffer());
       }
-      if(buf.length!==size)throw {name:"length"};
+      if(buf.length!==size){
+        if(buf.length>25000000||!buf.length)return;
+        const metadata=await sharp(buf,{limitInputPixels:48000000}).metadata();
+        if(!((metadata.width===x&&metadata.height===y)||(metadata.width===y&&metadata.height===x))){row[6]="mismatch";return}
+      }
       const id=createHash("sha256").update(buf).digest("hex");
       if(existing.has(id)||queued.has(id)){row[6]="dupe";return}
       const evidence=proof?"meta":tag===2?"name":tag===1?"hint":"size";

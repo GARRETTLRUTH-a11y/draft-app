@@ -69,6 +69,18 @@ export default function Gallery() {
     if (id && /^[a-f0-9]{64}$/.test(id))
       requestAnimationFrame(() => choose(id));
   }, []);
+  const [sheet, showSheet] =
+    useState<{ index: number; url: string; proof: string }[]>();
+  useEffect(() => {
+    if (
+      !result?.owner ||
+      !new URLSearchParams(location.search).has("gameReview")
+    )
+      return;
+    void request("?gameReview=1")
+      .then((d) => showSheet(d.items))
+      .catch(() => setIssue("Review unavailable"));
+  }, [result?.owner]);
   const all = result?.photos || [];
   const query = search.trim().toLowerCase();
   const filtered = all.filter(
@@ -78,7 +90,15 @@ export default function Gallery() {
       (!author || p.author === author) &&
       (!season || season === p.season) &&
       (!category || p.category === category) &&
-      [p.author, p.author.replace(/\s+/g, ""), p.caption, p.season, p.team, p.category, date(p)]
+      [
+        p.author,
+        p.author.replace(/\s+/g, ""),
+        p.caption,
+        p.season,
+        p.team,
+        p.category,
+        date(p),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query),
@@ -147,6 +167,49 @@ export default function Gallery() {
         ) : (
           <p>Opening the archive…</p>
         )}
+      </div>
+    );
+  if (result.owner && sheet)
+    return (
+      <div className="ig" style={{ maxWidth: 1100, margin: "auto" }}>
+        <h1>Game day review · {sheet.length}</h1>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(10,minmax(0,1fr))",
+            gap: 3,
+          }}
+        >
+          {sheet.map((x) => (
+            <div
+              key={x.index}
+              style={{
+                textAlign: "center",
+                background: "#252629",
+                minWidth: 0,
+              }}
+            >
+              <img
+                src={x.url}
+                alt={"Review " + x.index}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  height: 94,
+                  objectFit: "contain",
+                }}
+              />
+              <strong
+                style={{
+                  font: "bold 14px Arial",
+                  color: x.proof === "size" ? "white" : "gold",
+                }}
+              >
+                {x.index} {x.proof}
+              </strong>
+            </div>
+          ))}
+        </div>
       </div>
     );
   const d = result;

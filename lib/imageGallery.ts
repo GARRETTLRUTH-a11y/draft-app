@@ -78,6 +78,7 @@ export function visibleImages(g: Gallery, owner: boolean) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 export type Edit =
+  | { action: "hideSelected"; ids: string[] }
   | {
       action: "review";
       id: string;
@@ -90,6 +91,17 @@ export type Edit =
   | { action: "mode"; auto: boolean }
   | { action: "publishPending" } | { action: "publishGameDay" };
 export function editGallery(g: Gallery, edit: Edit) {
+  if (edit?.action === "hideSelected") {
+    const { ids } = edit;
+    if (!Array.isArray(ids) || !ids.length || ids.length > g.photos.length)
+      return false;
+    const wanted = new Set(ids);
+    if (wanted.size !== ids.length) return false;
+    const targets = g.photos.filter((p) => wanted.has(p.id) && p.status !== "hidden");
+    if (targets.length !== wanted.size) return false;
+    for (const photo of targets) photo.status = "hidden";
+    return true;
+  }
   if (edit?.action === "mode" && typeof edit.auto === "boolean") {
     g.auto = edit.auto;
     return true;

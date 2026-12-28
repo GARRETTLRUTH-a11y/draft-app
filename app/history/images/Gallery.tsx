@@ -44,6 +44,7 @@ export default function Gallery() {
   const { result, busy, error, login, refresh } =
     useCommissionerFeed<View>(endpoint);
   const [selected, choose] = useState("");
+  const [picked, setPicked] = useState<Set<string> | null>(null);
   const [search, find] = useState("");
   const [author, byAuthor] = useState("");
   const [category, byCategory] = useState("");
@@ -150,6 +151,19 @@ export default function Gallery() {
       </div>
     );
   const d = result;
+  const selecting = d.owner && picked !== null;
+  const ids = selecting
+    ? filtered.filter(p => p.status !== "hidden" && picked.has(p.id)).map(p => p.id)
+    : [];
+  function toggle(id: string) {
+    setPicked(previous => {
+      if (!previous) return null;
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
   const today = all.find((p) => p.id === d.today && p.status === "published");
   const pending = all.filter((p) => p.status === "pending").length;
   const gameDayPending = all.filter((p) => p.sourceBatch === "gameday-20261227" && p.status === "pending").length;
@@ -166,6 +180,7 @@ export default function Gallery() {
     setIssue("");
     try {
       await request("", { edit, revision: d.revision });
+      if (edit.action === "hideSelected") setPicked(null);
       close();
       await refresh();
     } catch (err) {
@@ -175,6 +190,7 @@ export default function Gallery() {
     }
   }
   function reset() {
+    setPicked(null);
     const url = new URL(location.href);
     url.searchParams.delete("author");
     url.searchParams.delete("q");
@@ -197,7 +213,7 @@ export default function Gallery() {
         {d.name && " · #" + d.name}
         {d.importing && d.owner && " · Syncing history"}
       </div>
-      {today && (
+      {today && !selecting && (
         <button
           className="ig-today"
           onClick={() => {
@@ -215,7 +231,7 @@ export default function Gallery() {
           <span>View Image →</span>
         </button>
       )}
-      {d.owner && (
+      {d.owner && !selecting && (
         <details className="ig-admin">
           <summary>
             Commissioner · {pending} awaiting review ·{" "}
@@ -269,10 +285,10 @@ export default function Gallery() {
           </div>
         </details>
       )}
-      {issue && <p role="alert">{issue}</p>}
+      {issue && !selecting && <p role="alert">{issue}</p>}
       {all.length > 0 && (
         <>
-          <div className="ig-tools">
+          <div className="ig-tools" onChangeCapture={() => setPicked(null)}>
             <input
               type="search"
               aria-label="Search gallery"
@@ -284,7 +300,13 @@ export default function Gallery() {
               {reverse ? "Oldest first ↑" : "Newest first ↓"}
             </button>
           </div>
-          <div className="ig-tools ig-filters">
+          <div className="ig-tools ig-filters" onChangeCapture={() => setPicked(null)}>
+            {d.owner && !selecting && status !== "hidden" && (
+              <button className="ig-select" disabled={saving || !filtered.some(p => p.status !== "hidden")}
+                onClick={() => { setIssue(""); setPicked(new Set()); }}>
+                Select images
+              </button>
+            )}
             {d.owner && (
               <select
                 aria-label="Visibility"
@@ -356,7 +378,22 @@ export default function Gallery() {
           </button>
         </p>
       )}
-      <Wall photos={filtered.slice(0, limit)} data={d} choose={choose} />
+      {selecting && (
+        <div className="ig-tools ig-batch" role="group" aria-label="Image selection">
+          {issue && <div role="alert">{issue}</div>}
+          <strong aria-live="polite">{ids.length} selected</strong>
+          <button disabled={saving} onClick={() => { setPicked(null); setIssue(""); }}>Cancel</button>
+          <button className="ig-hide" disabled={saving || busy || !ids.length}
+            onClick={() => {
+              if (window.confirm(`Hide ${ids.length} selected image${ids.length === 1 ? "" : "s"} from the league? You can republish from Hidden.`))
+                void save({ action: "hideSelected", ids });
+            }}>
+            {saving ? "Hiding…" : "Hide selected"}
+          </button>
+        </div>
+      )}
+      <Wall photos={filtered.slice(0, limit)} data={d} choose={selecting ? toggle : choose}
+        picked={selecting ? picked : null} saving={saving} />
       <div ref={end}>
         {hasMore && (
           <button className="ig-control" onClick={() => more((n) => n + 48)}>
@@ -385,10 +422,14 @@ export default function Gallery() {
 
 function Wall({
   photos,
+  picked,
+  saving,
   data,
   choose,
 }: {
   photos: Photo[];
+  picked: Set<string> | null;
+  saving: boolean;
   data: View;
   choose: (id: string) => void;
 }) {
@@ -415,7 +456,9 @@ function Wall({
         key={p.id}
         type="button"
         className="ig-tile"
-        aria-label={"View " + (p.caption || "photo") + " by " + p.author}
+        disabled={!!picked && (saving || p.status === "hidden")}
+        aria-pressed={picked ? p.status !== "hidden" && picked.has(p.id) : undefined}
+        aria-label={(picked ? "Select " : "View ") + (p.caption || "photo") + " by " + p.author}
         onClick={() => choose(p.id)}
         style={{ top, left: col * (size + gap), width: size, height }}
       >

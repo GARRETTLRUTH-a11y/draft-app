@@ -152,8 +152,10 @@ export default function Gallery() {
     );
   const d = result;
   const selecting = d.owner && picked !== null;
+  const republish = status === "hidden";
+  const canPick = (p: Photo) => (p.status === "hidden") === republish;
   const ids = selecting
-    ? filtered.filter(p => p.status !== "hidden" && picked.has(p.id)).map(p => p.id)
+    ? filtered.filter(p => canPick(p) && picked.has(p.id)).map(p => p.id)
     : [];
   function toggle(id: string) {
     setPicked(previous => {
@@ -180,7 +182,7 @@ export default function Gallery() {
     setIssue("");
     try {
       await request("", { edit, revision: d.revision });
-      if (edit.action === "hideSelected") setPicked(null);
+      if (edit.action === "hideSelected" || edit.action === "republishSelected") setPicked(null);
       close();
       await refresh();
     } catch (err) {
@@ -301,8 +303,8 @@ export default function Gallery() {
             </button>
           </div>
           <div className="ig-tools ig-filters" onChangeCapture={() => setPicked(null)}>
-            {d.owner && !selecting && status !== "hidden" && (
-              <button className="ig-select" disabled={saving || !filtered.some(p => p.status !== "hidden")}
+            {d.owner && !selecting && (
+              <button className="ig-select" disabled={saving || !filtered.some(canPick)}
                 onClick={() => { setIssue(""); setPicked(new Set()); }}>
                 Select images
               </button>
@@ -383,17 +385,23 @@ export default function Gallery() {
           {issue && <div role="alert">{issue}</div>}
           <strong aria-live="polite">{ids.length} selected</strong>
           <button disabled={saving} onClick={() => { setPicked(null); setIssue(""); }}>Cancel</button>
-          <button className="ig-hide" disabled={saving || busy || !ids.length}
+          <button className="ig-apply" disabled={saving || busy || !ids.length}
             onClick={() => {
-              if (window.confirm(`Hide ${ids.length} selected image${ids.length === 1 ? "" : "s"} from the league? You can republish from Hidden.`))
-                void save({ action: "hideSelected", ids });
+              const count = `${ids.length} selected image${ids.length === 1 ? "" : "s"}`;
+              const prompt = republish
+                ? `Republish ${count} to Genesis coaches? Other hidden images will stay private.`
+                : `Hide ${count} from the league? You can republish from Hidden.`;
+              if (window.confirm(prompt))
+                void save({ action: republish ? "republishSelected" : "hideSelected", ids });
             }}>
-            {saving ? "Hiding…" : "Hide selected"}
+            {republish
+              ? (saving ? "Republishing…" : "Republish selected")
+              : (saving ? "Hiding…" : "Hide selected")}
           </button>
         </div>
       )}
       <Wall photos={filtered.slice(0, limit)} data={d} choose={selecting ? toggle : choose}
-        picked={selecting ? picked : null} saving={saving} />
+        canPick={canPick} picked={selecting ? picked : null} saving={saving} />
       <div ref={end}>
         {hasMore && (
           <button className="ig-control" onClick={() => more((n) => n + 48)}>
@@ -422,12 +430,14 @@ export default function Gallery() {
 
 function Wall({
   photos,
+  canPick,
   picked,
   saving,
   data,
   choose,
 }: {
   photos: Photo[];
+  canPick: (p: Photo) => boolean;
   picked: Set<string> | null;
   saving: boolean;
   data: View;
@@ -456,8 +466,8 @@ function Wall({
         key={p.id}
         type="button"
         className="ig-tile"
-        disabled={!!picked && (saving || p.status === "hidden")}
-        aria-pressed={picked ? p.status !== "hidden" && picked.has(p.id) : undefined}
+        disabled={!!picked && (saving || !canPick(p))}
+        aria-pressed={picked ? canPick(p) && picked.has(p.id) : undefined}
         aria-label={(picked ? "Select " : "View ") + (p.caption || "photo") + " by " + p.author}
         onClick={() => choose(p.id)}
         style={{ top, left: col * (size + gap), width: size, height }}

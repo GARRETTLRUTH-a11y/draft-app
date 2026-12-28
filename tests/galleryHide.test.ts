@@ -24,3 +24,19 @@ test("invalid bulk selections never partially hide photos", () => {
     assert.deepEqual(g, gallery());
   }
 });
+
+test("republish only the chosen hidden photos, preserving all other fields", () => {
+  const g = gallery();
+  assert.ok(editGallery(g, { action: "hideSelected", ids: ["0", "2"] }));
+  assert.ok(editGallery(g, { action: "republishSelected", ids: ["2", "0"] }));
+  assert.deepEqual(g, gallery());
+  assert.deepEqual(visibleImages(g, false).map(p => p.id).sort(), ["0", "2"]);
+});
+
+test("reject stale or mixed republish requests without changing any photo", () => {
+  for (const ids of [[], ["3", "3"], ["3", "missing"], ["3", "1"], ["3", "0"]]) {
+    const g = gallery();
+    assert.equal(editGallery(g, { action: "republishSelected", ids }), false);
+    assert.deepEqual(g, gallery());
+  }
+});

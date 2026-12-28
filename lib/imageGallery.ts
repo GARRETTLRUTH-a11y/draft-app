@@ -9,7 +9,7 @@ export const themes = [
   "League life",
 ] as const;
 export type Photo = {
-  sourceBatch?: "gameday-20261227";
+  sourceBatch?: "gameday-20261227" | "gameday-live";
   originChannel?: string;
   evidence?: "metadata" | "filename" | "visual";
   id: string;

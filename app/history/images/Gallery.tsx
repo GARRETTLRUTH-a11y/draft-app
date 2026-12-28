@@ -212,7 +212,7 @@ export default function Gallery() {
       <div className="ig-info">
         {all.length} {all.length === 1 ? "image" : "images"} ·{" "}
         {new Set(all.map((p) => p.author)).size} contributors
-        {d.name && " · #" + d.name}
+        {d.name && " · #" + d.name + " · #gameday-chat"}
         {d.importing && d.owner && " · Syncing history"}
       </div>
       {today && !selecting && (

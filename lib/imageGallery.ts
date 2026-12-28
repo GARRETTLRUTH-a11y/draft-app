@@ -9,6 +9,9 @@ export const themes = [
   "League life",
 ] as const;
 export type Photo = {
+  sourceBatch?: "gameday-20261227";
+  originChannel?: string;
+  evidence?: "metadata" | "filename" | "visual";
   id: string;
   message: string;
   date: string;
@@ -85,10 +88,15 @@ export type Edit =
       caption: string;
     }
   | { action: "mode"; auto: boolean }
-  | { action: "publishPending" };
+  | { action: "publishPending" } | { action: "publishGameDay" };
 export function editGallery(g: Gallery, edit: Edit) {
   if (edit?.action === "mode" && typeof edit.auto === "boolean") {
     g.auto = edit.auto;
+    return true;
+  }
+  if (edit?.action === "publishGameDay") {
+    for (const p of g.photos)
+      if (p.status === "pending" && p.sourceBatch === "gameday-20261227") p.status="published";
     return true;
   }
   if (edit?.action === "publishPending") {

@@ -46,63 +46,77 @@ if (memberRelease()) {
     s??={count:0,images:[],done:false,skipped:0};
     const save=async()=>{if(!await append(db,key,version,s))throw Error("conflict");version++};
 
-    const {default:sharp}=await import("sharp"), {createHash}=await import("node:crypto");
+    const {default:sharp}=await import("sharp"),{createHash}=await import("node:crypto");
     const store=await privateImages(db);
-    const existing=new Set(g.photos.map(p=>p.id)),queued=new Set();
-    const sizesAI=new Set(["1024x1024","1536x1024","1024x1536","1792x1024","1024x1792","1024x768","768x1024","2048x2048","1536x1536","1280x1280","1024x1365","1365x1024","1344x768","768x1344","1024x1820","1820x1024","1152x896","896x1152","1024x1280","1280x1024","1024x576","576x1024","960x1280","1280x960","1024x683","683x1024"]);
-    const errors={};const jobs=new Set();
-    const run=async job=>{while(jobs.size>=5)await Promise.race(jobs);const promise=job().catch(e=>{errors[e.name]=(errors[e.name]||0)+1}).finally(()=>jobs.delete(promise));jobs.add(promise)};
-    const examine=async (a,m,row)=>{
-      const [mid,aid,x,y,tag,size]=row;
-      if(!validPhoto(a,ch)||m.channel_id!==ch||mid!==m.id||aid!==a.id||m.author.bot||m.webhook_id)return;
-      const plausible=tag||Math.abs(x*y-1572864)<8000||Math.abs(x*y-1048576)<4200||sizesAI.has(x+"x"+y)||x===y&&x>=512||x>=768&&y>=768&&x%64===0&&y%64===0;
-      const png=/\.png$/i.test(a.filename);
-      if(!plausible&&!png&&!/\.(jpe?g|webp)$/i.test(a.filename)){row[6]="other";return}
-      const response=await fetch(a.url,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(16000),headers:{}});
-      if(!response.ok)throw {name:"file"+response.status};
-      let buf=Buffer.from(await response.arrayBuffer());
-      const meta=buf.subarray(0,128000).toString("latin1");
-      const proof=/trainedAlgorithmicMedia|OpenAI (?:Image|Media|C2PA|ChatGPT)|DALL-E|dall-e-3|ChatGPT Image|Stable Diffusion|Midjourney|Google Generative AI|AI-generated image|ComfyUI/i.test(meta);
-      if(!proof&&!plausible){row[6]="other";return}
-      if(response.status===206){
-        const full=await fetch(a.url,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
-        if(!full.ok)return;
-        buf=Buffer.from(await full.arrayBuffer());
-      }
-      if(buf.length!==size){
-        if(buf.length>25000000||!buf.length)return;
-        const metadata=await sharp(buf,{limitInputPixels:48000000}).metadata();
-        if(!((metadata.width===x&&metadata.height===y)||(metadata.width===y&&metadata.height===x))){row[6]="mismatch";return}
-      }
-      const id=createHash("sha256").update(buf).digest("hex");
-      if(existing.has(id)||queued.has(id)){row[6]="dupe";return}
-      const evidence=proof?"meta":tag===2?"name":tag===1?"hint":"size";
-      const image=sharp(buf,{limitInputPixels:48000000});
-      const thumb=await image.rotate().resize(180,165,{fit:"inside",withoutEnlargement:true}).webp({quality:77}).toBuffer();
-      const file="gallery/game-review/"+aid+".webp";
-      const {error}=await store.upload(file,thumb,{contentType:"image/webp",upsert:false});
-      if(error&&!["409","Duplicate"].includes(String(error.statusCode)))return;
-      queued.add(id);row[6]=evidence;row[7]=id;
-    };
-    for(const r of s.images)if(r[7])queued.add(r[7]);
-
-    const until=Date.now()+350000;const missed=s.images.filter(r=>!r[6]);
-    if(s.done&&missed.length){
-      let ids=new Map(missed.map(r=>[r[1],r]));
-      for(const r of missed){
-        if(Date.now()>until||!ids.has(r[1]))continue;
-        const rows=batch([await get(root+"/"+r[0]).catch(()=>null)].filter(Boolean),ch,false);
-        ids.delete(r[1]);
-        for(const m of rows)for(const a of m.attachments||[]){
-          const row=a.id===r[1]?r:ids.get(a.id);
-          if(!row)continue;
-          ids.delete(a.id);
-          await run(()=>examine(a,m,row));
-        }
-      }
-      await Promise.all(jobs);await save();
-      console.log("GameArchive retries",JSON.stringify(errors),s.images.filter(r=>!r[6]&&r[4]>0).length);console.log("GameArchive final",JSON.stringify(s.images.reduce((out,r)=>{out[r[6]]=(out[r[6]]||0)+1;return out},{})));
+    if(!s.done||s.images.length!==3374||s.images.filter(r=>r[7]).length!==596)throw Error("source");
+    const excluded=new Set([12,27,77,133,178,210,263,264,283,285,303,368,372,373,398,479,596,638,649,652,665,682,776,855,859,884,892,907,908,967,1063,1077,1129,1207,1311,1336,1387,1422,1485,1489,1506,1508,1534,1544,1628,1630,1633,1641,1645,1656,1677,1701,1706,1721,1747,1749,1774,1775,1849,1859,1921,1922,1924,2005,2016,2057,2076,2162,2239,2247,2267,2276,2289,2322,2330,2356,2513,2515,2521,2559,2625,2635,2644,2646,2647,2680,2728,2737,2743,2809,2860,2954,2978,2981,3032,3045,3110,3121,3123,3152,3238,3266,3284,318,540,805,1098,1647,1693,1923,2122,2441,2681,2986,3050,3064,3081,3013,3103,2949,3066,2648,3071,3021,1070,2355]);
+    const selected=s.images.map((r,i)=>r[7]&&!excluded.has(i)?i:-1).filter(i=>i>=0);
+    console.log("GameArchive selected",selected.length);
+    const skipped=[],failed=[],added=[],fingerprints=[];
+    const fingerprint=async buf=>sharp(buf,{limitInputPixels:48000000}).rotate().resize(20,20,{fit:"fill"}).removeAlpha().toColourspace("srgb").raw().toBuffer();
+    async function put(key,b){
+      const {error}=await store.upload(key,b,{contentType:"image/webp",upsert:false});
+      if(error&&!["409","Duplicate"].includes(String(error.statusCode)))throw Error("copy");
     }
+    const match=(a,b)=>{
+      if(a.length!==b.length)return false;
+      let sum=0;
+      for(let j=0;j<b.length;j++){sum+=Math.abs(a[j]-b[j]);if(sum>4*b.length)return false;}
+      return true;
+    };
+    for(let i=0;i<g.photos.length;i+=8)await Promise.all(g.photos.slice(i,i+8).map(async p=>{
+      const {data}=await store.download(photoKey(p.id));
+      if(data)fingerprints.push(await fingerprint(Buffer.from(await data.arrayBuffer())));
+    }));
+    console.log("GameArchive compared",fingerprints.length,g.photos.length);
+    const prepared=[];
+    async function stage(i,m,a){
+      const [mid,aid,x,y,tag,size,why,id]=s.images[i];
+      if(!id||m.id!==mid||a.id!==aid||!validPhoto(a,ch)||m.channel_id!==ch||m.author.bot||m.webhook_id||m.flags&64)throw Error("source");
+      const response=await fetch(a.url,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw Error("fetch");
+      const buf=Buffer.from(await response.arrayBuffer());
+      if(buf.length>25000000||createHash("sha256").update(buf).digest("hex")!==id)throw Error("changed");
+      const fp=await fingerprint(buf);
+      if(g.photos.some(p=>p.id===id)||fingerprints.some(x=>match(x,fp))){skipped.push(i);return}
+      fingerprints.push(fp);
+      const {data,info}=await sharp(buf,{limitInputPixels:48000000}).rotate().resize(3200,3200,{fit:"inside",withoutEnlargement:true}).webp({quality:93}).toBuffer({resolveWithObject:true});
+      const tile=await sharp(data).resize(600,960,{fit:"inside",withoutEnlargement:true}).webp({quality:81}).toBuffer();
+      await Promise.all([put(photoKey(id,true),data),put(photoKey(id),tile)]);
+      const author=(m.author.global_name||m.author.username||"Genesis").slice(0,72);
+      const photo={id,author,caption:"From #gameday-chat",message:m.id,date:m.timestamp,width:info.width,height:info.height,category:"Game day",team:"",season:"",status:"pending",sourceBatch:"gameday-20261227",originChannel:ch,evidence:why==="meta"?"metadata":why==="name"?"filename":"visual"};
+      prepared.push({photo,i});
+    }
+    const todo=new Map(selected.map(i=>[s.images[i][1],i]));
+    const jobs=new Set();
+    for(const i of selected){
+      const [mid,aid]=s.images[i];if(!todo.has(aid))continue;
+      const rows=batch(await get(root+"?around="+mid+"&limit=100"),ch,false);
+      for(const m of rows)for(const a of m.attachments||[]){
+        const j=todo.get(a.id);if(j===undefined)continue;
+        todo.delete(a.id);
+        while(jobs.size>=4)await Promise.race(jobs);
+        const task=stage(j,m,a).catch(()=>failed.push(j)).finally(()=>jobs.delete(task));jobs.add(task);
+        if(todo.size%100===0)console.log("GameArchive remaining",todo.size);
+      }
+      if(todo.has(aid)){failed.push(i);todo.delete(aid)}
+    }
+    await Promise.all(jobs);
+    const fresh=await readGallery(db);
+    if(fresh.value.guild!==guild)throw Error("guild");
+    for(const {photo,i} of prepared){
+      if(fresh.value.photos.some(p=>p.id===photo.id)){skipped.push(i);continue}
+      fresh.value.photos.push(photo);added.push(i)
+    }
+    if(added.length&&!(await writeGallery(db,fresh.version,fresh.value)))throw Error("conflict");
+    const verified=(await readGallery(db)).value;
+    const imported=verified.photos.filter(p=>p.sourceBatch==="gameday-20261227");
+    let checked=0;
+    for(let i=0;i<imported.length;i+=5)await Promise.all(imported.slice(i,i+5).map(async p=>{
+      const files=await Promise.all([true,false].map(full=>store.download(photoKey(p.id,full))));
+      if(files.every(x=>x.data?.size>0))checked++;
+    }));
+    console.log("GameArchive verified",JSON.stringify({total:verified.photos.length,added:added.length,imported:imported.length,checked,skipped:skipped.length,failed}));
 
   }catch(e){console.log("GameArchive failed",/^(HTTP [0-9]+|guild|channel|rate|conflict)$/.test(e.message)?e.message:e.name)}
 }

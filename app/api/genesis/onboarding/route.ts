@@ -239,7 +239,7 @@ export async function POST(request: Request) {
       return reply({
         defaults: {
           cap: defaultPrestigeCap,
-          limits: previous?.limits ?? newCoachLimits,
+          limits: {...(previous?.limits ?? newCoachLimits), minPrestige: 0},
         },
         notice,
         year: room.seasonYear,

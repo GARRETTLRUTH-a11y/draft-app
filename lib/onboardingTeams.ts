@@ -1,4 +1,4 @@
-import { CFB_TEAMS } from "./cfbTeams";
+import { CFB_TEAMS, CONFERENCE_ORDER } from "./cfbTeams";
 import { teamKey, ReviewError, weekNumber } from "./dynasty";
 import { findRuling } from "./rulings";
 import { unrestricted, type TeamLimits } from "./teamLimits";
@@ -26,12 +26,23 @@ type Feed = Pick<
   "league" | "members" | "standings" | "schedule"
 >;
 
-export function readLimits(value: unknown): TeamLimits {
+export function readLimits(value: unknown, cap = 5): TeamLimits {
   const x = value as TeamLimits;
   const valid = (v: unknown, low: number, high: number) =>
     typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
   if (
     !x ||
+    (x.minPrestige !== undefined &&
+      (typeof x.minPrestige !== "number" ||
+        !valid(x.minPrestige * 2, 0, cap * 2))) ||
+    (x.minOverall != null && !valid(x.minOverall, 1, x.maxOverall ?? 99)) ||
+    (x.conferenceMode !== undefined &&
+      !["include", "exclude"].includes(x.conferenceMode)) ||
+    (x.conferences !== undefined &&
+      (!Array.isArray(x.conferences) ||
+        x.conferences.length > CONFERENCE_ORDER.length ||
+        x.conferences.some((c) => !CONFERENCE_ORDER.includes(c)))) ||
+    (x.conferenceMode === "include" && !x.conferences?.length) ||
     !valid(x.minPvp, 0, 12) ||
     (x.maxPvp !== null && !valid(x.maxPvp, x.minPvp, 12)) ||
     (x.maxOverall !== null && !valid(x.maxOverall, 1, 99)) ||
@@ -40,15 +51,45 @@ export function readLimits(value: unknown): TeamLimits {
     x.excluded.some((name) => !CFB_TEAMS.some((t) => t.name === name))
   )
     throw new ReviewError(
-      "Check the PvP range, OVR limit and excluded schools.",
+      "Check the prestige, OVR and PvP ranges, conferences and excluded schools.",
     );
   return {
+    minPrestige: x.minPrestige ?? 0,
+    minOverall: x.minOverall ?? null,
+    conferences: [...new Set(x.conferences ?? [])],
+    conferenceMode: x.conferenceMode ?? "exclude",
     minPvp: x.minPvp,
     maxPvp: x.maxPvp,
     maxOverall: x.maxOverall,
     excluded: [...new Set(x.excluded)],
   };
 }
+
+const conferenceKey = (value: string) =>
+  value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const conferenceNames = new Map(
+  CONFERENCE_ORDER.map((c) => [conferenceKey(c), c] as const),
+);
+for (const [alias, name] of Object.entries({
+  aac: "American",
+  americanathletic: "American",
+  americanathleticconference: "American",
+  cusa: "Conference USA",
+  mwc: "Mountain West",
+  big10: "Big Ten",
+  b1g: "Big Ten",
+  ind: "FBS Independents",
+  independent: "FBS Independents",
+  independents: "FBS Independents",
+  fbsindependent: "FBS Independents",
+  sbc: "Sun Belt",
+  midamerican: "MAC",
+  b12: "Big 12",
+  pac: "Pac-12",
+  southeastern: "SEC",
+  atlanticcoast: "ACC",
+}))
+  conferenceNames.set(alias, name);
 
 // Match the roster to EA by school key. Today’s CPU-vs-user game becomes
 // a PvP only if the open school is claimed before kickoff.
@@ -194,7 +235,7 @@ export function eligibleSchools(
       taken.add(teamKey(g.awayTeam));
     }
   const rows = standings.data;
-  return CFB_TEAMS.flatMap(({ name }) => {
+  return CFB_TEAMS.flatMap(({ name, conference: fallback }) => {
     const key = teamKey(name);
     const matches = rows.filter((s) => teamKey(s.name) === key);
     if (
@@ -213,19 +254,28 @@ export function eligibleSchools(
       rows.filter((x) => x.team_key === s.team_key).length !== 1 ||
       typeof stars !== "number" ||
       !Number.isInteger(2 * stars) ||
-      stars < 0 ||
+      stars < (limits.minPrestige ?? 0) ||
       stars > 5 ||
       stars > cap
+    )
+      return [];
+    const source =
+      room.teamConferenceOverrides?.[name] || s.conference || fallback;
+    const conference = conferenceNames.get(conferenceKey(source)) ?? source;
+    if (
+      limits.conferences?.length &&
+      limits.conferences.includes(conference) !==
+        (limits.conferenceMode === "include")
     )
       return [];
     const pvps = remaining.get(s.team_key) ?? [];
     if (
       pvps.length < limits.minPvp ||
       (limits.maxPvp !== null && pvps.length > limits.maxPvp) ||
-      (limits.maxOverall !== null &&
+      ((limits.minOverall != null || limits.maxOverall !== null) &&
         (!Number.isInteger(s.overall) ||
-          s.overall < 1 ||
-          s.overall > limits.maxOverall))
+          s.overall < (limits.minOverall ?? 1) ||
+          s.overall > (limits.maxOverall ?? 99)))
     )
       return [];
     return [
@@ -233,7 +283,7 @@ export function eligibleSchools(
         name,
         pvps,
         stars,
-        conference: room.teamConferenceOverrides?.[name] || s.conference,
+        conference,
         overall: s.overall,
         offense: s.offense,
         defense: s.defense,

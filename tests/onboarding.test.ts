@@ -559,3 +559,70 @@ test("rejects a changed season or mismatched schedule version", () => {
   snap.schedule.season--;
   assert.throws(() => eligibleSchools(activeRoom, snap, 3.5, 123), /schedule/);
 });
+
+test("conference filters use league realignment and combine with inclusive rating floors", () => {
+  const get = (extra: object, season = room) =>
+    eligibleSchools(
+      season,
+      feed(),
+      4,
+      123,
+      now,
+      readLimits({ ...unrestricted, ...extra }, 4),
+    ).map((x) => x.name);
+  const moved = { ...room, teamConferenceOverrides: { Colorado: "SEC" } };
+  assert.deepEqual(
+    get(
+      {
+        conferenceMode: "include",
+        conferences: ["SEC"],
+        minOverall: 86,
+        minPrestige: 3.5,
+      },
+      moved,
+    ),
+    ["Colorado"],
+  );
+  assert.deepEqual(
+    get({ conferenceMode: "exclude", conferences: ["SEC"] }, moved),
+    ["Oregon"],
+  );
+  assert.deepEqual(get({ minPrestige: 4 }), ["Oregon"]);
+  assert.deepEqual(get({ minOverall: 87 }), []);
+  assert.deepEqual(
+    get({
+      conferenceMode: "include",
+      conferences: ["Big 12", "Big Ten"],
+      excluded: ["Oregon"],
+    }),
+    ["Colorado"],
+  );
+  for (const extra of [
+    { minOverall: 85, maxOverall: 84 },
+    { minOverall: 0 },
+    { minPrestige: 4.5 },
+    { minPrestige: 2.8 },
+    { conferenceMode: "include", conferences: [] },
+    { conferenceMode: "bad" },
+    { conferences: ["unknown"] },
+  ])
+    assert.throws(() => get(extra));
+  assert.throws(() =>
+    createInvite("owner", year, {
+      ...options,
+      cap: 3,
+      limits: { ...unrestricted, minPrestige: 3.5 },
+    }),
+  );
+  const limits = readLimits({
+    ...unrestricted,
+    minPrestige: 2.5,
+    minOverall: 78,
+    conferenceMode: "include",
+    conferences: ["ACC"],
+  });
+  assert.match(
+    describeLimits(3, publicLimits(limits)),
+    /2\.5–3\.0 ★ · ≥ 78 OVR · Only ACC/,
+  );
+});

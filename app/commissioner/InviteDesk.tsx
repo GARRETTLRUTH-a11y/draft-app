@@ -112,6 +112,7 @@ export function InviteDesk({
       tell(result.notice);
       if (action === "create") {
         limit(result.defaults.cap);
+        configure(result.defaults.limits);
         enter("");
         preview(undefined);
       }

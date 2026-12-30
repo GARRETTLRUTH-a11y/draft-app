@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CFB_TEAMS } from "@/lib/cfbTeams";
+import { CFB_TEAMS, CONFERENCE_ORDER } from "@/lib/cfbTeams";
 import {
   prestigePolicy,
   describeLimits,
@@ -27,6 +27,10 @@ export function TeamEligibility({
     [search, filter] = useState("");
   const change = (delta: Partial<TeamLimits>) =>
     update({ ...limits, ...delta }, cap);
+  const selected = limits.conferences ?? [];
+  const include = limits.conferenceMode === "include";
+  const stars = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
+  const ratings = Array.from({ length: 99 }, (_, i) => i + 1);
   const suggestions = schools.filter(
     (n) =>
       !limits.excluded.includes(n) &&
@@ -37,7 +41,8 @@ export function TeamEligibility({
       <small>Required For Each Invite</small>
       <div className="ob-row">
         <strong>
-          {describeLimits(cap, limits)} · {limits.excluded.length} Excluded
+          {describeLimits(cap, limits)} · {limits.excluded.length} Schools
+          Excluded
         </strong>
         <button
           type="button"
@@ -93,16 +98,54 @@ export function TeamEligibility({
               </select>
             </label>
             <label>
+              Minimum Team Prestige
+              <select
+                value={limits.minPrestige ?? 0}
+                onChange={(e) =>
+                  change({ minPrestige: Number(e.target.value) })
+                }
+              >
+                <option value={0}>No Minimum</option>
+                {stars.map((n) => (
+                  <option key={n} value={n} disabled={n > cap}>
+                    {n.toFixed(1)} ★
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
               Maximum Team Prestige
               <select
                 value={cap}
                 onChange={(e) => update(limits, Number(e.target.value))}
               >
-                {Array.from({ length: 10 }, (_, i) => (i + 1) / 2).map((n) => (
-                  <option value={n} key={n}>
-                    {n.toFixed(1)} ★ And Below{n === 3 ? " (Default)" : ""}
-                  </option>
-                ))}
+                {stars
+                  .filter((n) => n >= (limits.minPrestige ?? 0))
+                  .map((n) => (
+                    <option value={n} key={n}>
+                      {n.toFixed(1)} ★{n === 3 ? " (Default)" : ""}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Minimum Team OVR
+              <select
+                value={limits.minOverall ?? ""}
+                onChange={(e) =>
+                  change({
+                    minOverall: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+              >
+                <option value="">No Minimum</option>
+                {ratings
+                  .filter((n) => n <= (limits.maxOverall ?? 99))
+                  .map((n) => (
+                    <option key={n} value={n}>
+                      {n} OVR
+                    </option>
+                  ))}
               </select>
             </label>
             <label>
@@ -116,18 +159,94 @@ export function TeamEligibility({
                 }
               >
                 <option value="">No OVR Cap</option>
-                {Array.from({ length: 99 }, (_, i) => 99 - i).map((n) => (
-                  <option key={n} value={n}>
-                    {n} OVR And Below
-                  </option>
-                ))}
+                {ratings
+                  .filter((n) => n >= (limits.minOverall ?? 1))
+                  .reverse()
+                  .map((n) => (
+                    <option key={n} value={n}>
+                      {n} OVR
+                    </option>
+                  ))}
               </select>
             </label>
           </div>
           <p>
-            Unplayed games this week count. Set the minimum and maximum to the
-            same number for an exact count.
+            Both ends of each range count. Choose matching values for an exact
+            rating or PvP count. Unplayed games this week count.
           </p>
+          <label>
+            Conference Filter
+            <select
+              value={limits.conferenceMode ?? "exclude"}
+              onChange={(e) =>
+                change({
+                  conferenceMode:
+                    e.target.value === "include" ? "include" : "exclude",
+                })
+              }
+            >
+              <option value="exclude">Exclude selected conferences</option>
+              <option value="include">Include only selected conferences</option>
+            </select>
+          </label>
+          <div
+            role="group"
+            aria-label="Conferences"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))",
+              gap: 8,
+              marginBlock: 12,
+            }}
+          >
+            {CONFERENCE_ORDER.map((name) => {
+              const active = selected.includes(name);
+              return (
+                <button
+                  type="button"
+                  key={name}
+                  aria-pressed={active}
+                  style={
+                    active
+                      ? {
+                          background: include ? "#123b2d" : "#482228",
+                          borderColor: include ? "#53cf99" : "#ed8589",
+                          color: "#fff",
+                        }
+                      : undefined
+                  }
+                  onClick={() =>
+                    change({
+                      conferences: active
+                        ? selected.filter((c) => c !== name)
+                        : [...selected, name],
+                    })
+                  }
+                >
+                  {active ? (include ? "✓ " : "− ") : ""}
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          <div className="ob-row">
+            <span role="status">
+              {selected.length
+                ? (include ? "Included only · " : "Excluded · ") +
+                  selected.join(", ")
+                : include
+                  ? "Select at least one conference."
+                  : "All conferences included"}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                change({ conferenceMode: "exclude", conferences: [] })
+              }
+            >
+              Reset to All
+            </button>
+          </div>
           <label>
             Exclude Schools
             <input
@@ -178,12 +297,14 @@ export function TeamEligibility({
           )}
           <p>
             {prestigePolicy} Your prestige selection applies to this invitation.
-            The next invitation starts at 3.0 stars. Other filters carry over.
-            Existing invitations keep their own limits.
+            The next invitation resets to a 3.0-star maximum with no minimum.
+            Other filters carry over. Existing invitations keep their own
+            limits.
           </p>
           <button
             type="button"
             className="ob-go"
+            disabled={include && !selected.length}
             onClick={() => {
               toggle(false);
               apply();

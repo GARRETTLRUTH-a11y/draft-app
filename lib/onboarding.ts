@@ -126,7 +126,7 @@ export function inviteSettings(input: Record<string, unknown>) {
   return {
     recipient,
     cap,
-    limits: readLimits(input.limits),
+    limits: readLimits(input.limits, cap),
     method,
     instructions: instructions.trim(),
   } as const;

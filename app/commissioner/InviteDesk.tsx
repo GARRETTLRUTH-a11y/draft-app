@@ -31,6 +31,7 @@ type Item = {
   method: string;
 };
 type Result = {
+  revision: number;
   defaults: { cap: number; limits: TeamLimits };
   year: number;
   items: Item[];
@@ -56,6 +57,10 @@ export function InviteDesk({
     [instructions, write] = useState(""),
     [method, choose] = useState("search"),
     [pool, preview] = useState<Pool>();
+  const [revision, setRevision] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const saved = revision > 0 && !dirty;
+  const ready = saved && (!pool || pool.schools.length > 0);
   const recipient = target.trim().replace(/^<@!?(\d+)>$/, "$1");
   const valid = /^[1-9]\d{15,20}$/.test(recipient);
   useEffect(() => {
@@ -64,6 +69,7 @@ export function InviteDesk({
       .then((r) => {
         if (live) {
           show(r);
+          setRevision(r.revision);
           configure(r.defaults.limits);
           limit(r.defaults.cap);
         }
@@ -94,6 +100,7 @@ export function InviteDesk({
     try {
       const body = {
         action,
+        revision,
         cap,
         limits,
         recipient,
@@ -101,9 +108,15 @@ export function InviteDesk({
         instructions,
         ...extra,
       };
-      if (action === "preview") {
+      if (action === "saveEligibility") {
         preview(undefined);
-        preview(await call<Pool>({ ...body, recipient: "" }, account));
+        const result = await call<Pool & { revision: number }>(
+          { action, cap, limits, revision },
+          account,
+        );
+        setRevision(result.revision);
+        setDirty(false);
+        preview(result);
         expand(true);
         return;
       }
@@ -111,6 +124,7 @@ export function InviteDesk({
       show(result);
       tell(result.notice);
       if (action === "create") {
+        setRevision(result.revision);
         limit(result.defaults.cap);
         configure(result.defaults.limits);
         enter("");
@@ -165,11 +179,13 @@ export function InviteDesk({
           cap={cap}
           busy={busy || !desk}
           update={(next, stars) => {
+            setDirty(true);
             configure(next);
             limit(stars);
             preview(undefined);
           }}
-          apply={() => act("preview")}
+          saved={saved}
+          apply={() => act("saveEligibility")}
           count={pool?.schools.length}
         />
         {pool && pool.schools.length > 0 && (
@@ -225,7 +241,7 @@ export function InviteDesk({
         <div className="ob-actions">
           <button
             className="ob-go"
-            disabled={busy || !valid || !pool?.schools.length}
+            disabled={busy || !valid || !ready}
             onClick={() => {
               if (
                 confirm(
@@ -240,7 +256,7 @@ export function InviteDesk({
             Send Discord Invite →
           </button>
           <button
-            disabled={busy || !pool?.schools.length || (!!recipient && !valid)}
+            disabled={busy || !ready || (!!recipient && !valid)}
             onClick={() => act("create")}
           >
             Create Private Link

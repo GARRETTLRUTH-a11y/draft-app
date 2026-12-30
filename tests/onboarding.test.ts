@@ -9,6 +9,7 @@ import {
   hasClaim,
   hasSeat,
   openLedger,
+  eligibilityStore,
   prepareCoach,
   requireRules,
   sendInvitation,
@@ -18,6 +19,7 @@ import {
 } from "../lib/onboarding";
 import {
   defaultPrestigeCap,
+  powerFourOnly,
   describeLimits,
   unrestricted,
   newCoachLimits,
@@ -198,8 +200,9 @@ function fake(fail = false) {
   const storage = {
     getBucket: async () => ({ data: { public: false } }),
     from: () => ({
-      list: async () => ({
+      list: async (prefix: string) => ({
         data: [...files.keys()]
+          .filter((k) => k.startsWith(prefix + "/"))
           .sort()
           .reverse()
           .map((k) => ({ name: k.split("/").at(-1) })),
@@ -625,4 +628,34 @@ test("conference filters use league realignment and combine with inclusive ratin
     describeLimits(3, publicLimits(limits)),
     /2\.5–3\.0 ★ · ≥ 78 OVR · Only ACC/,
   );
+});
+
+test("Power 4 preserves ratings and exclusions and saved eligibility survives a new session", async () => {
+  const { db } = fake();
+  const limits = powerFourOnly({
+    ...unrestricted,
+    minOverall: 78,
+    maxOverall: 89,
+    minPvp: 3,
+    maxPvp: 5,
+    minPrestige: 2,
+    excluded: ["Baylor"],
+    conferenceMode: "exclude",
+    conferences: ["SEC"],
+  });
+  assert.deepEqual(limits.conferences, ["ACC", "Big Ten", "Big 12", "SEC"]);
+  assert.equal(limits.conferenceMode, "include");
+  const store = await eligibilityStore(db, "owner");
+  const settings = { cap: 4, limits };
+  assert.equal(await store.save(0, settings), 1);
+  const next = await eligibilityStore(db, "owner");
+  assert.deepEqual(next.value, settings);
+  assert.equal((await eligibilityStore(db, "other")).value, null);
+  assert.equal(await next.save(1, settings), 1);
+  await assert.rejects(next.save(0, settings));
+  await assert.rejects(next.save(1, { ...settings, cap: 1 }));
+  const original = createInvite("owner", year, { ...options, ...next.value });
+  await next.save(1, { ...settings, cap: 3 });
+  assert.equal((await eligibilityStore(db, "owner")).value?.cap, 3);
+  assert.equal(original.cap, 4);
 });

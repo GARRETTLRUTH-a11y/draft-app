@@ -372,3 +372,37 @@ export async function sendInvitation(i: Invite) {
     enforce_nonce: true,
   });
 }
+
+// Store only team filters, independently of invitation tokens and coach details.
+type Eligibility = { cap: number; limits: TeamLimits };
+export async function eligibilityStore(db: DB, owner: string) {
+  if ((await db.storage.getBucket(vault)).data?.public !== false) throw Error();
+  const path = "onboarding/" + genesisRoom + "/eligibility/" + owner;
+  const { value, version } = await latest<Eligibility>(db, path);
+  function check(expected: unknown) {
+    if (expected !== version)
+      throw new ReviewError("Eligibility changed. Reload before continuing.");
+  }
+  return {
+    value,
+    version,
+    check,
+    async save(expected: unknown, settings: Eligibility) {
+      check(expected);
+      const { cap, limits } = inviteSettings({
+        cap: settings.cap,
+        limits: settings.limits,
+        method: "search",
+        recipient: "",
+        instructions: "",
+      });
+      if (value && JSON.stringify({ cap, limits }) === JSON.stringify(value))
+        return version;
+      if (!(await append(db, path, version, { cap, limits })))
+        throw new ReviewError(
+          "Could not save eligibility. Reload and try again.",
+        );
+      return version + 1;
+    },
+  };
+}

@@ -82,3 +82,8 @@ export function publicLimits(limits: TeamLimits): PlayerLimits {
     conferenceMode,
   };
 }
+
+export const powerFour = ["ACC", "Big Ten", "Big 12", "SEC"] as const;
+export function powerFourOnly(limits: TeamLimits): TeamLimits {
+  return { ...limits, conferenceMode: "include", conferences: [...powerFour] };
+}

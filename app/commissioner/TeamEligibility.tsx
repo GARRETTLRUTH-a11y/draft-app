@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { CFB_TEAMS, CONFERENCE_ORDER } from "@/lib/cfbTeams";
 import {
-  prestigePolicy,
+  powerFour,
+  powerFourOnly,
   describeLimits,
   type TeamLimits,
 } from "@/lib/teamLimits";
@@ -15,6 +16,7 @@ export function TeamEligibility({
   update,
   apply,
   count,
+  saved,
 }: {
   limits: TeamLimits;
   cap: number;
@@ -22,6 +24,7 @@ export function TeamEligibility({
   update: (limits: TeamLimits, cap: number) => void;
   apply: () => void;
   count?: number;
+  saved: boolean;
 }) {
   const [open, toggle] = useState(false),
     [search, filter] = useState("");
@@ -29,6 +32,10 @@ export function TeamEligibility({
     update({ ...limits, ...delta }, cap);
   const selected = limits.conferences ?? [];
   const include = limits.conferenceMode === "include";
+  const powerOnly =
+    include &&
+    selected.length === powerFour.length &&
+    powerFour.every((name) => selected.includes(name));
   const stars = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
   const ratings = Array.from({ length: 99 }, (_, i) => i + 1);
   const suggestions = schools.filter(
@@ -38,7 +45,9 @@ export function TeamEligibility({
   );
   return (
     <div className="ob-eligibility">
-      <small>Required For Each Invite</small>
+      <small>
+        {saved ? "Saved for future invites" : "Unsaved eligibility"}
+      </small>
       <div className="ob-row">
         <strong>
           {describeLimits(cap, limits)} · {limits.excluded.length} Schools
@@ -174,6 +183,25 @@ export function TeamEligibility({
             Both ends of each range count. Choose matching values for an exact
             rating or PvP count. Unplayed games this week count.
           </p>
+          <div className="ob-row">
+            <button
+              type="button"
+              aria-pressed={powerOnly}
+              style={
+                powerOnly
+                  ? {
+                      background: "#123b2d",
+                      borderColor: "#53cf99",
+                      color: "#fff",
+                    }
+                  : undefined
+              }
+              onClick={() => update(powerFourOnly(limits), cap)}
+            >
+              {powerOnly ? "✓ " : ""}Power 4 Only
+            </button>
+            <span>{powerFour.join(" · ")}</span>
+          </div>
           <label>
             Conference Filter
             <select
@@ -296,10 +324,8 @@ export function TeamEligibility({
             </div>
           )}
           <p>
-            {prestigePolicy} Your prestige selection applies to this invitation.
-            The next invitation resets to a 3.0-star maximum with no minimum.
-            Other filters carry over. Existing invitations keep their own
-            limits.
+            Saved filters apply to future invites until you change them.
+            Existing invites keep their original settings.
           </p>
           <button
             type="button"
@@ -310,14 +336,15 @@ export function TeamEligibility({
               apply();
             }}
           >
-            Apply &amp; Preview Teams →
+            {saved ? "Preview Teams" : "Save & Preview Teams"} →
           </button>
         </fieldset>
       )}
       {count === undefined ? (
         <p>
-          Review and apply eligibility before creating a link or sending an
-          invite.
+          {saved
+            ? "Ready to invite. Team availability is checked when you send an invite and when a coach joins."
+            : "Save eligibility before creating a link or sending an invite."}
         </p>
       ) : (
         <p role="status" className={count ? "ob-note" : "ob-error"}>

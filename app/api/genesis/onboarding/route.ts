@@ -27,6 +27,7 @@ import {
   hasSeat,
   inviteLink,
   inviteSettings,
+  eligibilityStore,
   openLedger,
   prepareCoach,
   requireRules,
@@ -102,6 +103,7 @@ export async function POST(request: Request) {
         "create",
         "revoke",
         "preview",
+        "saveEligibility",
         "walkthrough",
         "guide",
         "saveGuide",
@@ -120,6 +122,23 @@ export async function POST(request: Request) {
       if (action === "guide" || action === "saveGuide") {
         const store = await guideStore(db, owner.userId);
         return reply(action === "guide" ? store.view : await store.save(input));
+      }
+      if (action === "saveEligibility") {
+        const settings = inviteSettings({
+          cap: input.cap,
+          limits: input.limits,
+          recipient: "",
+          method: "search",
+          instructions: "",
+        });
+        const { schools, synced } = await programs(
+          room,
+          settings.cap,
+          settings.limits,
+        );
+        const store = await eligibilityStore(db, owner.userId);
+        const revision = await store.save(input.revision, settings);
+        return reply({ schools, synced, revision });
       }
       // Preview requests return before the invitation ledger or any write path.
       if (action === "preview" || action === "walkthrough") {
@@ -186,8 +205,17 @@ export async function POST(request: Request) {
         }
         return reply({ reviewed: true });
       }
+      const eligibility = await eligibilityStore(db, owner.userId);
       if (action === "create") {
-        const item = createInvite(owner.userId, room.seasonYear, input);
+        eligibility.check(input.revision);
+        if (!eligibility.value)
+          throw new ReviewError(
+            "Save team eligibility before creating an invite.",
+          );
+        const item = createInvite(owner.userId, room.seasonYear, {
+          ...input,
+          ...eligibility.value,
+        });
         if (input.send === true && !item.recipient)
           throw new ReviewError(
             "Enter a Discord user ID for a direct message.",
@@ -237,9 +265,10 @@ export async function POST(request: Request) {
           i.year === room.seasonYear && i.owner === owner.userId && i.limits,
       );
       return reply({
-        defaults: {
-          cap: defaultPrestigeCap,
-          limits: {...(previous?.limits ?? newCoachLimits), minPrestige: 0},
+        revision: eligibility.version,
+        defaults: eligibility.value ?? {
+          cap: previous?.cap ?? defaultPrestigeCap,
+          limits: previous?.limits ?? newCoachLimits,
         },
         notice,
         year: room.seasonYear,

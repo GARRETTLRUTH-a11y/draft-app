@@ -1,3 +1,4 @@
+import { schoolLogoId } from "./schoolLogos";
 import { defaults, type Settings, type MemberRow } from "./discordActivity";
 import { createHash } from "node:crypto";
 import {
@@ -14,10 +15,15 @@ const guild = "1261783195687452712",
   bot = "1530043065606340759";
 const folder = "member-role-notices/" + genesisRoom;
 type Member = { user: { id: string; bot?: boolean }; roles: string[] };
-type Role = { id: string; managed?: boolean };
+type Role = { id: string; managed?: boolean; name?: string };
 type Snapshot = Record<string, string[]>;
 type Change = { id: string; added: string[]; removed: string[] };
-type Notice = { key: string; description: string; channel?: string };
+type Notice = {
+  key: string;
+  description: string;
+  channel?: string;
+  move?: { from: number; to: number };
+};
 type State = { members: Snapshot; pending: Notice[] };
 const valid = (id: string) => /^[1-9]\d{15,20}$/.test(id);
 export function snapshot(members: Member[]) {
@@ -52,7 +58,20 @@ export function changes(before: Snapshot | null, now: Snapshot, roles: Role[]) {
   }
   return result;
 }
-export function notices(updates: Change[], version: number) {
+export function notices(
+  updates: Change[],
+  version: number,
+  roles: Role[] = [],
+) {
+  // Only decorate a single unambiguous school-to-school swap.
+  const update = updates.length === 1 ? updates[0] : undefined;
+  const logo = (ids?: string[]) =>
+    ids?.length === 1
+      ? schoolLogoId(roles.find((r) => r.id === ids[0])?.name || "")
+      : undefined;
+  const from = logo(update?.removed),
+    to = logo(update?.added);
+  const move = from && to && from !== to ? { from, to } : undefined;
   const lines: string[] = [];
   for (const { id, added, removed } of updates) {
     const list = (ids: string[]) => ids.map((i) => "<@&" + i + ">").join(" · ");
@@ -78,6 +97,7 @@ export function notices(updates: Change[], version: number) {
   }
   return groups.map((description, i) => ({
     description,
+    ...(move ? { move } : {}),
     key: createHash("sha256")
       .update(JSON.stringify([folder, version, i, description]))
       .digest("hex")
@@ -88,7 +108,24 @@ export function payload(n: Notice) {
   return {
     embeds: [
       {
-        title: "Role update",
+        title: n.move ? "Coaching change" : "Role update",
+        ...(n.move
+          ? {
+              author: {
+                name: "Previous school",
+                icon_url:
+                  "https://a.espncdn.com/i/teamlogos/ncaa/500/" +
+                  n.move.from +
+                  ".png",
+              },
+              thumbnail: {
+                url:
+                  "https://a.espncdn.com/i/teamlogos/ncaa/500/" +
+                  n.move.to +
+                  ".png",
+              },
+            }
+          : {}),
         color: 0xf5d273,
         description: n.description,
         footer: { text: "Genesis Dynasty · " + n.key.slice(0, 10) },
@@ -195,7 +232,7 @@ export async function announceRoles(
   const state = {
     members,
     pending: s.role
-      ? notices(updates, rev).map((n) => ({ ...n, channel: s.channel }))
+      ? notices(updates, rev, roles).map((n) => ({ ...n, channel: s.channel }))
       : [],
   };
   await save(state);

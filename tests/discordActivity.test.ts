@@ -195,3 +195,19 @@ test("encrypted journal binds version, clears baselines and limits retention", (
     else process.env.SUPABASE_SERVICE_ROLE_KEY = prev;
   }
 });
+
+import { notices, payload } from "../lib/roleAnnouncements";
+test("school graphics only appear on a single verified school swap", () => {
+  const change = { id: uid, added: [id(-1)], removed: [id(-2)] };
+  const roles = [
+    { id: id(-1), name: "Baylor" },
+    { id: id(-2), name: "Colorado" },
+  ];
+  const embed = payload(notices([change], 1, roles)[0]).embeds[0];
+  assert.equal(embed.title, "Coaching change");
+  assert.match(embed.thumbnail?.url || "", /ncaa\/500\/\d+\.png$/);
+  assert.equal(
+    payload(notices([change, change], 1, roles)[0]).embeds[0].title,
+    "Role update",
+  );
+});

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { browserSession } from "@/lib/supabaseClient";
 import {
   gameDay,
+  snowTime,
+  day,
   titles,
   type EventRow,
   type Report,
@@ -51,6 +53,16 @@ function Event({ e }: { e: EventRow }) {
         {e.team && " · " + e.team}
         {msg && " · #gameday-chat"}
       </div>
+      {e.kind === "join" && (
+        <p>
+          Discord account age at join ·{" "}
+          {Math.max(
+            0,
+            Math.floor((e.time - snowTime(e.uid)) / day),
+          ).toLocaleString()}{" "}
+          days
+        </p>
+      )}
       {e.vacancy && <a href="#coaches">Review possible vacancy →</a>}
       {(e.before !== undefined || e.after !== undefined) && (
         <div className="ds-diff">
@@ -67,7 +79,15 @@ function Event({ e }: { e: EventRow }) {
                   {e.kind === "avatar" &&
                   value.startsWith("https://cdn.discordapp.com/") ? (
                     <a href={value} target="_blank" rel="noreferrer">
-                      View avatar ↗
+                      <img
+                        src={value}
+                        alt={label + " avatar"}
+                        width="68"
+                        height="68"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        style={{ borderRadius: "50%" }}
+                      />
                     </a>
                   ) : (
                     <span dir="auto">

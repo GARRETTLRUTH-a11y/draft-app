@@ -38,7 +38,19 @@ export type State = {
       instructions: string;
     }
 );
-const storageKey = "genesis-invite-v1";
+import {
+  clearLogin,
+  inviteKey as storageKey,
+  markLogin,
+  stageInvite,
+  validInvite,
+} from "@/lib/inviteReturn";
+
+function finishLogin() {
+  clearLogin(sessionStorage);
+  document.cookie =
+    "genesis_invite_login=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+}
 
 function Rules({
   scrollTop,
@@ -488,13 +500,23 @@ export function Welcome() {
     const start = async () => {
       try {
         const hash = new URLSearchParams(location.hash.slice(1));
+        const connecting =
+          hash.has("invite") &&
+          new URLSearchParams(location.search).get("discord") === "1";
         if (hash.has("invite")) {
           sessionStorage.setItem(storageKey, hash.get("invite") || "");
           history.replaceState(history.state, "", location.pathname);
         }
         token.current = sessionStorage.getItem(storageKey) || "";
-        if (!/^[a-f0-9]{64}$/.test(token.current))
+        if (!validInvite(token.current))
           throw Error("Open the private link from your commissioner to begin.");
+        finishLogin();
+        if (connecting) {
+          enable(true);
+          sign(true);
+          await connect();
+          return;
+        }
         const session = await browserSession();
         if (!mounted) return;
         enable(true);
@@ -538,7 +560,15 @@ export function Welcome() {
     wait(true);
     fail("");
     try {
+      const destination = stageInvite(location.origin, token.current);
+      if (destination) {
+        location.replace(destination);
+        return;
+      }
       attempts("add");
+      markLogin(sessionStorage);
+      document.cookie =
+        "genesis_invite_login=1; Path=/; Max-Age=1800; Secure; SameSite=Lax";
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "discord",
         options: {
@@ -548,6 +578,9 @@ export function Welcome() {
       });
       if (error) throw error;
     } catch {
+      try {
+        finishLogin();
+      } catch {}
       fail(
         "Discord sign-in could not start. Reopen your invitation in your browser.",
       );

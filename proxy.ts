@@ -13,6 +13,12 @@ export function proxy(request: NextRequest) {
     process.env.VERCEL_ENV === "production" &&
     process.env.GENESIS_RELEASE_MODE === "members" &&
     url.hostname === "cfb-draft.vercel.app" &&
+    // Invite sign-in must retain this origin's sessionStorage through OAuth.
+    url.pathname !== "/onboarding" &&
+    !(
+      url.pathname === "/" &&
+      request.cookies.get("genesis_invite_login")?.value === "1"
+    ) &&
     request.method === "GET" &&
     (request.headers.get("accept") || "").includes("text/html") &&
     !/^\/(?:api|_next|auth|login\/callback|link-discord)(?:\/|$)/.test(

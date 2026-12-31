@@ -1,4 +1,5 @@
 "use client";
+import { pastedInvite, resumeLogin } from "@/lib/inviteReturn";
 import { attempts } from "@/lib/browserGuide";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -84,6 +85,16 @@ export function MemberHub({
       if (!user || user.is_anonymous) {
         setError("Sign in to open your league.");
         return;
+      }
+      if (genesis && !seasonId) {
+        try {
+          if (resumeLogin(sessionStorage)) {
+            location.replace("/onboarding");
+            return;
+          }
+        } catch {
+          // Storage may be disabled. Keep normal league access available.
+        }
       }
       if (genesis) restoreLeagueSection();
       let id = seasonId;
@@ -314,6 +325,45 @@ export function MemberHub({
             : error || "Loading league…"}
         </h1>
         {genesis && error && <p>{error}</p>}
+        {genesis &&
+          !seasonId &&
+          error.startsWith("This room is unavailable") && (
+            <form
+              className="mx-auto mt-5 max-w-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const field = event.currentTarget.elements.namedItem(
+                  "invite",
+                ) as HTMLInputElement;
+                const token = pastedInvite(field.value);
+                if (!token) {
+                  field.setCustomValidity(
+                    "Paste the complete private Genesis invite link.",
+                  );
+                  field.reportValidity();
+                  return;
+                }
+                field.value = "";
+                location.replace("/onboarding#invite=" + token);
+              }}
+            >
+              <label htmlFor="invite">
+                New coach? Paste your private invite link to finish joining.
+              </label>
+              <input
+                id="invite"
+                type="password"
+                autoComplete="off"
+                required
+                className="my-3 block w-full rounded-lg border p-3"
+                placeholder="Private invite link"
+                onChange={(event) => event.currentTarget.setCustomValidity("")}
+              />
+              <button className="pl-go" type="submit">
+                Continue onboarding
+              </button>
+            </form>
+          )}
         {error.startsWith("Unable to reconnect") && (
           <button
             type="button"

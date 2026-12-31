@@ -157,9 +157,17 @@ export async function botConnected(db: DB, uid: string, discord: string) {
 }
 // An explicit click links only the Discord account authenticated via OAuth.
 // Never replace another bot link, even if a competing write wins the race.
-export async function connectBot(db: DB, user: User, discord: string) {
+export async function connectBot(
+  db: DB,
+  user: User,
+  discord: string,
+  proof?: { uid: string; discord: string },
+) {
   if (await botConnected(db, user.id, discord)) return;
-  if (!discord || verifiedIdentity(genesisRoom, user).discord !== discord)
+  const provider = verifiedIdentity(genesisRoom, user).discord;
+  const verified =
+    provider ?? (proof?.uid === user.id ? proof.discord : undefined);
+  if (!discord || verified !== discord)
     throw new ReviewError("Use /link in Genesis Discord to finish linking.");
   const id = user.identities?.find(
     (x) => x.provider === "discord",

@@ -343,17 +343,23 @@ export async function POST(request: Request) {
     const room = row.season_data as SeasonData;
     if (row.user_id !== i.owner || user.id === row.user_id)
       throw new ReviewError("This invitation is for a new coach.");
-    const discord = await inviteIdentity(
+    const result = await inviteIdentity(
       db,
       user,
-      book,
       i,
       room.seasonYear,
-      input,
+      action === "view" ? input.discordOAuth : undefined,
     );
-    if (typeof discord !== "string") return reply(discord);
+    if (!result) return reply({ step: "discord" });
+    const { discord } = result;
     checkInvite(i, room.seasonYear, user.id, discord);
     const claims = await claimsFor(db);
+    // Save only the verified IDs on this private invitation. A view never
+    // accepts the rules, reserves a team or links a global Discord account.
+    if (result.storeProof) {
+      i.oauth = { uid: user.id, discord };
+      await book.save();
+    }
     const receipt = i.joined ?? i.pending;
     if (receipt) {
       if (hasSeat(room, i, receipt) && hasClaim(claims, i)) {
@@ -371,7 +377,8 @@ export async function POST(request: Request) {
           return reply({
             password: (await guideStore(db, i.owner)).guide.password,
           });
-        if (action === "linkBot") await connectBot(db, user, discord);
+        if (action === "linkBot")
+          await connectBot(db, result.account ?? user, discord, i.oauth);
         return await welcome(db, { ...i, joined: receipt });
       }
       if (
@@ -455,7 +462,8 @@ export async function POST(request: Request) {
         schools,
         synced,
         profile: i.profile,
-        version: book.version + (action === "profile" ? 1 : 0),
+        version:
+          book.version + (action === "profile" || result.storeProof ? 1 : 0),
       });
     const school = confirmedSchool(schools, input);
     if (

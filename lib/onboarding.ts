@@ -50,15 +50,7 @@ export type Invite = {
   joined?: Receipt;
   joinNotice?: { attempts: number; next: number; sent?: boolean };
   reviewedAt?: number;
-  verification?: {
-    uid: string;
-    discord: string;
-    sent: number;
-    count: number;
-    attempts: number;
-    code?: string;
-    verified?: boolean;
-  };
+  oauth?: { uid: string; discord: string };
 };
 export type Claim = { user_id: string; player_name: string; role: string };
 const folder = "onboarding/" + genesisRoom + "/v1";

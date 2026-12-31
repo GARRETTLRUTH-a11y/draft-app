@@ -42,6 +42,7 @@ import {
   clearLogin,
   inviteKey as storageKey,
   markLogin,
+  resumeLogin,
   stageInvite,
   validInvite,
 } from "@/lib/inviteReturn";
@@ -464,116 +465,7 @@ function Finish({
     </>
   );
 }
-import type { Verification } from "@/lib/inviteIdentity";
-
-function VerifyDiscord({
-  challenge,
-  busy,
-  error,
-  run,
-  connect,
-}: {
-  challenge: Verification;
-  busy: boolean;
-  error: string;
-  run: (action: string, body: object) => void;
-  connect: () => void;
-}) {
-  const [id, setId] = useState("");
-  const [code, setCode] = useState("");
-  function send() {
-    setCode("");
-    run("view", { verification: "send", discordId: id.trim() });
-  }
-  return (
-    <section className="ob-panel">
-      <small>Genesis Dynasty · Onboarding</small>
-      <h1>Verify Discord</h1>
-      <p>
-        You're signed in, but your login didn’t include a Discord account.
-        Verify it here to continue to the rules.
-      </p>
-      {error && (
-        <p role="alert" className="ob-error">
-          {error}
-        </p>
-      )}
-      {challenge.sent && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run("view", { verification: "confirm", code: code.trim() });
-          }}
-        >
-          <p>
-            Check your Discord DMs for a six-digit code from the RTA Tool bot.
-            It expires in 10 minutes.
-          </p>
-          <div className="ob-grid">
-            <label>
-              Verification code
-              <input
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                required
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-          </div>
-          <button type="submit" className="ob-go" disabled={busy}>
-            Verify &amp; Continue
-          </button>
-        </form>
-      )}
-      {challenge.targeted ? (
-        !challenge.sent && (
-          <p>The code will go to the Discord account on your invitation.</p>
-        )
-      ) : (
-        <div className="ob-grid">
-          <label>
-            Discord User ID
-            <input
-              required
-              inputMode="numeric"
-              maxLength={21}
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-              placeholder="Numeric user ID"
-            />
-            <small>
-              Enable Developer Mode in Discord under Settings → Advanced. Open
-              your profile and choose Copy User ID.
-            </small>
-          </label>
-        </div>
-      )}
-      <button
-        type="button"
-        disabled={busy || (!challenge.targeted && !id.trim())}
-        className={challenge.sent ? "ob-link" : "ob-go"}
-        onClick={send}
-      >
-        {challenge.sent ? "Send a new code" : "Send code via Discord DM"}
-      </button>
-      {busy && <p role="status">Checking Discord…</p>}
-      <p>Prefer to use Discord sign-in?</p>
-      <button
-        type="button"
-        disabled={busy}
-        className="ob-link"
-        onClick={connect}
-      >
-        Switch Discord Account
-      </button>
-    </section>
-  );
-}
 export function Welcome() {
-  const [challenge, setChallenge] = useState<Verification>();
   const token = useRef(""),
     account = useRef(""),
     seq = useRef(0);
@@ -582,22 +474,34 @@ export function Welcome() {
     [error, fail] = useState(""),
     [login, sign] = useState(false),
     [ready, enable] = useState(false);
-  async function run(action: string, body: object = {}) {
+  async function run(
+    action: string,
+    body: object = {},
+    providerToken?: string | null,
+  ) {
     const n = ++seq.current;
     wait(true);
     fail("");
     try {
-      const result = await call<State | Verification>(
-        { action, token: token.current, ...body },
-        account.current,
-      );
+      const send = (extra: object = {}) =>
+        call<State | { step: "discord" }>(
+          { action, token: token.current, ...body, ...extra },
+          account.current,
+        );
+      let result = await send();
       if (seq.current !== n) return;
-      if (result.step === "verify") {
-        setChallenge(result);
+      // Only send a Discord provider token if the server could not resolve
+      // Discord from the authenticated session or the account record.
+      if (action === "view" && result.step === "discord" && providerToken) {
+        result = await send({ discordOAuth: providerToken });
+        if (seq.current !== n) return;
+      }
+      if (result.step === "discord") {
         set(undefined);
+        sign(true);
         return;
       }
-      setChallenge(undefined);
+      sign(false);
       attempts("clear");
       set(result);
       window.scrollTo(0, 0);
@@ -625,6 +529,7 @@ export function Welcome() {
         token.current = sessionStorage.getItem(storageKey) || "";
         if (!validInvite(token.current))
           throw Error("Open the private link from your commissioner to begin.");
+        const returning = !hash.has("invite") && resumeLogin(sessionStorage);
         finishLogin();
         if (connecting) {
           enable(true);
@@ -641,7 +546,13 @@ export function Welcome() {
           return;
         }
         account.current = session.user.id;
-        await run("view");
+        const discordSession =
+          returning || session.user.app_metadata?.provider === "discord";
+        await run(
+          "view",
+          {},
+          discordSession ? session.provider_token : undefined,
+        );
       } catch (e) {
         if (mounted) {
           fail(
@@ -689,6 +600,7 @@ export function Welcome() {
         options: {
           redirectTo: location.origin + "/onboarding",
           scopes: "identify email",
+          queryParams: { prompt: "consent" },
         },
       });
       if (error) throw error;
@@ -702,16 +614,6 @@ export function Welcome() {
       wait(false);
     }
   }
-  if (challenge)
-    return (
-      <VerifyDiscord
-        challenge={challenge}
-        busy={busy}
-        error={error}
-        run={run}
-        connect={connect}
-      />
-    );
   return (
     <PlayerSteps
       data={data}
@@ -804,11 +706,12 @@ export function PlayerSteps({
       {!data && ready && !busy && (
         <>
           <p>
-            Use your invited Discord account. Review the rules, complete your
-            contact card and pick your program to unlock the League Desk.
+            Sign in with your Discord account, accept the rules and choose your
+            team. Your Genesis Discord server invite will appear after you
+            confirm your team.
           </p>
           <button className="ob-go" onClick={connect}>
-            {login ? "Continue With Discord" : "Switch Discord Account"}
+            {login ? "Sign In With Discord" : "Switch Discord Account"}
           </button>
           <p>
             For best results, open your private link in Safari or Chrome and

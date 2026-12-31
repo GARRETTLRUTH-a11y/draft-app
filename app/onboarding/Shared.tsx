@@ -15,6 +15,7 @@ export async function call<T>(body: object, uid?: string): Promise<T> {
       Authorization: "Bearer " + session.access_token,
     },
     cache: "no-store",
+    redirect: "error",
     body: JSON.stringify(body),
   });
   const data = await response.json();

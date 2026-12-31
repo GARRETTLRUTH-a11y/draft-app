@@ -82,10 +82,6 @@ export function MemberHub({
       if (!active || run !== generation) return;
       const user = session?.user;
       account = user?.id;
-      if (!user || user.is_anonymous) {
-        setError("Sign in to open your league.");
-        return;
-      }
       if (genesis && !seasonId) {
         try {
           if (resumeLogin(sessionStorage)) {
@@ -95,6 +91,10 @@ export function MemberHub({
         } catch {
           // Storage may be disabled. Keep normal league access available.
         }
+      }
+      if (!user || user.is_anonymous) {
+        setError("Sign in to open your league.");
+        return;
       }
       if (genesis) restoreLeagueSection();
       let id = seasonId;

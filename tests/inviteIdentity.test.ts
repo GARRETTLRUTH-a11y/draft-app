@@ -5,12 +5,13 @@ import { inviteIdentity } from "../lib/inviteIdentity";
 import { createInvite, checkInvite, requireRules } from "../lib/onboarding";
 import { unrestricted } from "../lib/teamLimits";
 
-process.env.DISCORD_BOT_TOKEN = "simulated-bot-token";
 const target = "123456789012345678",
   other = "123456789012345679";
 const coach = {
   id: "coach",
   identities: [],
+  email: "new@example.com",
+  email_confirmed_at: "2026-12-31T00:00:00Z",
   user_metadata: { provider_id: target },
 } as unknown as User;
 function fixture(recipient = target) {
@@ -21,7 +22,7 @@ function fixture(recipient = target) {
     limits: unrestricted,
     instructions: "",
   });
-  const state = { user: coach, link: "", saves: 0 };
+  const state = { user: coach, link: "" };
   const db = {
     auth: {
       admin: { getUserById: async () => ({ data: { user: state.user } }) },
@@ -42,118 +43,82 @@ function fixture(recipient = target) {
       }),
     }),
   } as unknown as Parameters<typeof inviteIdentity>[0];
-  const book = {
-    version: 1,
-    invites: [invite],
-    save: async () => {
-      state.saves++;
-    },
-  };
+
   return {
     state,
     invite,
-    run: (args: object = {}, now = Date.now()) =>
-      inviteIdentity(
-        db,
-        coach,
-        book,
-        invite,
-        2029,
-        { action: "view", ...args },
-        now,
-      ),
+    run: (providerToken?: unknown) =>
+      inviteIdentity(db, coach, invite, 2029, providerToken),
   };
 }
-test("missing session identity resolves from authoritative user data, never profile metadata", async () => {
-  const { state, run } = fixture();
-  assert.deepEqual(await run(), {
-    step: "verify",
-    targeted: true,
-    sent: false,
+const discordUser = {
+  ...coach,
+  identities: [{ id: target, provider: "discord", user_id: coach.id }],
+} as unknown as User;
+test("new coach with a Discord OAuth identity needs no server membership, bot link or DM", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error("unexpected Discord call");
   });
-  state.user = {
-    ...coach,
-    identities: [{ id: target, user_id: coach.id, provider: "discord" }],
-  } as unknown as User;
-  assert.equal(await run(), target);
-  assert.equal(state.saves, 0);
+  const { state, run } = fixture();
+  assert.equal(await run(), null);
+  state.user = discordUser;
+  assert.equal((await run())?.discord, target);
 });
-test("only invited Discord can verify, no team or rules bypass", async (t) => {
-  const { state, run, invite } = fixture();
-  let code = "";
+test("resolve a missing identity directly with Discord and keep the verified IDs scoped to this invite", async (t) => {
+  const { invite, run, state } = fixture();
+  let calls = 0;
   t.mock.method(
     globalThis,
     "fetch",
     async (url: string, options: RequestInit) => {
-      const payload = JSON.parse(options.body as string);
-      if (url.endsWith("/users/@me/channels")) {
-        assert.equal(payload.recipient_id, target);
-        return Response.json({
-          id: "123",
-          type: 1,
-          recipients: [{ id: target }],
-        });
-      }
-      code = payload.content.match(/[0-9]{6}/)[0];
-      assert.ok(!payload.content.includes(invite.token));
-      return Response.json({});
+      calls++;
+      assert.equal(url, "https://discord.com/api/v10/users/@me");
+      assert.equal(
+        new Headers(options.headers).get("authorization"),
+        "Bearer test-provider-token",
+      );
+      assert.equal(options.redirect, "error");
+      return Response.json({ id: target, verified: true, email: coach.email });
     },
   );
-  assert.deepEqual(await run({ verification: "send", discordId: other }), {
-    step: "verify",
-    targeted: true,
-    sent: true,
-  });
-  assert.match(code, /^\d{6}$/);
-  await assert.rejects(run({ verification: "send" }), /minute/);
-  await assert.rejects(
-    run({ verification: "confirm", code: "wrong" }),
-    /not match/,
-  );
+  const result = await run("test-provider-token");
+  assert.equal(result?.discord, target);
+  assert.ok(result?.storeProof);
   assert.equal(invite.user, undefined);
-  assert.equal(await run({ verification: "confirm", code }), target);
-  assert.equal(invite.verification?.code, undefined);
-  assert.equal(await run(), target);
-  assert.throws(() => checkInvite(invite, 2029, "other", target));
   assert.throws(() => requireRules(invite, 1));
+  invite.oauth = { uid: coach.id, discord: target };
+  assert.equal((await run())?.discord, target);
+  assert.equal(calls, 1);
   assert.equal(invite.joined, undefined);
-  state.link = "other";
+  assert.throws(() => checkInvite(invite, 2029, coach.id, other));
+  state.link = "different";
   await assert.rejects(run(), /another login/);
 });
-test("expired, exhausted, wrong login, revoked and linked elsewhere cannot redeem", async () => {
-  const { invite, run, state } = fixture();
-  const v = (invite.verification = {
-    uid: coach.id,
-    discord: target,
-    sent: Date.now(),
-    attempts: 0,
-    count: 1,
-    code: "111111",
+test("editable metadata, old codes and IDs never establish a Discord identity", async () => {
+  const { invite, run } = fixture("");
+  Object.assign(invite, {
+    verification: { uid: coach.id, discord: target, verified: true },
   });
-  const confirm = { verification: "confirm", code: v.code };
-  await assert.rejects(run(confirm, v.sent + 600001));
-  v.uid = "someoneElse";
-  await assert.rejects(run(confirm));
-  v.uid = coach.id;
-  v.attempts = 5;
-  await assert.rejects(run(confirm));
-  v.attempts = 0;
-  state.link = "different";
-  await assert.rejects(run(confirm));
-  state.link = "";
-  invite.revoked = 1;
-  await assert.rejects(run(confirm));
-  assert.equal(invite.user, undefined);
+  assert.equal(await run(), null);
+  invite.oauth = { uid: "other", discord: target };
+  assert.equal(await run(), null);
+  await assert.rejects(run({ discordId: target, code: "123456" }));
 });
-test("untargeted link requires an explicit Discord ID and proof", async () => {
-  const { run } = fixture("");
-  assert.deepEqual(await run(), {
-    step: "verify",
-    targeted: false,
-    sent: false,
-  });
-  await assert.rejects(
-    run({ verification: "send", discordId: "name" }),
-    /numeric/,
+test("wrong Discord, unverified email, failed authorization and revoked invites fail closed", async (t) => {
+  const { invite, run } = fixture();
+  const token = "test-provider-token";
+  let result: object = { id: other, email: coach.email, verified: true };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(result, { status: Object.keys(result).length ? 200 : 401 }),
   );
+  await assert.rejects(run(token), /account for this invitation/);
+  result = { id: target, email: coach.email, verified: false };
+  await assert.rejects(run(token), /email/);
+  result = { id: target, email: "different@example.com", verified: true };
+  await assert.rejects(run(token), /email/);
+  result = {};
+  await assert.rejects(run(token), /verify/);
+  invite.revoked = 1;
+  await assert.rejects(run(token), /no longer active/);
+  assert.equal(invite.oauth, undefined);
 });

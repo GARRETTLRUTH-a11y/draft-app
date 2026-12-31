@@ -464,7 +464,116 @@ function Finish({
     </>
   );
 }
+import type { Verification } from "@/lib/inviteIdentity";
+
+function VerifyDiscord({
+  challenge,
+  busy,
+  error,
+  run,
+  connect,
+}: {
+  challenge: Verification;
+  busy: boolean;
+  error: string;
+  run: (action: string, body: object) => void;
+  connect: () => void;
+}) {
+  const [id, setId] = useState("");
+  const [code, setCode] = useState("");
+  function send() {
+    setCode("");
+    run("view", { verification: "send", discordId: id.trim() });
+  }
+  return (
+    <section className="ob-panel">
+      <small>Genesis Dynasty · Onboarding</small>
+      <h1>Verify Discord</h1>
+      <p>
+        You're signed in, but your login didn’t include a Discord account.
+        Verify it here to continue to the rules.
+      </p>
+      {error && (
+        <p role="alert" className="ob-error">
+          {error}
+        </p>
+      )}
+      {challenge.sent && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run("view", { verification: "confirm", code: code.trim() });
+          }}
+        >
+          <p>
+            Check your Discord DMs for a six-digit code from the RTA Tool bot.
+            It expires in 10 minutes.
+          </p>
+          <div className="ob-grid">
+            <label>
+              Verification code
+              <input
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                required
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+          </div>
+          <button type="submit" className="ob-go" disabled={busy}>
+            Verify &amp; Continue
+          </button>
+        </form>
+      )}
+      {challenge.targeted ? (
+        !challenge.sent && (
+          <p>The code will go to the Discord account on your invitation.</p>
+        )
+      ) : (
+        <div className="ob-grid">
+          <label>
+            Discord User ID
+            <input
+              required
+              inputMode="numeric"
+              maxLength={21}
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              placeholder="Numeric user ID"
+            />
+            <small>
+              Enable Developer Mode in Discord under Settings → Advanced. Open
+              your profile and choose Copy User ID.
+            </small>
+          </label>
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={busy || (!challenge.targeted && !id.trim())}
+        className={challenge.sent ? "ob-link" : "ob-go"}
+        onClick={send}
+      >
+        {challenge.sent ? "Send a new code" : "Send code via Discord DM"}
+      </button>
+      {busy && <p role="status">Checking Discord…</p>}
+      <p>Prefer to use Discord sign-in?</p>
+      <button
+        type="button"
+        disabled={busy}
+        className="ob-link"
+        onClick={connect}
+      >
+        Switch Discord Account
+      </button>
+    </section>
+  );
+}
 export function Welcome() {
+  const [challenge, setChallenge] = useState<Verification>();
   const token = useRef(""),
     account = useRef(""),
     seq = useRef(0);
@@ -478,11 +587,17 @@ export function Welcome() {
     wait(true);
     fail("");
     try {
-      const result = await call<State>(
+      const result = await call<State | Verification>(
         { action, token: token.current, ...body },
         account.current,
       );
       if (seq.current !== n) return;
+      if (result.step === "verify") {
+        setChallenge(result);
+        set(undefined);
+        return;
+      }
+      setChallenge(undefined);
       attempts("clear");
       set(result);
       window.scrollTo(0, 0);
@@ -587,6 +702,16 @@ export function Welcome() {
       wait(false);
     }
   }
+  if (challenge)
+    return (
+      <VerifyDiscord
+        challenge={challenge}
+        busy={busy}
+        error={error}
+        run={run}
+        connect={connect}
+      />
+    );
   return (
     <PlayerSteps
       data={data}

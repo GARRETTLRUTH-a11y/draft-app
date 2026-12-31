@@ -5,7 +5,7 @@ import { walkthrough } from "@/lib/onboardingPreview";
 import { adminDB } from "@/lib/genesisStore";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
 import { memberAccess } from "@/lib/memberAccess";
-import { resolveIdentity } from "@/lib/coachAccess";
+import { inviteIdentity } from "@/lib/inviteIdentity";
 import { latestRevision, readEdition } from "@/lib/handbookStore";
 import { ReviewError } from "@/lib/dynasty";
 import { readSnapshot } from "@/lib/readDynasty";
@@ -328,12 +328,6 @@ export async function POST(request: Request) {
     } = await db.auth.getUser(auth.slice(7));
     if (error || !user || user.is_anonymous)
       return reply({ error: "Sign in with Discord." }, 401);
-    const { discord } = await resolveIdentity(db, genesisRoom, user);
-    if (!discord)
-      return reply(
-        { error: "Use Discord sign-in to accept your invitation." },
-        403,
-      );
     const book = await openLedger(db);
     const i = book.invites.find((x) => x.token === input.token);
     if (!i)
@@ -349,6 +343,15 @@ export async function POST(request: Request) {
     const room = row.season_data as SeasonData;
     if (row.user_id !== i.owner || user.id === row.user_id)
       throw new ReviewError("This invitation is for a new coach.");
+    const discord = await inviteIdentity(
+      db,
+      user,
+      book,
+      i,
+      room.seasonYear,
+      input,
+    );
+    if (typeof discord !== "string") return reply(discord);
     checkInvite(i, room.seasonYear, user.id, discord);
     const claims = await claimsFor(db);
     const receipt = i.joined ?? i.pending;

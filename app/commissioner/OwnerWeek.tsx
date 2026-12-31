@@ -27,6 +27,7 @@ import {
 import "./tools.css";
 import { WeekPrep } from "./WeekPrep";
 
+const DiscordDesk = dynamic(() => import("./DiscordDesk"), { ssr: false });
 const WarRoom = dynamic(() => import("./WarRoom"), { ssr: false });
 
 export function OwnerWeek() {
@@ -142,6 +143,7 @@ export function OwnerWeek() {
       title: "League setup",
       links: [
         ["#onboarding", "Invite New Player", "onboarding join settings"],
+        ["#discord-settings", "Discord Settings", "Genesis Bot announcements activity edited deleted messages moderation"],
         ["#coaches", "Coaches", "roster management"],
         ["#accounts", "Account Management", "discord email logins links duplicates repairs"],
         ["#rules", "Rulebook", "rules"],
@@ -230,6 +232,7 @@ export function OwnerWeek() {
         {mode === "onboarding" && (
           <InviteDesk key={account} account={account} room={room} />
         )}
+        {mode === "discord-settings" && <DiscordDesk key={account} account={account} />}
         {mode === "operations" && <Operations />}
         {mode === "war-room" && personal && (
           <WarRoom key={account} account={account} />
@@ -311,4 +314,3 @@ export function OwnerWeek() {
     </div>
   );
 }
-

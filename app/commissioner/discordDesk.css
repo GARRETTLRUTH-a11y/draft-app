@@ -1,0 +1,210 @@
+.gh .ds-bot {
+  --accent: #f5d583;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 22px auto 60px;
+  color: #f6f6f4;
+  overflow-wrap: anywhere;
+}
+.ds-bot .ds-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ds-bot small {
+  display: block;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--accent);
+}
+.gh .ds-bot h2 {
+  font: 400 clamp(26px, 4vw, 38px)/1.2 var(--hub-display);
+  margin: 5px 0;
+}
+.gh .ds-bot h3 {
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.3;
+  margin: 0;
+}
+.gh .ds-bot p {
+  color: #b5b5bb;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 8px 0 14px;
+}
+.gh .ds-bot [role="alert"] {
+  color: #ffb79f;
+}
+.ds-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: start;
+}
+.ds-card {
+  background: #141518;
+  border: 1px solid #35363b;
+  border-radius: 14px;
+  padding: clamp(14px, 2vw, 24px);
+  margin-bottom: 14px;
+  min-width: 0;
+}
+.ds-bot .ds-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #2f3035;
+  cursor: pointer;
+  min-height: 46px;
+  font-weight: 600;
+}
+.ds-bot .ds-toggle + h3 {
+  margin-top: 20px;
+}
+.gh .ds-bot input[type="checkbox"] {
+  appearance: none;
+  width: 40px;
+  min-width: 40px;
+  height: 23px;
+  min-height: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 20px;
+  background: #47484d;
+  cursor: pointer;
+  margin: 0;
+}
+.ds-bot input[type="checkbox"]::after {
+  content: "";
+  display: block;
+  background: #eee;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.gh .ds-bot input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+.ds-bot input:checked::after {
+  transform: translateX(17px);
+  background: #191712;
+}
+.ds-sub {
+  padding-left: 16px;
+  color: #d7d8dc;
+}
+.gh .ds-bot :is(button, select, input[type="search"]) {
+  background: #0e0f12;
+  border: 1px solid #404148;
+  border-radius: 9px;
+  color: inherit;
+  font: inherit;
+  min-height: 42px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.ds-bot :is(select, button, summary) {
+  cursor: pointer;
+}
+.ds-bot label select {
+  display: block;
+  width: 100%;
+  margin: 6px 0 14px;
+}
+.gh .ds-bot button.ds-save {
+  background: var(--accent);
+  color: #18130c;
+  font-weight: 750;
+  width: 100%;
+}
+.gh .ds-bot :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gh .ds-bot :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.ds-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.ds-bot .ds-event {
+  padding: 16px 0;
+  border-top: 1px solid #34363b;
+}
+.ds-event :is(strong, a),
+.ds-bot details a {
+  color: var(--accent);
+}
+.ds-event time,
+.ds-event details,
+.ds-log > .ds-line span {
+  color: #bfc0c7;
+  font-size: 12px;
+}
+.ds-event details {
+  margin-top: 9px;
+}
+.ds-author {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.ds-diff {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ds-diff > div {
+  flex: 1;
+  min-width: 0;
+  background: #0c0d10;
+  border-radius: 8px;
+  padding: 12px;
+  white-space: pre-wrap;
+}
+.ds-diff small {
+  color: #aeafb8;
+  margin-bottom: 4px;
+}
+.ds-empty {
+  padding: 38px 12px;
+  text-align: center;
+  border: 1px dashed #3d4046;
+  border-radius: 10px;
+}
+.ds-clear {
+  text-align: right;
+  margin-top: 20px;
+}
+.gh .ds-clear button {
+  font-size: 12px;
+  color: #e6b9ad;
+}
+@media (max-width: 770px) {
+  .ds-layout,
+  .ds-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-diff {
+    flex-direction: column;
+  }
+  .gh .ds-bot :is(input[type="search"], select) {
+    font-size: 16px;
+  }
+  .ds-card {
+    padding: 15px;
+  }
+  .ds-layout {
+    gap: 0;
+  }
+}

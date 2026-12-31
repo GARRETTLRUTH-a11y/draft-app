@@ -1,3 +1,4 @@
+import { defaults, type Settings, type MemberRow } from "./discordActivity";
 import { createHash } from "node:crypto";
 import {
   adminDB,
@@ -16,7 +17,7 @@ type Member = { user: { id: string; bot?: boolean }; roles: string[] };
 type Role = { id: string; managed?: boolean };
 type Snapshot = Record<string, string[]>;
 type Change = { id: string; added: string[]; removed: string[] };
-type Notice = { key: string; description: string };
+type Notice = { key: string; description: string; channel?: string };
 type State = { members: Snapshot; pending: Notice[] };
 const valid = (id: string) => /^[1-9]\d{15,20}$/.test(id);
 export function snapshot(members: Member[]) {
@@ -99,7 +100,7 @@ export function payload(n: Notice) {
     enforce_nonce: true,
   };
 }
-async function discord(path: string, body?: object) {
+export async function discord(path: string, body?: object) {
   const r = await fetch("https://discord.com/api/v10/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -114,9 +115,11 @@ async function discord(path: string, body?: object) {
   if (!r.ok) throw Error("Role check failed " + r.status);
   return r.json();
 }
-const messages = "channels/" + channel + "/messages";
-async function publish(n: Notice, retry: boolean) {
+
+async function publish(n: Notice, retry: boolean, s: Settings) {
+  const messages = "channels/" + s.channel + "/messages";
   const body = payload(n);
+  if (s.sound) body.flags = 0;
   if (retry) {
     const recent = await discord(messages + "?limit=100");
     if (
@@ -132,17 +135,20 @@ async function publish(n: Notice, retry: boolean) {
       return;
   }
   const sent = await discord(messages, body);
-  if (sent.channel_id !== channel || sent.author?.id !== bot)
+  if (sent.channel_id !== s.channel || sent.author?.id !== bot)
     throw Error("Delivery unconfirmed");
 }
 // Skip storage entirely on unchanged warm ticks. A pending delivery is never cached.
 let idle = "",
   idleRevision = 0;
-export async function announceRoles() {
+export async function announceRoles(
+  s: Settings = defaults,
+  rows?: MemberRow[],
+) {
   if (process.env.DISCORD_APPLICATION_ID?.trim() !== bot)
     throw Error("Wrong bot");
   const members = snapshot(
-    await discord("guilds/" + guild + "/members?limit=1000"),
+    rows ?? (await discord("guilds/" + guild + "/members?limit=1000")),
   );
   const fingerprint = JSON.stringify(members);
   const db = adminDB();
@@ -162,7 +168,8 @@ export async function announceRoles() {
   }
   async function drain(state: State, retry: boolean) {
     for (const n of state.pending.slice(0, 4)) {
-      await publish(n, retry);
+      if (s.role && (n.channel ?? channel) === s.channel)
+        await publish(n, retry, s);
       state = { ...state, pending: state.pending.slice(1) };
       await save(state);
     }
@@ -179,13 +186,18 @@ export async function announceRoles() {
     idleRevision = rev;
     return { changed: false };
   }
-  const dest = await discord("channels/" + channel);
+  const dest = await discord("channels/" + s.channel);
   if (dest.guild_id !== guild || dest.type !== 0)
     throw Error("Check announcement channel");
   const roles: Role[] = await discord("guilds/" + guild + "/roles");
   if (!roles.some((r) => r.id === guild)) throw Error("Missing roles");
   const updates = changes(value.members, members, roles);
-  const state = { members, pending: notices(updates, rev) };
+  const state = {
+    members,
+    pending: s.role
+      ? notices(updates, rev).map((n) => ({ ...n, channel: s.channel }))
+      : [],
+  };
   await save(state);
   if (await drain(state, false)) {
     idle = fingerprint;

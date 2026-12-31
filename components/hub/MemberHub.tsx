@@ -364,6 +364,9 @@ export function MemberHub({
               </button>
             </form>
           )}
+        {genesis && !seasonId && error.startsWith("This room is unavailable") && (
+          <Link href="/account-help" className="mt-5 block text-amber-300 underline">Already have a team? Get a repair code</Link>
+        )}
         {error.startsWith("Unable to reconnect") && (
           <button
             type="button"
@@ -400,3 +403,4 @@ export function MemberHub({
     </main>
   );
 }
+

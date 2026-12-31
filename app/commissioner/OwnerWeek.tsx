@@ -1,4 +1,5 @@
 "use client";
+import { AccountDesk } from "./AccountDesk";
 import { WeeklyRepost } from "./WeeklyRepost";
 import { JoinAlerts } from "./JoinSettings";
 import { InviteDesk } from "./InviteDesk";
@@ -142,6 +143,7 @@ export function OwnerWeek() {
       links: [
         ["#onboarding", "Invite New Player", "onboarding join settings"],
         ["#coaches", "Coaches", "roster management"],
+        ["#accounts", "Account Management", "discord email logins links duplicates repairs"],
         ["#rules", "Rulebook", "rules"],
         ["#draft", "Draft Room", "assignments"],
         [room, "Manage Season"],
@@ -224,6 +226,7 @@ export function OwnerWeek() {
           </div>
         )}
         <JoinAlerts key={account} account={account} />
+        {mode === "accounts" && <AccountDesk key={account} account={account} />}
         {mode === "onboarding" && (
           <InviteDesk key={account} account={account} room={room} />
         )}
@@ -308,3 +311,4 @@ export function OwnerWeek() {
     </div>
   );
 }
+

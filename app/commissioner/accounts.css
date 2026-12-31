@@ -1,0 +1,264 @@
+.ac-desk {
+  color: #f6f6f7;
+  background: #121416;
+  border: 1px solid #363a40;
+  border-top: 3px solid #ecc35e;
+  padding: clamp(14px, 2.5vw, 30px);
+  border-radius: 16px;
+  margin: 18px auto 40px;
+  max-width: 1140px;
+  overflow-wrap: anywhere;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+}
+.ac-desk header,
+.ac-toolbar,
+.ac-line,
+.ac-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.ac-desk small,
+.ac-desk .ac-head {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #f2ca69;
+}
+.ac-desk h2,
+.ac-desk h3 {
+  font-weight: 780;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #fff;
+  margin: 4px 0;
+  font-family: inherit;
+  text-transform: none;
+  font-size: clamp(24px, 3.2vw, 34px);
+}
+.ac-desk h3 {
+  font-size: 18px;
+}
+.ac-desk p,
+.ac-desk em,
+.ac-meta {
+  color: #b9c0cb;
+  font-style: normal;
+  font-size: 14px;
+  margin: 12px 0;
+  line-height: 1.55;
+}
+.ac-desk p:empty {
+  display: none;
+}
+.ac-desk b,
+.ac-desk em {
+  display: block;
+  margin: 0;
+}
+.ac-desk b {
+  color: white;
+}
+.ac-toolbar {
+  margin: 23px 0 12px;
+}
+.ac-desk .ac-line {
+  justify-content: flex-start;
+  gap: 7px;
+}
+.ac-desk button,
+.ac-desk input {
+  font: inherit;
+  color: inherit;
+  background: #202328;
+  border: 1px solid #42464d;
+  padding: 10px 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  min-height: 42px;
+  text-align: left;
+}
+.ac-desk button {
+  font-size: 14px;
+  font-weight: 650;
+}
+.ac-desk input {
+  min-width: 120px;
+  max-width: 100%;
+  background: #0c0e10;
+  cursor: text;
+  font-size: 16px;
+}
+.ac-desk input::placeholder {
+  color: #959da9;
+}
+.ac-desk form input {
+  flex: 1;
+}
+.ac-desk button:hover {
+  border-color: #d4af56;
+  background: #292d32;
+}
+.ac-desk button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ac-desk button:focus-visible,
+.ac-desk input:focus-visible {
+  outline: 2px solid #ffce58;
+  outline-offset: 2px;
+}
+.ac-desk button[aria-pressed="true"],
+.ac-desk button.ac-primary {
+  color: #141415;
+  background: #f3c961;
+  border-color: #f3c961;
+}
+.ac-desk button strong {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.ac-desk .ac-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1.2fr 1fr 0.9fr 16px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 500;
+}
+.ac-desk .ac-grid span {
+  min-width: 0;
+}
+.ac-desk .ac-head {
+  color: #9fa6b1;
+  font-weight: bold;
+}
+.ac-desk .ac-grid span:last-child {
+  font-size: 22px;
+  color: #f2ca69;
+}
+.ac-row {
+  border-top: 1px solid #32363c;
+}
+.ac-desk .ac-grid[aria-expanded="true"] {
+  background: #28251f;
+}
+.ac-desk .ac-warn,
+.ac-desk .ac-good {
+  display: inline-block;
+  background: #342b1d;
+  color: #ffd379;
+  font-size: 12px;
+  margin: 0;
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+.ac-desk .ac-good {
+  color: #88e1b2;
+  background: #173327;
+}
+.ac-desk .ac-editor {
+  padding: 16px;
+  background: #0b0d0f;
+  border: 1px solid #35383f;
+  border-radius: 0 0 10px 10px;
+  margin-bottom: 10px;
+}
+.ac-desk .ac-meta {
+  align-items: start;
+  margin-top: 0;
+  font-size: 13px;
+}
+.ac-options {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 18px;
+}
+.ac-options section,
+.ac-review {
+  padding: 14px;
+  background: #16191d;
+  border: 1px solid #36393d;
+  border-radius: 10px;
+  min-width: 0;
+}
+.ac-desk .ac-copy,
+.ac-desk a {
+  border: 0;
+  background: none;
+  color: #ffcf63;
+  padding: 0;
+  margin: 0 0 12px;
+  min-height: 0;
+  text-decoration: underline;
+}
+.ac-desk [role="alert"] {
+  color: #ffb4a2;
+}
+.ac-desk [role="status"] {
+  color: #8ce8ba;
+}
+.ac-desk details {
+  border-top: 1px solid #363a40;
+  padding-top: 15px;
+}
+.ac-desk summary {
+  cursor: pointer;
+  color: #f3c961;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .ac-desk .ac-head {
+    display: none;
+  }
+  .ac-desk button.ac-grid {
+    grid-template-columns: 1fr 1.12fr 14px;
+    gap: 10px 8px;
+    padding: 14px 4px;
+  }
+  .ac-desk button.ac-grid span:last-child {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .ac-desk .ac-toolbar input {
+    width: 100%;
+  }
+  .ac-desk .ac-toolbar .ac-line {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    gap: 5px;
+  }
+  .ac-desk .ac-toolbar button {
+    text-align: center;
+    font-size: 12px;
+    padding: 8px 2px;
+    height: 100%;
+  }
+  .ac-desk .ac-toolbar strong {
+    display: block;
+    font-size: 20px;
+  }
+  .ac-desk .ac-options {
+    grid-template-columns: 1fr;
+  }
+  .ac-desk .ac-editor {
+    padding: 10px;
+  }
+  .ac-desk em {
+    font-size: 12px;
+  }
+  .ac-desk header button {
+    min-height: 34px;
+    padding: 6px 12px;
+  }
+}

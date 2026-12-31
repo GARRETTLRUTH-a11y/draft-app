@@ -145,6 +145,11 @@ test("member baseline, moves, nickname, avatar, vacancy and ban suppression", ()
     ["ban"],
   );
   assert.equal(changes({}, b)[0].kind, "join");
+  for (const e of [changes({}, b)[0], changes(b, {})[0]]) {
+    assert.equal(announcement(e, settings).embeds[0].thumbnail?.url, b[uid].avatar);
+    const other = { ...e, thumbnail: "https://example.com/picture.png" };
+    assert.equal(announcement(other, settings).embeds[0].thumbnail, undefined);
+  }
   assert.throws(() => profiles([]));
 });
 test("private records cannot enter an announcement", () => {

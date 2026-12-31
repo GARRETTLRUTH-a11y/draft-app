@@ -234,9 +234,12 @@ export function announcement(e: EventRow, s: Settings) {
         description: text,
         color: 0xf5d273,
         footer: { text: "Genesis Dynasty · " + nonce.slice(0, 10) },
-        ...(e.kind === "avatar"
-          ? { thumbnail: image(e.before), image: image(e.after) }
-          : {}),
+        thumbnail: e.kind === "avatar"
+          ? image(e.before)
+          : e.kind === "join" || e.kind === "leave"
+            ? image(e.thumbnail)
+            : undefined,
+        image: e.kind === "avatar" ? image(e.after) : undefined,
       },
     ],
     allowed_mentions: { parse: [] },

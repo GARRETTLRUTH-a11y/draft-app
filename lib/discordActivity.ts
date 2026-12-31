@@ -20,6 +20,7 @@ export type EventRow = {
   before?: string;
   after?: string;
   message?: string;
+  thumbnail?: string;
   team?: string;
   vacancy?: boolean;
 };
@@ -238,6 +239,9 @@ export function memberChanges(
           uid,
           name,
           team,
+          ...(kind === "join" || kind === "leave"
+            ? { thumbnail: (b || a)?.avatar || undefined }
+            : {}),
           before,
           after,
           vacancy: (kind === "leave" || kind === "ban") && !!labels.teams[uid],

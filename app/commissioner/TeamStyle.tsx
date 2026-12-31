@@ -140,7 +140,7 @@ export function TeamStyle() {
           </p>
           {!!data.gaps.length && !!data.extras && (
             <p>
-              RTA Tool lacks {data.gaps.join(", ")}. Only permissions the bot
+              Genesis Bot lacks {data.gaps.join(", ")}. Only permissions the bot
               holds can be cleared automatically. Review again after changing
               Discord permissions.
             </p>

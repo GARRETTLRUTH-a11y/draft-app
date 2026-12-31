@@ -13,7 +13,6 @@ import type {
   DiscordWeekSummary,
 } from "@/lib/discord";
 
-const COLOR_READY = parseInt("4ade80", 16);
 const COLOR_GOLD = parseInt("f5d273", 16);
 const COLOR_URGENT = parseInt("ED4245", 16);
 
@@ -196,7 +195,7 @@ export function buildDiscordMessage(payload: DiscordNotifyPayload): DiscordMessa
         {
           title: "✅ Ready to Advance",
           description: `${personLine({ name: payload.playerName, team: payload.team })} is ready to advance for ${payload.period?.trim() || formatWeekLabel(payload.week)}.`,
-          color: COLOR_READY,
+          color: COLOR_GOLD,
           footer: { text: payload.seasonTitle },
           timestamp: new Date().toISOString(),
         },

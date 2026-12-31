@@ -45,7 +45,7 @@ async function deliver(
   retries = 2,
 ): Promise<DiscordSendResult> {
   // Prefer the bot whenever it's configured, so every message -- not just
-  // ones with buttons -- posts as the actual "RTA Tool" bot identity
+  // ones with buttons -- posts as the actual "Genesis Bot" bot identity
   // instead of a plain incoming webhook's generic name/avatar.
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const channelId = weekly || process.env.DISCORD_CHANNEL_ID?.trim();
@@ -109,7 +109,11 @@ async function deliver(
   const response = await fetch(webhookUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(message),
+    body: JSON.stringify({
+      ...message,
+      username: "Genesis Bot",
+      avatar_url: "https://cdn.discordapp.com/avatars/1530043065606340759/b2e61eee68f55567436d5e63f23853ac.png?size=256",
+    }),
   });
 
   if (!response.ok) {

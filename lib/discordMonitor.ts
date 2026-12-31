@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { syncInvites } from "./discordInvites";
 import { announceRoles, discord } from "./roleAnnouncements";
 import { genesisRoom } from "./genesisRelease";
 import { adminDB } from "./genesisStore";
@@ -379,10 +380,13 @@ export async function tick() {
   const rows: Promise<MemberRow[]> = discord(
     "guilds/" + server + "/members?limit=1000",
   );
-  const [roles, activity] = await Promise.allSettled([
+  const [roles, activity, invites] = await Promise.allSettled([
     rows.then((data) => announceRoles(state.settings, data)),
     monitor(db, state, version, rows),
+    syncInvites(),
   ]);
+  if (invites.status === "rejected")
+    console.warn("Genesis invite policy sync unavailable");
   if (activity.status === "rejected")
     console.warn("Genesis private activity will retry");
   if (roles.status === "rejected" || activity.status === "rejected")

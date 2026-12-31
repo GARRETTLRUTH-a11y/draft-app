@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { notifyJoin } from "@/lib/joinNotification";
 import { botConnected, connectBot, guideStore } from "@/lib/joinGuide";
 import { walkthrough } from "@/lib/onboardingPreview";
 import { adminDB } from "@/lib/genesisStore";
@@ -352,7 +354,10 @@ export async function POST(request: Request) {
     const receipt = i.joined ?? i.pending;
     if (receipt) {
       if (hasSeat(room, i, receipt) && hasClaim(claims, i)) {
-        if (i.pending) await resolvePending(db, i, true);
+        if (i.pending) {
+          await resolvePending(db, i, true);
+          after(() => notifyJoin(db, i.id));
+        }
         if (
           i.year !== room.seasonYear ||
           i.user !== user.id ||
@@ -472,6 +477,7 @@ export async function POST(request: Request) {
     i.pending = seat;
     await book.save();
     await admit(db, i, room, row.updated_at, next);
+    after(() => notifyJoin(db, i.id));
     return await welcome(db, { ...i, joined: seat });
   } catch (error) {
     return error instanceof ReviewError

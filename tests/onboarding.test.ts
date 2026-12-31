@@ -1,3 +1,4 @@
+import { notifyJoin } from "../lib/joinNotification";
 import { walkthrough } from "../lib/onboardingPreview";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -297,6 +298,7 @@ test("failed membership insert rolls back the exact roster version without consu
   const saved = (await openLedger(db)).invites[0];
   assert.equal(saved.pending, undefined);
   assert.ok(active(saved, year));
+  assert.equal(saved.joinNotice, undefined);
 });
 test("simulated Discord delivery verifies private recipient and suppresses mentions", async (t) => {
   process.env.DISCORD_BOT_TOKEN = "test";
@@ -316,7 +318,10 @@ test("simulated Discord delivery verifies private recipient and suppresses menti
       assert.ok(path.endsWith("/channels/555/messages"));
       const body = JSON.parse(String(init.body));
       assert.ok(body.content.includes("#invite=" + i.token));
-      assert.equal(body.embeds[0].image.url, "https://genesiscfb.vercel.app/genesis-week.png");
+      assert.equal(
+        body.embeds[0].image.url,
+        "https://genesiscfb.vercel.app/genesis-week.png",
+      );
       assert.ok(!JSON.stringify(body.embeds).includes(i.token));
       assert.deepEqual(body.allowed_mentions.parse, []);
       messages++;
@@ -660,4 +665,59 @@ test("Power 4 preserves ratings and exclusions and saved eligibility survives a 
   await next.save(1, { ...settings, cap: 3 });
   assert.equal((await eligibilityStore(db, "owner")).value?.cap, 3);
   assert.equal(original.cap, 4);
+});
+
+test("only the verified commissioner receives one DM per completed signup", async (t) => {
+  process.env.DISCORD_BOT_TOKEN = "test";
+  const { db, i, next } = await fixture();
+  const ownerDiscord = "987654321012345678";
+  const posted: { content: string; allowed_mentions: { parse: string[] } }[] =
+    [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (path: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (path.endsWith("/users/@me/channels")) {
+        assert.equal(body.recipient_id, ownerDiscord);
+        return Response.json({
+          id: "555",
+          type: 1,
+          recipients: [{ id: ownerDiscord }],
+        });
+      }
+      assert.ok(path.endsWith("/channels/555/messages"));
+      posted.push(body);
+      return Response.json({ id: "123" });
+    },
+  );
+  await notifyJoin(db);
+  await admit(db, i, room, "start", next.room);
+  const worker = {
+    ...db,
+    auth: {
+      admin: { getUserById: async () => ({ data: { user: { id: i.owner } } }) },
+    },
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({ data: { user_id: i.owner } }),
+          maybeSingle: async () => ({
+            data:
+              table === "discord_links"
+                ? { discord_user_id: ownerDiscord }
+                : null,
+          }),
+        }),
+      }),
+    }),
+  } as unknown as typeof db;
+  await Promise.all([notifyJoin(worker, i.id), notifyJoin(worker)]);
+  await notifyJoin(worker);
+  assert.equal(posted.length, 1);
+  assert.ok(posted[0].content.includes(i.profile!.name));
+  assert.ok(posted[0].content.includes(next.receipt.team));
+  assert.ok(!posted[0].content.includes(i.token));
+  assert.deepEqual(posted[0].allowed_mentions.parse, []);
+  assert.ok((await openLedger(db)).invites[0].joinNotice?.sent);
 });

@@ -48,6 +48,7 @@ export type Invite = {
   profile?: Contact;
   pending?: Receipt;
   joined?: Receipt;
+  joinNotice?: { attempts: number; next: number; sent?: boolean };
   reviewedAt?: number;
 };
 export type Claim = { user_id: string; player_name: string; role: string };
@@ -269,7 +270,10 @@ export async function resolvePending(db: DB, i: Invite, joined: boolean) {
     const book = await openLedger(db);
     const item = book.invites.find((x) => x.id === i.id);
     if (!item?.pending || item.pending.at !== i.pending?.at) return;
-    if (joined) item.joined = item.pending;
+    if (joined) {
+      item.joined = item.pending;
+      item.joinNotice = { attempts: 0, next: 0 };
+    }
     delete item.pending;
     try {
       await book.save();
@@ -334,7 +338,7 @@ export async function admit(
   }
   await resolvePending(db, i, true);
 }
-export async function sendInvitation(i: Invite) {
+export async function directCoachMessage(recipient: string, payload: object) {
   const call = async (path: string, body: object) => {
     const result = await fetch("https://discord.com/api/v10" + path, {
       method: "POST",
@@ -349,14 +353,22 @@ export async function sendInvitation(i: Invite) {
     if (!result.ok) throw Error();
     return result.json();
   };
-  const dm = await call("/users/@me/channels", { recipient_id: i.recipient });
+  const dm = await call("/users/@me/channels", { recipient_id: recipient });
   if (
     dm.type !== 1 ||
     !/^\d+$/.test(dm.id) ||
-    !dm.recipients?.some((r: { id: string }) => r.id === i.recipient)
+    dm.recipients?.length !== 1 ||
+    dm.recipients[0].id !== recipient
   )
     throw Error();
   await call("/channels/" + dm.id + "/messages", {
+    ...payload,
+    allowed_mentions: { parse: [] },
+    enforce_nonce: true,
+  });
+}
+export async function sendInvitation(i: Invite) {
+  await directCoachMessage(i.recipient, {
     content:
       "🏈 **You’re invited to Genesis Dynasty!**\nReview the rules, complete your contact card and choose an available program.\n" +
       prestigePolicy +
@@ -368,9 +380,7 @@ export async function sendInvitation(i: Invite) {
       inviteLink(i) +
       ">",
     embeds: [{ image: { url: genesisBanner } }],
-    allowed_mentions: { parse: [] },
     nonce: i.id,
-    enforce_nonce: true,
   });
 }
 

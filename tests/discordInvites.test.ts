@@ -46,3 +46,29 @@ test("guard verifies new rule, updates league exceptions and respects manual dis
     else process.env.DISCORD_APPLICATION_ID=old;
   }
 });
+
+import { legacyStatus } from "../lib/discordCoverage";
+test("commissioner status checks both the member list and integrations", async () => {
+  const dyno = "155149108183695360";
+  const me = { user: { id: botId, bot: true }, roles: ["self"] };
+  const other = { user: { id: dyno, bot: true }, roles: ["old"] };
+  const members = [me, other];
+  const apps = [{ application: { id: "161660517914509312" } }];
+  const roles = [
+    { id: server, position: 0, permissions: "0" },
+    { id: "self", position: 3, permissions: "32" },
+    { id: "old", position: 2, permissions: "0" },
+  ];
+  const get = async (p: string) => p.endsWith("/roles") ? roles :
+    p.endsWith("/integrations") ? apps : members;
+  assert.deepEqual(await legacyStatus(get), { bots: ["Dyno"], kick: false, blocked: false });
+  roles[1].permissions = "34";
+  roles[1].position = 1;
+  assert.deepEqual(await legacyStatus(get), { bots: ["Dyno"], kick: true, blocked: true });
+  members.pop();
+  assert.deepEqual((await legacyStatus(get))?.bots, ["Dyno"]);
+  apps.pop();
+  assert.equal(await legacyStatus(get), null);
+  members.pop();
+  await assert.rejects(legacyStatus(get));
+});

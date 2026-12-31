@@ -40,6 +40,7 @@ export const defaults = {
 };
 export type Settings = typeof defaults;
 export type Report = {
+  legacy?: { bots: string[]; kick: boolean; blocked: boolean } | null;
   settings: Settings;
   revision: number;
   channels: { id: string; name: string }[];

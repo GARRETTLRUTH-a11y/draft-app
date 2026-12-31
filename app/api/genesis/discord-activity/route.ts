@@ -3,6 +3,7 @@ import { genesisRoom } from "@/lib/genesisRelease";
 import { adminDB } from "@/lib/genesisStore";
 import { journal, configure, saveJournal } from "@/lib/discordJournal";
 import { channels, teamLabels } from "@/lib/discordMonitor";
+import { legacyStatus } from "@/lib/discordCoverage";
 import {
   reviewNames,
   validSettings,
@@ -51,9 +52,14 @@ async function handle(req: Request, write: boolean) {
     }
     const warnings = [...state.warnings];
     if (!options.length) warnings.push("Channel list unavailable.");
-    const labels = state.people ? await teamLabels(db).catch(() => null) : null;
+    const [labels, legacy] = await Promise.all([
+      state.people ? teamLabels(db).catch(() => null) : null,
+      legacyStatus().catch(() => undefined),
+    ]);
+    if (legacy === undefined) warnings.push("Could not verify installed Discord apps.");
     if (state.people && !labels) warnings.push("Roster check unavailable.");
     const report: Report = {
+      legacy,
       settings: state.settings,
       revision: state.revision,
       checked: state.checked,

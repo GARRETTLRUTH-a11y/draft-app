@@ -228,6 +228,19 @@ export default function DiscordDesk({ account }: { account: string }) {
           {w}
         </p>
       ))}
+      {data.legacy && (
+        <div className="ds-card">
+          <h3>Still in Discord</h3>
+          <p>{data.legacy.bots.join(" · ")}</p>
+          <p>
+            {!data.legacy.kick
+              ? "Genesis Bot lacks Kick Members. A server administrator can remove these apps directly."
+              : data.legacy.blocked
+                ? "Check the remaining apps and role order in Discord."
+                : "Genesis Bot has Kick Members and ranks above the listed bots."}
+          </p>
+        </div>
+      )}
       <div className="ds-layout">
         <div>
           <div className="ds-card">

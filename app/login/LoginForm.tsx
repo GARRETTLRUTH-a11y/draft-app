@@ -1,4 +1,5 @@
 "use client";
+import { SignInChoices } from "@/components/SignInChoices";
 import { BrowserHelp } from "@/components/BrowserGuide";
 import { attempts } from "@/lib/browserGuide";
 
@@ -40,6 +41,7 @@ function LoginPageContent({ preview, genesis }: Props) {
     ? destination(target)
     : local || (genesis ? "/" : "/create");
 
+  const [emailMode, setEmailMode] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -276,6 +278,15 @@ function LoginPageContent({ preview, genesis }: Props) {
                 </button>
               </div>
             </div>
+          ) : !emailMode ? (
+            <SignInChoices
+              email={() => {
+                setMessage("");
+                setEmailMode(true);
+              }}
+              discord={signInWithDiscord}
+              busy={isLoading}
+            />
           ) : (
             <form
               className="space-y-4"
@@ -286,19 +297,16 @@ function LoginPageContent({ preview, genesis }: Props) {
             >
               <button
                 type="button"
-                onClick={signInWithDiscord}
                 disabled={isLoading}
-                className="w-full rounded-2xl border border-[#5865F2] bg-[#5865F2] px-5 py-3 font-bold text-white transition hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+                className="py-2 text-sm text-slate-300"
+                onClick={() => {
+                  setPassword("");
+                  setMessage("");
+                  setEmailMode(false);
+                }}
               >
-                Continue with Discord
+                ← Sign-in options
               </button>
-
-              <div className="flex items-center gap-3 text-sm text-slate-400">
-                <div className="h-px flex-1 bg-white/10" />
-                <span>or use email</span>
-                <div className="h-px flex-1 bg-white/10" />
-              </div>
-
               <input
                 aria-label="Email"
                 autoComplete="email"

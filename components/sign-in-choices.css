@@ -1,0 +1,31 @@
+.genesis-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.ob .ob-panel .genesis-methods button,
+.genesis-methods button[type="button"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 4px;
+  color: #fafafa;
+  background: #22252b;
+  border: 1px solid #656972;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.genesis-methods button[type="button"]:is(:focus-visible, :hover):enabled {
+  border-color: #f1cc7f;
+  background: #303037;
+}
+.genesis-methods button[type="button"]:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}

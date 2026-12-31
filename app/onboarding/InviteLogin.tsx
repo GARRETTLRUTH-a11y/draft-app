@@ -1,4 +1,5 @@
 "use client";
+import { SignInChoices } from "@/components/SignInChoices";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 type Mode = "choose" | "create" | "existing";
@@ -55,7 +56,7 @@ export function InviteLogin({
           note(
             create
               ? "Couldn’t create this account. If you have an account, choose Sign in. You can also use Discord."
-              : "Check your email and password. If you joined with Discord, choose Discord below.",
+              : "Check your email and password. If you joined with Discord, choose Discord from the sign-in options.",
           );
         return;
       }
@@ -76,10 +77,20 @@ export function InviteLogin({
   return (
     <div className="ob-login">
       {locked ? (
-        <p>
-          This invite is locked to a Discord account. Use the invited account or
-          ask the commissioner for a new private link to use email.
-        </p>
+        <>
+          <p>
+            This invite is locked to a Discord account. Use the invited account
+            or ask the commissioner for a new private link to use email.
+          </p>
+          <button
+            type="button"
+            onClick={connect}
+            disabled={busy}
+            className="ob-go"
+          >
+            {signedIn ? "Switch Discord account" : "Continue with Discord"}
+          </button>
+        </>
       ) : (
         <>
           <p>
@@ -87,17 +98,23 @@ export function InviteLogin({
             you confirm your team.
           </p>
           {mode === "choose" ? (
-            <button
-              type="button"
-              className="ob-go"
-              onClick={() =>
+            <SignInChoices
+              email={() =>
                 preview ? connect() : change(signedIn ? "existing" : "create")
               }
-            >
-              Continue with email
-            </button>
+              discord={connect}
+              busy={busy}
+            />
           ) : (
             <form onSubmit={submit}>
+              <button
+                type="button"
+                className="ob-link"
+                disabled={busy}
+                onClick={() => change("choose")}
+              >
+                ← Sign-in options
+              </button>
               <div className="ob-row">
                 <h2>
                   {create ? "Create a Genesis account" : "Sign in with email"}
@@ -155,17 +172,8 @@ export function InviteLogin({
               </button>
             </form>
           )}
-          <div className="ob-login-or">or</div>
         </>
       )}
-      <button
-        type="button"
-        className="ob-discord"
-        disabled={busy}
-        onClick={connect}
-      >
-        {signedIn ? "Switch to Discord" : "Continue with Discord"}
-      </button>
     </div>
   );
 }

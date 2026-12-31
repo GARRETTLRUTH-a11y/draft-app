@@ -124,19 +124,29 @@ export function compareBanList(
   }
   return { found, cursor: listPrefix + ids.sort().join(",") };
 }
-async function readBans(state: Journal) {
+export async function readBans(state: Journal, request = discord) {
   const skip =
     !state.settings.ban && (!state.settings.leave || !state.settings.announce);
   if (skip) {
     delete state.bans;
+    delete state.banRetry;
+    state.banStatus = "disabled";
     return {};
   }
   const now = Date.now();
-  if ((state.banRetry || 0) > now) throw Error(denied);
+  // Older snapshots had no verified status. Check once on migration, then
+  // distinguish a cached backoff from an actual denial by Discord.
+  if (state.banStatus && (state.banRetry || 0) > now) {
+    state.banStatus = "waiting";
+    throw Error("Ban check pending");
+  }
   delete state.banRetry;
+  state.banStatus = "error";
   if (!state.bans?.startsWith(listPrefix)) {
     try {
-      return await auditBans(state);
+      const result = await auditBans(state, request);
+      state.banStatus = "audit";
+      return result;
     } catch (e) {
       if (!(e instanceof Error && e.message === "Role check failed 403"))
         throw e;
@@ -145,27 +155,29 @@ async function readBans(state: Journal) {
   try {
     const result = compareBanList(
       state.bans,
-      await discord("guilds/" + server + "/bans?limit=1000"),
+      await request("guilds/" + server + "/bans?limit=1000"),
     );
     state.bans = result.cursor;
+    state.banStatus = "list";
     return result.found;
   } catch (e) {
     if (e instanceof Error && e.message === "Role check failed 403") {
       state.banRetry = now + 900000;
+      state.banStatus = "denied";
       if (state.bans?.startsWith(listPrefix)) delete state.bans;
       throw Error(denied);
     }
     throw e;
   }
 }
-async function auditBans(state: Journal) {
+async function auditBans(state: Journal, request: typeof discord) {
   const found: Record<string, string> = {};
   if (!state.settings.ban && !state.settings.leave) return found;
   const cursor = state.bans;
   const result: {
     audit_log_entries: { id: string; target_id: string; action_type: number }[];
     users: { id: string; username: string; bot?: boolean }[];
-  } = await discord(
+  } = await request(
     "guilds/" +
       server +
       "/audit-logs?action_type=22&limit=100" +
@@ -256,6 +268,7 @@ async function monitor(
     warnings: string[] = [],
     s = state.settings;
   const previousBans = state.bans;
+  const priorStatus = state.banStatus;
   const before = JSON.stringify([
     state.people,
     state.bans,
@@ -276,7 +289,12 @@ async function monitor(
     );
     state.posts = state.posts?.filter((p) => snowTime(p.id) > now - day);
   }
-  if (bans.status === "rejected")
+  if (state.banStatus === "waiting" && state.banRetry) {
+    const retry = new Date(state.banRetry).toLocaleTimeString("en-US", {
+      timeZone: "America/New_York", hour: "numeric", minute: "2-digit",
+    });
+    warnings.push("Waiting to recheck View Audit Log around " + retry + " ET.");
+  } else if (bans.status === "rejected")
     warnings.push(
       bans.reason?.message === denied
         ? denied
@@ -311,6 +329,7 @@ async function monitor(
   state.warnings = warnings;
   if (
     !events.length &&
+    priorStatus === state.banStatus &&
     !state.pending.length &&
     now - state.checked < 300000 &&
     before ===
@@ -335,7 +354,7 @@ async function monitor(
     }
     rev = await saveJournal(db, rev, state);
   }
-  if (!version || events.length || warnings.length || version % 10 === 0)
+  if (priorStatus !== state.banStatus || !version || events.length || warnings.length || version % 10 === 0)
     console.info("Genesis Discord activity", {
       initialized: !version,
       events: events.length,
@@ -343,7 +362,7 @@ async function monitor(
       status: warnings,
       messageCheck: chat.status,
       memberCheck: members.status,
-      banCheck: bans.status,
+      banCheck: state.banStatus,
       revision: rev,
     });
 }

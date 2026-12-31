@@ -15,7 +15,7 @@ import {
   type EventRow,
 } from "../lib/discordActivity";
 import { configure, empty, openJournal, seal } from "../lib/discordJournal";
-import { announcement, deleted } from "../lib/discordMonitor";
+import { announcement, deleted, readBans } from "../lib/discordMonitor";
 const time = Date.now(),
   id = (offset: number) =>
     String(BigInt(time - 1420070400000 + offset) * BigInt(4194304));
@@ -222,4 +222,40 @@ test("ban list fallback baselines silently and reports only new member bans", ()
   assert.deepEqual(next.found, { [b.user.id]: "B" });
   assert.deepEqual(compareBanList(next.cursor, [b]).found, {});
   assert.throws(() => compareBanList(first.cursor, Array(1000).fill(b)));
+});
+
+test("audit access recovery is verified and does not replay historical bans", async () => {
+  const state = empty();
+  state.banRetry = Date.now() + 900000;
+  const audit = async (path: string) => {
+    assert.match(path, /audit-logs\?action_type=22/);
+    return {
+      audit_log_entries: [{ id: id(-5), target_id: uid, action_type: 22 }],
+      users: [{ id: uid, username: "Coach" }],
+    };
+  };
+  assert.deepEqual(await readBans(state, audit), {});
+  assert.equal(state.banStatus, "audit");
+  assert.equal(state.banRetry, undefined);
+  assert.equal(state.bans, id(-5));
+  assert.deepEqual(await readBans(state, audit), {});
+});
+
+test("denied checks back off and retry without treating skipped calls as denials", async () => {
+  const state = empty();
+  let calls = 0;
+  const blocked = async () => {
+    calls++;
+    throw Error("Role check failed 403");
+  };
+  await assert.rejects(readBans(state, blocked), /denied/);
+  assert.equal(state.banStatus, "denied");
+  assert.equal(calls, 2);
+  await assert.rejects(readBans(state, blocked), /pending/);
+  assert.equal(state.banStatus, "waiting");
+  assert.equal(calls, 2);
+  state.banRetry = Date.now() - 1;
+  await readBans(state, async () => ({ audit_log_entries: [], users: [] }));
+  assert.equal(state.banStatus, "audit");
+  assert.equal(state.banRetry, undefined);
 });

@@ -36,6 +36,7 @@ export type Journal = {
   posts?: Sample[];
   bans?: string;
   banRetry?: number;
+  banStatus?: "audit" | "list" | "denied" | "waiting" | "disabled" | "error";
   pending: EventRow[];
 };
 export const empty = (): Journal => ({
@@ -133,6 +134,7 @@ export function configure(state: Journal, s: Settings, clear: boolean) {
   if (clear || s.ban !== state.settings.ban) {
     delete state.bans;
     delete state.banRetry;
+    delete state.banStatus;
   }
   state.events = clear ? [] : recent(state.events, Date.now());
   state.pending =

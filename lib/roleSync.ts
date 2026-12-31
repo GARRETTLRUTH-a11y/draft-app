@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { IdleQueue, isScheduled } from "./scheduledReads";
 import { createSchoolRole, iconSupport } from "./schoolRoles";
 import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { leagueServer } from "./leagueGuild";
@@ -13,6 +15,8 @@ import {
   type Directory,
 } from "./teamRoles";
 import {
+  roleVersion,
+  scheduledSeats,
   readSeats,
   tracker,
   stage,
@@ -368,6 +372,8 @@ export async function roleBoard(db: DB, room: SeasonData, audit = false) {
   };
 }
 
+const roles = new IdleQueue();
+
 // Only the scheduled worker writes to Discord. Manual requests enqueue the
 // current roster assignment, never accepting Discord or role IDs from the UI.
 export async function processRoles(
@@ -375,10 +381,19 @@ export async function processRoles(
   manual?: { id: number; team: string; name: string },
 ) {
   if (!weeklyRelease()) throw Error();
-  const book = await tracker(db);
   const room = (await readWagerRoom(db))?.season_data;
   if (!room) throw Error();
-  const claims = await readSeats(db, room);
+  // Claims and account repairs can change independently of the season row.
+  // Always probe live mappings. Only skip a previously idle reconciliation.
+  const sweep = !manual && isScheduled(db);
+  const { input, claims } = sweep
+    ? await scheduledSeats(db, room)
+    : { input: "", claims: await readSeats(db, room) };
+  const inputs = createHash("sha256").update(JSON.stringify([
+    input, room.coachEvents, room.discordTeamRoleIds,
+  ])).digest("hex");
+  if (sweep && await roles.unchanged(inputs, () => roleVersion(db))) return true;
+  const book = await tracker(db);
   const now = Date.now();
   if (
     manual &&
@@ -412,6 +427,10 @@ export async function processRoles(
     if (!book.version || JSON.stringify(next) !== JSON.stringify(book.jobs)) {
       if (!(await book.save(next))) return false;
       console.info("Genesis team roles initialized", next.length);
+    } else if (sweep) {
+      const retry = next.reduce((time, job) =>
+        job.retry ? Math.min(time, job.retry) : time, Infinity);
+      roles.idle(inputs, book.version, retry);
     }
     return true;
   }

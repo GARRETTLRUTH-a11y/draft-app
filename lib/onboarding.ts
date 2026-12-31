@@ -4,7 +4,7 @@ import {
   createDecipheriv,
   createHash,
 } from "node:crypto";
-import { append, latest, vault, type adminDB } from "./genesisStore";
+import { append, latest, latestVersion, verifyVault, vault, type adminDB } from "./genesisStore";
 import { genesisRoom } from "./genesisRelease";
 import { leagueOrigin, genesisBanner } from "./leagueShare";
 import { ReviewError, teamKey } from "./dynasty";
@@ -63,8 +63,9 @@ function key() {
     .digest();
 }
 // One encrypted, versioned ledger serializes competing claims and revocations.
+export const inviteVersion = (db: DB) => latestVersion(db, folder);
 export async function openLedger(db: DB) {
-  if ((await db.storage.getBucket(vault)).data?.public !== false) throw Error();
+  await verifyVault(db);
   const { value, version } = await latest<string>(db, folder);
   let invites: Invite[] = [];
   if (value) {

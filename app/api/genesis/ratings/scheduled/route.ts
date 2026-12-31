@@ -1,3 +1,4 @@
+import { scheduledClient, scheduledRoom } from "@/lib/scheduledReads";
 import {retryGallery} from "@/lib/gallerySync";
 import { after } from "next/server";
 import { retryWarWeek } from "@/lib/warWeekly";
@@ -32,12 +33,8 @@ export async function GET(request: Request) {
       process.env.DYNASTY_API_KEY!.trim(),
       true,
     ).catch(() => undefined);
-    const { data: row, error } = await db
-      .from("seasons")
-      .select("season_data,updated_at,user_id")
-      .eq("id", genesisRoom)
-      .single();
-    if (error || !row?.updated_at) throw Error();
+    const row = await scheduledRoom(scheduledClient(db));
+    if (!row?.updated_at || !row.user_id) throw Error();
     const room = row.season_data as SeasonData;
     // Saved website and commissioner RTAs can be retried even during
     // a provider outage. Only verified snapshots supply game check-ins.

@@ -1,3 +1,4 @@
+import { scheduledRoom } from "./scheduledReads";
 import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { adminDB, append, latest } from "./genesisStore";
 import { matchesWarOwner } from "./warOwner";
@@ -38,13 +39,8 @@ export async function syncClass(
 export async function generateWarWeek() {
   if (!weeklyRelease()) return;
   const db = adminDB();
-  const { data: row, error } = await db
-    .from("seasons")
-    .select("season_data,user_id")
-    .eq("id", genesisRoom)
-    .single();
+  const row = await scheduledRoom(db);
   if (
-    error ||
     !row?.season_data ||
     !row.user_id ||
     !(await matchesWarOwner(db, row.user_id))

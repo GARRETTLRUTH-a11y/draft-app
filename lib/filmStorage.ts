@@ -46,6 +46,21 @@ export async function editFilm<T>(fn: (s: Vault) => T) {
   }
   throw Error("Concurrent changes");
 }
+// Delivery needs the league clock and publication markers only. Voting
+// and eligibility still load the full roster via filmRoom.
+type DeliveryClock = Pick<SeasonData, "seasonYear" | "currentWeek"> & {
+  weekDeliveries?: Record<string, string>;
+};
+export async function deliveryClock(): Promise<DeliveryClock> {
+  const { data, error } = await adminDB().from("seasons")
+    .select("year:season_data->seasonYear,week:season_data->currentWeek,posts:season_data->weekDeliveries")
+    .eq("id", genesisRoom).single();
+  if (error || !Number.isInteger(data?.year) || !Number.isInteger(data?.week))
+    return filmRoom();
+  return { seasonYear: data!.year as number, currentWeek: data!.week as number,
+    weekDeliveries: data!.posts as DeliveryClock["weekDeliveries"] };
+}
+
 export async function filmRoom() {
   const { data } = await adminDB()
     .from("seasons")

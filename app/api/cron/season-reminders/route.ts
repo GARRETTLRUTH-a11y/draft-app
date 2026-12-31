@@ -1,3 +1,4 @@
+import { reminderRows, scheduledClient } from "@/lib/scheduledReads";
 import { thisWeek } from "@/lib/playerWeek";
 import { genesisRoom, memberRelease, weeklyRelease } from "@/lib/genesisRelease";
 import { syncWager } from "@/lib/wagerStore";
@@ -151,11 +152,12 @@ export async function GET(request: Request) {
   // Service-role client: bypasses RLS deliberately, since this route has no
   // signed-in user (it's called by a scheduler, not a browser) and needs to
   // read/update every season's reminder schedule. Never exposed to clients.
-  const admin = createClient(supabaseUrl, serviceRoleKey);
-
-  const { data: seasons, error } = await admin.from("seasons").select("id, season_data, updated_at");
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  const admin = scheduledClient(createClient(supabaseUrl, serviceRoleKey));
+  let seasons;
+  try {
+    seasons = await reminderRows(admin);
+  } catch {
+    return NextResponse.json({ error: "Reminder lookup failed" }, { status: 500 });
   }
 
   const { dateKey, minutesOfDay, dayOfWeek } = nowInTimeZone(REMINDER_TIMEZONE);

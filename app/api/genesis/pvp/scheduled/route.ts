@@ -1,3 +1,4 @@
+import { scheduledClient } from "@/lib/scheduledReads";
 import { notifyJoin } from "@/lib/joinNotification";
 import { syncKickoffEvents } from "@/lib/kickoffEvents";
 import {syncMedia} from "@/lib/pvpMedia";
@@ -72,6 +73,7 @@ export async function GET(request: Request) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
+  scheduledClient(db);
   after(() => notifyJoin(db));
   // Reconcile new claims and account links independently of game activity.
   after(async () => {

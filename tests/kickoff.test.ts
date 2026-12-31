@@ -246,10 +246,14 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
         if (path === "/storage/v1/bucket/genesis-league-desk")
           return Response.json({ public: false });
         if (path === "/rest/v1/discord_links") {
+          if (url.searchParams.get("select") === "u:user_id,d:discord_user_id")
+            return Response.json([]);
           const who = url.searchParams.get("discord_user_id")!.slice(3);
           return Response.json(who === home ? [] : [{ user_id: who }]);
         }
         if (path === "/rest/v1/season_participants") {
+          if (url.searchParams.get("select") === "u:user_id,n:player_name")
+            return Response.json([]);
           const team =
             url.searchParams.get("user_id") === "eq." + away ? "LSU" : "Baylor";
           return Response.json([
@@ -276,7 +280,13 @@ test("Verified PvP thread to signed Discord votes, including simultaneous writes
         }
       }
       if (url.host === "discord.com") {
-        if (path === "/api/v10/guilds/" + guild + "/channels") return Response.json([]);
+        if (req.method === "GET" && [
+          "/api/v10/guilds/" + guild + "/channels",
+          "/api/v10/guilds/" + guild + "/roles",
+          "/api/v10/guilds/" + guild + "/scheduled-events",
+        ].includes(path)) return Response.json([]);
+        if (req.method === "GET" && path === "/api/v10/guilds/" + guild + "/members/" + app)
+          return Response.json({ roles: [] });
         if (path === "/api/v10/channels/" + PVP_PARENT_CHANNEL_ID)
           return Response.json({ id: PVP_PARENT_CHANNEL_ID, guild_id: guild });
         const base = "/api/v10/channels/" + thread;

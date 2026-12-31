@@ -1,6 +1,6 @@
 import type { Slate } from "./rtaGame";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { weeklyRelease } from "./genesisRelease";
+import { genesisRoom, weeklyRelease } from "./genesisRelease";
 import { latest } from "./genesisStore";
 import { updateStore } from "./opsJournal";
 import { leagueServer } from "./leagueGuild";
@@ -184,11 +184,11 @@ export async function refreshBoard(
         }));
       if (result.status === "already") return "already";
       const [current, updated] = await Promise.all([
-        readWagerRoom(db),
+        db.from("seasons").select("updated_at").eq("id", genesisRoom).maybeSingle(),
         latest<RecordState>(db, path),
       ]);
       if (
-        current?.updated_at === row.updated_at &&
+        !current.error && current.data?.updated_at === row.updated_at &&
         updated.value?.game?.at === state?.game?.at
       ) {
         console.info(

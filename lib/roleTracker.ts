@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SeasonData } from "./season";
-import { latest, append, vault, type adminDB } from "./genesisStore";
+import { latest, append, latestVersion, verifyVault, type adminDB } from "./genesisStore";
 import { genesisRoom } from "./genesisRelease";
 import { teamKey } from "./dynasty";
 import { validId } from "./teamRoles";
@@ -53,8 +53,9 @@ export const labels: Record<Status, string> = {
   cleanup: "New role assigned · Previous role needs review",
 };
 const folder = "team-roles/" + genesisRoom + "/v1";
+export const roleVersion = (db: DB) => latestVersion(db, folder);
 export async function tracker(db: DB) {
-  if ((await db.storage.getBucket(vault)).data?.public !== false) throw Error();
+  await verifyVault(db);
   const { version, value } = await latest<Job[]>(db, folder);
   const jobs = value ?? [];
   return {
@@ -105,6 +106,34 @@ export function seats(
   }
   return result;
 }
+// This is a single derived roster for the scheduled worker only. The two
+// tables have no reliable update timestamp. Compare their exact, narrow live
+// columns on every run, including same-size account swaps and unlinks.
+let mapped: { input: string; result: Seat[] } | undefined;
+export async function scheduledSeats(db: DB, room: SeasonData) {
+  const { data: people, error } = await db.from("season_participants")
+    .select("u:user_id,n:player_name").eq("season_id", genesisRoom);
+  if (error || !people?.length || people.some(p =>
+    typeof p.u !== "string" || typeof p.n !== "string"))
+    throw Error("Roster unavailable");
+  const { data: links, error: problem } = await db.from("discord_links")
+    .select("u:user_id,d:discord_user_id").in("user_id", people.map(p => p.u));
+  if (problem || !links || links.some(p =>
+    typeof p.u !== "string" || typeof p.d !== "string"))
+    throw Error("Discord links unavailable");
+  const input = createHash("sha256").update(JSON.stringify([
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    room.players.map(p => [p.id, p.name, p.team]), people, links,
+  ])).digest("hex");
+  if (mapped?.input !== input) {
+    mapped = { input, result: seats(room,
+      people.map(p => ({ user_id: p.u, player_name: p.n })),
+      links.map(p => ({ user_id: p.u, discord_user_id: p.d })),
+    ) };
+  }
+  return { input, claims: structuredClone(mapped.result) };
+}
+
 export async function readSeats(db: DB, room: SeasonData) {
   const { data: people, error } = await db
     .from("season_participants")

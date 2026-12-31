@@ -4,7 +4,7 @@ import { leagueServer } from "./leagueGuild";
 import { gameDayChat } from "./galleryDaily";
 import { weeklyRelease } from "./genesisRelease";
 import { leagueOrigin } from "./leagueShare";
-import { clipBytes, editFilm, filmRoom, hashFilm, ledger } from "./filmStorage";
+import { clipBytes, editFilm, deliveryClock, hashFilm, ledger } from "./filmStorage";
 import {
   advancedPast,
   closeOnAdvance,
@@ -194,15 +194,16 @@ function eligible(s: Vault, b: Ballot) {
 }
 export async function deliverFilm() {
   if (!weeklyRelease()) return;
-  const room = await filmRoom();
+  const room = await deliveryClock();
   const { state: first } = await ledger();
-  if (first.ballots.some((b) => advancedPast(b, room)))
+  const closing = first.ballots.some((b) => advancedPast(b, room));
+  if (closing)
     await editFilm((s) => closeOnAdvance(s, room, Date.now()));
   // The result, new poll and weekly video are independent retryable deliveries.
   const attempted = new Set<string>();
   for (let i = 0; i < 4; i++) {
     try {
-      if (!(await dispatch(room, attempted))) break;
+      if (!(await dispatch(room, attempted, !closing && i === 0 ? first : undefined))) break;
     } catch (e) {
       if (!attempted.size) throw e;
       console.warn("Film delivery pending retry");
@@ -210,13 +211,12 @@ export async function deliverFilm() {
   }
 }
 async function dispatch(
-  room: Awaited<ReturnType<typeof filmRoom>> & {
-    weekDeliveries?: Record<string, string>;
-  },
+  room: Awaited<ReturnType<typeof deliveryClock>>,
   attempted: Set<string>,
+  initial?: Vault,
 ) {
   const now = Date.now(),
-    { state } = await ledger();
+    state = initial ?? (await ledger()).state;
   const preview = (b: Ballot) =>
     !!(
       b.advancedAt &&

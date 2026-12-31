@@ -9,8 +9,11 @@ import { syncGenesisPickSummary } from "./genesisPicks";
 import { applyWager, type WagerInput, type Coach } from "./weeklyWager";
 import type { WeekGame } from "./dynasty";
 
+import { isScheduled, scheduledRoom } from "./scheduledReads";
+
 type Row = { season_data: SeasonData; updated_at: string };
 export async function readWagerRoom(db: SupabaseClient): Promise<Row | null> {
+  if (isScheduled(db)) return scheduledRoom(db);
   const { data, error } = await db
     .from("seasons")
     .select("season_data,updated_at")

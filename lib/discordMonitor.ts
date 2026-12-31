@@ -212,7 +212,9 @@ export function announcement(e: EventRow, s: Settings) {
   const person = "<@" + e.uid + ">";
   const team = e.team ? " · " + safe(e.team) : "";
   const text =
-    e.kind === "join"
+    e.kind === "ban"
+      ? (safe(e.name) || person) + " was banned from the server."
+      : e.kind === "join"
       ? "Welcome to Genesis, " +
         person +
         "! Open your commissioner invite to claim a team.\n[League hub](https://genesiscfb.vercel.app/) · [Rules](https://genesiscfb.vercel.app/rules) · [Onboarding](https://genesiscfb.vercel.app/onboarding)"
@@ -325,7 +327,7 @@ async function monitor(
     state.bans = previousBans;
   }
   state.events = recent([...events, ...state.events], now);
-  // Never publish bans, moderation records or message text. Don't replay old alerts.
+  // Only opted-in member notices may be sent. Never publish chat history.
   state.pending = [...state.pending, ...events].filter(
     (e) => publicEvent(e, s) && now - e.time < 240000,
   );

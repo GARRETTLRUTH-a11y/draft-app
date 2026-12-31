@@ -73,6 +73,9 @@ export function openJournal(value: string, version: number): Journal {
       Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]),
     ).toString(),
   );
+  // Journals written before public ban notices always start private.
+  if (state.settings && !Object.hasOwn(state.settings, "publicBan"))
+    state.settings.publicBan = false;
   if (
     !validSettings(state.settings) ||
     !Array.isArray(state.events) ||

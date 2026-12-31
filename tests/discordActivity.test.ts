@@ -152,6 +152,24 @@ test("member baseline, moves, nickname, avatar, vacancy and ban suppression", ()
   }
   assert.throws(() => profiles([]));
 });
+test("public bans require explicit opt-in and never include private details", () => {
+  const e: EventRow = { kind: "ban", name: "Coach", uid, time,
+    before: "secret reason", after: "private moderator", team: "hidden" };
+  const enabled = { ...settings, publicBan: true };
+  const payload = announcement(e, enabled);
+  assert.equal(payload.embeds[0].description, "Coach was banned from the server.");
+  assert.doesNotMatch(JSON.stringify(payload), /secret|private|hidden/);
+  assert.deepEqual(payload.allowed_mentions, { parse: [] });
+  for (const key of ["announce", "ban", "publicBan"] as const)
+    assert.throws(() => announcement(e, { ...enabled, [key]: false }));
+  for (const kind of ["edit", "delete", "role"] as const)
+    assert.throws(() => announcement({ ...e, kind }, enabled));
+  const state = empty();
+  state.settings = enabled;
+  state.pending = [e];
+  configure(state, settings, false);
+  assert.deepEqual(state.pending, []);
+});
 test("private records cannot enter an announcement", () => {
   const event: EventRow = { kind: "join", name: "A", uid, time };
   assert.equal(publicEvent(event, defaults), false);
@@ -188,6 +206,9 @@ test("encrypted journal binds version, clears baselines and limits retention", (
     const enc = seal(state, 5);
     assert.ok(!enc.includes(row.before!));
     assert.deepEqual(openJournal(enc, 5), state);
+    const legacy = structuredClone(state);
+    Reflect.deleteProperty(legacy.settings, "publicBan");
+    assert.deepEqual(openJournal(seal(legacy, 4), 4), state);
     assert.throws(() => openJournal(enc, 6));
     assert.equal(recent([row], time + 7 * day).length, 0);
     assert.equal(recent(Array(210).fill(row), time).length, 200);

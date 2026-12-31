@@ -31,6 +31,7 @@ export const defaults = {
   nick: true,
   avatar: true,
   ban: true,
+  publicBan: false,
   edit: true,
   delete: true,
   announce: false,
@@ -298,7 +299,8 @@ export function publicEvent(e: EventRow, s: Settings) {
   return (
     s.announce &&
     s[e.kind] &&
-    ["join", "leave", "nick", "avatar"].includes(e.kind)
+    (["join", "leave", "nick", "avatar"].includes(e.kind) ||
+      (e.kind === "ban" && s.publicBan === true))
   );
 }
 export function recent(events: EventRow[], now: number) {

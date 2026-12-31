@@ -233,8 +233,8 @@ export default function DiscordDesk({ account }: { account: string }) {
           <div className="ds-card">
             <h3>Public announcements</h3>
             <p>
-              Role updates have a separate switch. Enable the other posts after
-              turning off matching alerts in Carl-bot and Dyno.
+              Genesis Bot posts member updates in the channel below.
+              Role updates have a separate switch.
             </p>
             {toggle("role", "Role updates")}
             {toggle("announce", "Publish member updates")}
@@ -243,10 +243,12 @@ export default function DiscordDesk({ account }: { account: string }) {
               {toggle("leave", "Departures")}
               {toggle("nick", "Nickname changes")}
               {toggle("avatar", "Avatar changes")}
+              {toggle("publicBan", "Announce bans")}
             </div>
             <p>
               Enabled member events go to the private log even when publishing
-              is off.
+              is off. Public bans require Ban notices below and show only
+              the account name. Reasons and moderator names stay private.
             </p>
             <label>
               Announcement channel

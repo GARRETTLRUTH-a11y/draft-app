@@ -717,3 +717,63 @@ async function recruitingCheck(id, room) {
   console.log("Genesis recruiting schedule " + job.state);
   return snapshot;
 }
+
+async function checkHandoff() {
+  const {memberRelease} = await import("../lib/genesisRelease.ts");
+  const {server,botId,gameDay} = await import("../lib/discordActivity.ts");
+  if (!memberRelease() || env.DISCORD_APPLICATION_ID.trim() !== botId) return;
+  const {discord} = await import("../lib/roleAnnouncements.ts");
+  const {journal} = await import("../lib/discordJournal.ts");
+  const {adminDB} = await import("../lib/genesisStore.ts");
+  const log = x => console.log("Genesis handoff " + JSON.stringify(x));
+  const g = "guilds/"+server+"/";
+  const [members,roles,channels] = await Promise.all(["members?limit=1000","roles","channels"].map(k=>discord(g+k)));
+  const self = members.find(m=>m.user.id===botId);
+  const bots = members.filter(m=>m.user.bot && /carl|dyno|delet|schedul/i.test(m.user.username+" "+m.nick));
+  const myRoles = roles.filter(r=>self.roles.includes(r.id)||r.id===server);
+  const perm = myRoles.reduce((b,r)=>b|BigInt(r.permissions),0n);
+  const pos = m=>Math.max(0,...roles.filter(r=>m.roles.includes(r.id)).map(r=>r.position));
+  const channelName = id => channels.find(c=>c.id===id)?.name || "unknown";
+  const rights = c=>{
+    let p = perm;
+    if(p&8n)return "admin";
+    for (const group of [[server],self.roles,[botId]]) {
+      let allow=0n,deny=0n;
+      for (const ow of c.permission_overwrites||[]) if(group.includes(ow.id)){
+        allow |= BigInt(ow.allow); deny |= BigInt(ow.deny);
+      }
+      p=(p & ~deny)|allow;
+    }
+    return ["view","send","manage","embed","history"].filter((k,i)=>p&(1n<<BigInt([10,11,13,14,16][i]))).join(",");
+  };
+  log({bots:bots.map(m=>[m.user.username,m.user.id,pos(m)]),self:pos(self),kick:!!(perm&10n),manageServer:!!(perm&40n),count:members.length,channels:channels.length});
+  const {state}=await journal(adminDB());
+  log({settings:state.settings,rev:state.revision,age:Date.now()-state.checked,banStatus:state.banStatus,warnings:state.warnings.length,pending:state.pending.length});
+  for(const b of bots){
+    const audit = await discord(g+"audit-logs?limit=100&user_id="+b.user.id).catch(()=>null);
+    const actions = {};
+    for(const e of audit?.audit_log_entries||[]){
+      if(e.user_id!==b.user.id)continue;
+      const key=e.action_type+"-"+channelName(e.options?.channel_id || e.target_id);
+      actions[key]=(actions[key]||0)+Number(e.options?.count||1);
+    }
+    log({bot:b.user.username,read:!!audit,actions});
+  }
+  for (const c of channels.filter(c=>[0,5].includes(c.type)&&c.guild_id===server).slice(0,60)){
+    await new Promise(resolve=>setTimeout(resolve,300));
+    const posts=await discord("channels/"+c.id+"/messages?limit=100").catch(()=>null);
+    const hits={};
+    for(const p of posts||[]){
+      if(!p.author?.bot)continue;
+      const b=bots.find(m=>m.user.id===p.author.id);
+      if(!b&&!p.webhook_id&&!/delet|schedul/i.test(p.author.username))continue;
+      const k=b?.user.username||"webhook";
+      const rec=hits[k]??={n:0,last:p.timestamp.slice(0,16)};
+      rec.n++;
+    }
+    if(!posts||Object.keys(hits).length||c.id===gameDay||/image|advance|schedul/.test(c.name)||bots.some(b=>c.permission_overwrites.some(ow=>ow.id===b.user.id||b.roles.includes(ow.id))))
+      log({channel:c.name,id:c.id,rights:rights(c),posts:posts?.length??"unavailable",hits});
+  }
+  log("done");
+}
+if(env.VERCEL_ENV==="production")await checkHandoff().catch(()=>console.warn("Genesis handoff incomplete"));

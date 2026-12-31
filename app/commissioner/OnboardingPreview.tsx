@@ -133,7 +133,7 @@ function Walk({
   if (invite)
     return (
       <section className="ob-panel">
-        <small>Discord · Sample Direct Message</small>
+        <small>Sample invitation</small>
         <h1>You’re Invited To Genesis Dynasty!</h1>
         <p>
           Review the rules, complete your contact card and choose an available
@@ -150,7 +150,8 @@ function Walk({
           Open Invitation →
         </button>
         <footer>
-          Discord sign-in is simulated. You’ll stay signed in as commissioner.
+          Email and Discord sign-in are simulated. You’ll stay signed in as
+          commissioner.
         </footer>
       </section>
     );

@@ -20,6 +20,7 @@ type Item = {
   created: number;
   expires: number;
   recipient: string;
+  replaceable?: boolean;
   state: string;
   reviewed: boolean;
   accepted?: { revision: number; at: number };
@@ -205,11 +206,11 @@ export function InviteDesk({
           </>
         )}
         <label>
-          Discord User ID Or Mention
+          Discord lock (optional)
           <input
             value={target}
             onChange={(e) => enter(e.target.value)}
-            placeholder="Paste ID or @mention"
+            placeholder="Leave blank for email or Discord"
             autoComplete="off"
             maxLength={32}
           />
@@ -219,7 +220,7 @@ export function InviteDesk({
             ? "Only this Discord account can use the invite."
             : recipient
               ? "Use Copy User ID in Discord with Developer Mode enabled, or paste a numeric mention."
-              : "Add a Discord ID to lock the link to one person and enable direct delivery. A link without an ID belongs to the first Discord account to accept the rules. Share it privately."}
+              : "Leave blank to let the coach use email or Discord. The first account to accept the rules claims the link. Send it privately."}
         </p>
         <label>
           How They Join In College Football 27
@@ -241,6 +242,12 @@ export function InviteDesk({
         <div className="ob-actions">
           <button
             className="ob-go"
+            disabled={busy || !ready || (!!recipient && !valid)}
+            onClick={() => act("create")}
+          >
+            {valid ? "Create Discord-Locked Link" : "Create Private Link"}
+          </button>
+          <button
             disabled={busy || !valid || !ready}
             onClick={() => {
               if (
@@ -255,16 +262,10 @@ export function InviteDesk({
           >
             Send Discord Invite →
           </button>
-          <button
-            disabled={busy || !ready || (!!recipient && !valid)}
-            onClick={() => act("create")}
-          >
-            Create Private Link
-          </button>
         </div>
         <p>
-          Single use · Expires in seven days or at season rollover. Creating a
-          private link sends no message.
+          Single use · Expires in seven days or at season rollover. Copy the
+          link for a new coach. Discord DMs require a shared server.
         </p>
       </section>
       <section className="ob-panel">
@@ -314,12 +315,27 @@ export function InviteDesk({
             {i.accepted && (
               <p>
                 Rules v{i.accepted.revision} accepted {date(i.accepted.at)} ·
-                Discord {i.recipient}
+                {i.recipient ? "Discord " + i.recipient : "Email account"}
               </p>
             )}
             {i.link && (
               <div className="ob-actions">
                 <button onClick={() => copy(i.link!)}>Copy Invite Link</button>
+                {i.replaceable && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Revoke this unused Discord invite and create a new private link with the same team settings? The coach can sign in with email or Discord. You’ll need to send the new link.",
+                        )
+                      )
+                        void act("replaceLocked", { id: i.id });
+                    }}
+                  >
+                    Replace with private link
+                  </button>
+                )}
                 <button
                   disabled={busy}
                   className="ob-danger"
@@ -335,8 +351,8 @@ export function InviteDesk({
             {i.contact && (
               <>
                 <p>
-                  {i.contact.discord} · {i.contact.zone} · {i.contact.platform}{" "}
-                  / {i.contact.tag}
+                  {i.contact.discord || "No Discord username"} ·{" "}
+                  {i.contact.zone} · {i.contact.platform} / {i.contact.tag}
                 </p>
                 {i.state === "Joined" ? (
                   <p>

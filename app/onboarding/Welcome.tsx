@@ -1,4 +1,5 @@
 "use client";
+import { InviteLogin } from "./InviteLogin";
 import { BrowserHelp, BrowserSteps } from "@/components/BrowserGuide";
 import { attempts } from "@/lib/browserGuide";
 import type { GuideView } from "@/lib/joinGuide";
@@ -32,6 +33,7 @@ export type State = {
       league: string;
       guide: GuideView;
       linked: boolean;
+      emailAccount?: boolean;
       method: "search" | "invite";
       team: string;
       stars: number;
@@ -170,10 +172,9 @@ function ContactCard({
           />
         </label>
         <label>
-          Discord Username
+          Discord username (optional)
           <input
             name="discord"
-            required
             maxLength={80}
             defaultValue={data.profile?.discord || data.handle}
             autoCapitalize="none"
@@ -239,7 +240,7 @@ function Finish({
   data: Extract<State, { step: "welcome" }>;
   finishPreview?: () => void;
   busy: boolean;
-  link: () => void;
+  link: (value?: string) => void;
   reveal?: () => Promise<string>;
 }) {
   const [sampleLinked, simulate] = useState(false);
@@ -309,11 +310,10 @@ function Finish({
         </div>
       )}
       <article>
-        <small>Step 1 · Discord</small>
+        <small>Step 1 · Discord · Can be linked later</small>
         <h2>{linked ? "✓ Discord Linked" : "Connect Your Discord"}</h2>
         <p>
-          Use the same Discord account you used to sign in. Join the Genesis
-          server to schedule games and get advance updates.
+          Join the Genesis server to schedule games and get advance updates.
         </p>
         <div className="ob-actions">
           {d.guide.discordUrl &&
@@ -329,7 +329,7 @@ function Finish({
                 Join Genesis Discord ↗
               </a>
             ))}
-          {!linked && (
+          {!linked && !d.emailAccount && (
             <button
               type="button"
               disabled={busy}
@@ -346,6 +346,36 @@ function Finish({
             the bot will check your {d.team} role automatically. Use /rta when
             you’re ready to advance.
           </p>
+        ) : d.emailAccount ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const field = e.currentTarget.elements.namedItem(
+                "pair",
+              ) as HTMLInputElement;
+              link(field.value.trim());
+              field.value = "";
+            }}
+          >
+            <p>
+              After joining the server, type <code>/link</code> in Discord. Open
+              the bot’s private link while signed in with this email, or paste
+              it below within 10 minutes. You can also do this later.
+            </p>
+            <label>
+              Private link from the bot
+              <input
+                id="pair"
+                type="url"
+                autoComplete="off"
+                required
+                placeholder="Paste your /link response"
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              Connect Discord
+            </button>
+          </form>
         ) : (
           <p>
             Link your account for your team role and bot commands. You can also
@@ -466,6 +496,8 @@ function Finish({
   );
 }
 export function Welcome() {
+  const [locked, lock] = useState(false);
+  const [signedAs, identify] = useState("");
   const token = useRef(""),
     account = useRef(""),
     seq = useRef(0);
@@ -497,6 +529,7 @@ export function Welcome() {
         if (seq.current !== n) return;
       }
       if (result.step === "discord") {
+        lock(true);
         set(undefined);
         sign(true);
         return;
@@ -524,11 +557,18 @@ export function Welcome() {
           new URLSearchParams(location.search).get("discord") === "1";
         if (hash.has("invite")) {
           sessionStorage.setItem(storageKey, hash.get("invite") || "");
+          sessionStorage.setItem(
+            storageKey + "-locked",
+            hash.get("locked") === "1" ? "1" : "0",
+          );
           history.replaceState(history.state, "", location.pathname);
         }
+        lock(sessionStorage.getItem(storageKey + "-locked") === "1");
         token.current = sessionStorage.getItem(storageKey) || "";
         if (!validInvite(token.current))
-          throw Error("Open the private link from your commissioner to begin.");
+          throw Error(
+            "Reopen the original private invitation from your commissioner. If you just confirmed your email, return to the invitation and sign in.",
+          );
         const returning = !hash.has("invite") && resumeLogin(sessionStorage);
         finishLogin();
         if (connecting) {
@@ -546,6 +586,7 @@ export function Welcome() {
           return;
         }
         account.current = session.user.id;
+        identify(session.user.email || "your Genesis account");
         const discordSession =
           returning || session.user.app_metadata?.provider === "discord";
         await run(
@@ -620,6 +661,14 @@ export function Welcome() {
       busy={busy}
       error={error}
       login={login}
+      locked={locked}
+      signedAs={signedAs}
+      switchLogin={() => {
+        seq.current++;
+        set(undefined);
+        sign(false);
+        fail("");
+      }}
       ready={ready}
       connect={connect}
       run={run}
@@ -644,6 +693,9 @@ export function PlayerSteps({
   error,
   ready,
   login,
+  locked = false,
+  signedAs,
+  switchLogin,
   connect,
   run,
   edit,
@@ -656,6 +708,9 @@ export function PlayerSteps({
   error: string;
   ready: boolean;
   login: boolean;
+  locked?: boolean;
+  signedAs?: string;
+  switchLogin?: () => void;
   connect: () => void;
   run: (action: string, body?: object) => void;
   edit: (value: State) => void;
@@ -702,22 +757,27 @@ export function PlayerSteps({
           )}
         </div>
       )}
-      {!data && !busy && <BrowserHelp invite />}
       {!data && ready && !busy && (
-        <>
-          <p>
-            Sign in with your Discord account, accept the rules and choose your
-            team. Your Genesis Discord server invite will appear after you
-            confirm your team.
-          </p>
-          <button className="ob-go" onClick={connect}>
-            {login ? "Sign In With Discord" : "Switch Discord Account"}
+        <InviteLogin
+          locked={locked}
+          connect={connect}
+          preview={!!finishPreview}
+          signedIn={!!signedAs}
+        />
+      )}
+      {!data && !busy && !finishPreview && <BrowserHelp invite />}
+      {data?.step === "rules" && signedAs && switchLogin && !data.changed && (
+        <div className="ob-row">
+          <small>Signed in as {signedAs}</small>
+          <button
+            type="button"
+            disabled={busy}
+            className="ob-link"
+            onClick={switchLogin}
+          >
+            Use another account
           </button>
-          <p>
-            For best results, open your private link in Safari or Chrome and
-            finish sign-in in the same tab.
-          </p>
-        </>
+        </div>
       )}
       {data?.step === "rules" && (
         <>
@@ -799,7 +859,7 @@ export function PlayerSteps({
           data={data}
           finishPreview={finishPreview}
           busy={busy}
-          link={() => run("linkBot")}
+          link={(link) => run("linkBot", { link })}
           reveal={reveal}
         />
       )}

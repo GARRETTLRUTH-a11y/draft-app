@@ -95,7 +95,7 @@ test("resolve a missing identity directly with Discord and keep the verified IDs
   await assert.rejects(run(), /another login/);
 });
 test("editable metadata, old codes and IDs never establish a Discord identity", async () => {
-  const { invite, run } = fixture("");
+  const { invite, run } = fixture(target);
   Object.assign(invite, {
     verification: { uid: coach.id, discord: target, verified: true },
   });
@@ -121,4 +121,16 @@ test("wrong Discord, unverified email, failed authorization and revoked invites 
   invite.revoked = 1;
   await assert.rejects(run(token), /no longer active/);
   assert.equal(invite.oauth, undefined);
+});
+
+test("a confirmed email account can join via private link only and keeps access after linking Discord", async () => {
+  const { run, invite, state } = fixture("");
+  assert.deepEqual(await run(), { discord: undefined });
+  invite.user = coach.id;
+  state.user = discordUser;
+  assert.deepEqual(await run(), { discord: undefined });
+  invite.user = "someone-else";
+  await assert.rejects(run(), /account/);
+  const locked = fixture(target);
+  assert.equal(await locked.run(), null);
 });

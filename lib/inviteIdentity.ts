@@ -51,7 +51,7 @@ export async function inviteIdentity(
   providerToken?: unknown,
 ) {
   if (!user.id || user.is_anonymous)
-    throw new ReviewError("Sign in with Discord.");
+    throw new ReviewError("Sign in with email or Discord.");
   if (i.revoked || (!active(i, year) && !i.joined && !i.pending))
     throw new ReviewError(
       "This invitation is no longer active. Ask the commissioner for a new one.",
@@ -60,6 +60,19 @@ export async function inviteIdentity(
     throw new ReviewError(
       "Sign in with the account you started this invitation with.",
     );
+  // A private link can bind to an authenticated email account at agreement.
+  // A typed username never proves Discord ownership. Preserve Discord locks.
+  const emailAllowed =
+    !i.recipient && !i.discord && !!user.email && !!user.email_confirmed_at;
+  if (
+    emailAllowed &&
+    (i.user === user.id ||
+      (!providerToken &&
+        !i.oauth &&
+        user.app_metadata?.provider === "email" &&
+        !user.identities?.some((x) => x.provider === "discord")))
+  )
+    return { discord: undefined };
   // Standard Discord OAuth and existing bot links already have verified IDs.
   const session = await resolveIdentity(db, genesisRoom, user);
   if (session.discord) return { discord: session.discord };
@@ -69,7 +82,8 @@ export async function inviteIdentity(
   const fresh = await resolveIdentity(db, genesisRoom, data.user);
   if (fresh.discord) return { discord: fresh.discord, account: data.user };
   const saved = i.oauth?.uid === user.id ? i.oauth.discord : undefined;
-  if (!saved && !providerToken) return null;
+  if (!saved && !providerToken)
+    return emailAllowed ? { discord: undefined } : null;
   const discord = saved || (await discordAccount(providerToken, data.user));
   checkInvite(i, year, user.id, discord);
   const { data: link, error: lookupError } = await db

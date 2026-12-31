@@ -1,3 +1,4 @@
+import { pairAfterJoin } from "../lib/joinGuide";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -112,4 +113,61 @@ test("linking is explicit, repeatable and limited to the verified Discord OAuth 
   await connectBot(db, user, discord);
   assert.equal(await botConnected(db, user.id, discord), true);
   assert.equal(writes, 1);
+});
+
+test("a post-join Discord link must be current, private and used once without replacing another account", async () => {
+  const token = "b".repeat(48);
+  const url = "https://genesiscfb.vercel.app/link-discord?token=" + token;
+  let valid = true;
+  const writes: unknown[] = [];
+  const db = {
+    from: (table: string) =>
+      table === "discord_links"
+        ? {
+            select: () => ({
+              eq: () => ({ maybeSingle: async () => ({ data: null }) }),
+            }),
+            insert: async (row: unknown) => {
+              writes.push(row);
+              return { error: null };
+            },
+          }
+        : {
+            delete: () => ({
+              eq: (col: string, value: string) => ({
+                gt: (date: string, now: string) => ({
+                  select: () => ({
+                    maybeSingle: async () => {
+                      assert.equal(col, "token");
+                      assert.equal(value, token);
+                      assert.equal(date, "expires_at");
+                      assert.ok(Date.parse(now));
+                      const result = valid
+                        ? {
+                            discord_user_id: "123456789012345678",
+                            discord_username: "new-coach",
+                          }
+                        : null;
+                      valid = false;
+                      return { data: result };
+                    },
+                  }),
+                }),
+              }),
+            }),
+          },
+  } as unknown as DB;
+  await assert.rejects(
+    pairAfterJoin(
+      db,
+      "member",
+      url.replace("genesiscfb.vercel.app", "example.com"),
+    ),
+  );
+  await assert.rejects(pairAfterJoin(db, "member", "username"));
+  assert.equal(writes.length, 0);
+  await pairAfterJoin(db, "member", url);
+  await assert.rejects(pairAfterJoin(db, "other", url));
+  assert.equal(writes.length, 1);
+  assert.equal((writes[0] as { user_id: string }).user_id, "member");
 });

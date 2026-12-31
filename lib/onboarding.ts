@@ -150,7 +150,26 @@ export function createInvite(
   };
 }
 export const inviteLink = (i: Invite) =>
-  leagueOrigin + "/onboarding?v=genesis#invite=" + i.token;
+  leagueOrigin +
+  "/onboarding?v=genesis#invite=" +
+  i.token +
+  (i.recipient ? "&locked=1" : "");
+
+// The old token must never inherit the broader sign-in options.
+export function replaceLockedInvite(i: Invite, year: number, now = Date.now()) {
+  if (
+    !active(i, year) ||
+    !i.recipient ||
+    i.user ||
+    i.accepted ||
+    i.pending ||
+    i.profile
+  )
+    throw new ReviewError("Only an unused Discord invitation can be replaced.");
+  const replacement = createInvite(i.owner, year, { ...i, recipient: "" }, now);
+  i.revoked = now;
+  return replacement;
+}
 export function active(i: Invite, year: number) {
   return !i.revoked && !i.joined && i.expires > Date.now() && i.year === year;
 }
@@ -158,14 +177,14 @@ export function checkInvite(
   i: Invite | undefined,
   year: number,
   uid: string,
-  discord: string,
+  discord: string | undefined,
 ): asserts i is Invite {
   if (!i || i.revoked || (!active(i, year) && !i.joined && !i.pending))
     throw new ReviewError(
       "This invitation is no longer active. Ask the commissioner for a new one.",
     );
   if (
-    !discord ||
+    !uid ||
     (i.recipient && i.recipient !== discord) ||
     (i.user && i.user !== uid) ||
     (i.discord && i.discord !== discord)
@@ -188,13 +207,13 @@ export function validateProfile(
 ) {
   const p = parseChanges(input);
   if (
-    fields.some((k) => k !== "dynastyName" && !p[k]) ||
+    fields.some((k) => k !== "dynastyName" && k !== "discord" && !p[k]) ||
     !p.name ||
     p.name.length > 48 ||
     p.name.includes("@")
   )
     throw new ReviewError(
-      "Complete every contact field. Use up to 48 characters and no @ in your name.",
+      "Enter your name, platform, platform username and time zone. Use up to 48 characters and no @ in your name.",
     );
   p.name = p.name.replace(/\s+/g, " ");
   if (
@@ -204,7 +223,11 @@ export function validateProfile(
     throw new ReviewError(
       "That coach name is taken. Choose a different display name.",
     );
-  return { ...p, dynastyName: p.dynastyName || null } as Contact;
+  return {
+    ...p,
+    discord: p.discord || null,
+    dynastyName: p.dynastyName || null,
+  } as Contact;
 }
 export function prepareCoach(
   room: SeasonData,

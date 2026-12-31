@@ -521,3 +521,30 @@ dialog.ob-walk {
     grid-template-columns: 44px minmax(0, 1fr) auto;
   }
 }
+
+.ob .ob-login {
+  max-width: 32rem;
+  margin: 0 auto 20px;
+}
+.ob .ob-login-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #abbbc8;
+  margin: 10px 0 16px;
+}
+.ob .ob-login-or::before,
+.ob .ob-login-or::after {
+  content: "";
+  background: #354253;
+  height: 1px;
+  flex: 1;
+}
+.ob .ob-panel .ob-discord {
+  width: 100%;
+  min-height: 52px;
+  background: #4752c4;
+  color: white;
+  border-color: #7380fa;
+  font-size: 16px;
+}

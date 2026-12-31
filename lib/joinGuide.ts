@@ -1,3 +1,4 @@
+import { leagueOrigin } from "./leagueShare";
 import {
   createCipheriv,
   createDecipheriv,
@@ -146,14 +147,16 @@ export async function guideStore(db: DB, owner: string) {
     },
   };
 }
-export async function botConnected(db: DB, uid: string, discord: string) {
+export async function botConnected(db: DB, uid: string, discord?: string) {
   const { data, error } = await db
     .from("discord_links")
     .select("discord_user_id")
     .eq("user_id", uid)
     .maybeSingle();
   if (error) throw Error();
-  return data?.discord_user_id === discord;
+  return (
+    !!data?.discord_user_id && (!discord || data.discord_user_id === discord)
+  );
 }
 // An explicit click links only the Discord account authenticated via OAuth.
 // Never replace another bot link, even if a competing write wins the race.
@@ -184,5 +187,50 @@ export async function connectBot(
   if (error && !(await botConnected(db, user.id, discord)))
     throw new ReviewError(
       "Could not link this Discord account. Run /link in Genesis Discord or ask the commissioner for help.",
+    );
+}
+
+// A new email member may paste the private response from /link here
+// instead of opening a separate browser session on mobile.
+export async function pairAfterJoin(db: DB, uid: string, link: unknown) {
+  let url: URL;
+  try {
+    url = new URL(typeof link === "string" ? link.trim() : "");
+  } catch {
+    throw new ReviewError(
+      "Paste the private link the bot gives you when you run /link.",
+    );
+  }
+  const token = url.searchParams.get("token");
+  if (
+    url.origin !== leagueOrigin ||
+    url.pathname !== "/link-discord" ||
+    !token ||
+    !/^[a-f0-9]{48}$/.test(token)
+  )
+    throw new ReviewError(
+      "Run /link in Genesis Discord and paste the full private link.",
+    );
+  if (await botConnected(db, uid)) return;
+  const { data, error } = await db
+    .from("discord_link_tokens")
+    .delete()
+    .eq("token", token)
+    .gt("expires_at", new Date().toISOString())
+    .select("discord_user_id,discord_username")
+    .maybeSingle();
+  if (error || !data || !/^[1-9]\d{15,20}$/.test(data.discord_user_id))
+    throw new ReviewError("Link expired or already used. Run /link again.");
+  const { error: issue } = await db
+    .from("discord_links")
+    .insert({
+      user_id: uid,
+      discord_user_id: data.discord_user_id,
+      discord_username: data.discord_username || data.discord_user_id,
+      linked_at: new Date().toISOString(),
+    });
+  if (issue && !(await botConnected(db, uid, data.discord_user_id)))
+    throw new ReviewError(
+      "Could not link these accounts. Check whether either is already linked.",
     );
 }

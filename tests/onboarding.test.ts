@@ -7,6 +7,7 @@ import {
   admit,
   checkInvite,
   createInvite,
+  replaceLockedInvite,
   hasClaim,
   hasSeat,
   openLedger,
@@ -164,12 +165,16 @@ test("rejects wrong Discord, cross-account, revoked, prior-season and expired in
 test("validates all contact fields and preserves encrypted directory data, history and ratings", () => {
   const pc = validateProfile({ ...input, platform: "PC" }, room, []);
   assert.equal(pc.dynastyName, null);
+  assert.equal(
+    validateProfile({ ...input, discord: "" }, room, []).discord,
+    null,
+  );
   assert.equal(pc.platform, "PC");
   assert.equal(
     readProfile(prepareCoach(room, pc, school, "Genesis", []).room, 2).platform,
     "PC",
   );
-  for (const k of Object.keys(input))
+  for (const k of Object.keys(input).filter((k) => k !== "discord"))
     assert.throws(() => validateProfile({ ...input, [k]: " " }, room, []));
   for (const changes of [
     { name: " CURRENT " },
@@ -434,7 +439,7 @@ test("preview applies current rules, Contacts validation and school eligibility"
   await assert.rejects(() => run({ accepted: false }), /accept/);
   await assert.rejects(
     () => run({ profile: { ...input, tag: "" } }),
-    /contact field/,
+    /Enter your name, platform/,
   );
   await assert.rejects(
     () => run({ profile: { ...input, name: "Reserved Name" } }),
@@ -720,4 +725,20 @@ test("only the verified commissioner receives one DM per completed signup", asyn
   assert.ok(!posted[0].content.includes(i.token));
   assert.deepEqual(posted[0].allowed_mentions.parse, []);
   assert.ok((await openLedger(db)).invites[0].joinNotice?.sent);
+});
+
+test("only an unused targeted invitation can be reissued with new credentials and the same team limits", () => {
+  const i = createInvite("owner", year, options);
+  assert.throws(() => checkInvite(i, year, uid, undefined));
+  assert.throws(() => replaceLockedInvite({ ...i, user: uid }, year));
+  const open = replaceLockedInvite(i, year);
+  assert.notEqual(i.token, open.token);
+  assert.deepEqual(open.limits, i.limits);
+  assert.equal(open.cap, i.cap);
+  assert.equal(open.recipient, "");
+  assert.throws(() => checkInvite(i, year, uid, recipient));
+  checkInvite(open, year, uid, undefined);
+  assert.throws(() => checkInvite(open, year, "", undefined));
+  open.user = uid;
+  assert.throws(() => checkInvite(open, year, "different", undefined));
 });

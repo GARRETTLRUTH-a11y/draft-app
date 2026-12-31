@@ -1,6 +1,11 @@
 import { after } from "next/server";
 import { notifyJoin } from "@/lib/joinNotification";
-import { botConnected, connectBot, guideStore } from "@/lib/joinGuide";
+import {
+  botConnected,
+  connectBot,
+  guideStore,
+  pairAfterJoin,
+} from "@/lib/joinGuide";
 import { walkthrough } from "@/lib/onboardingPreview";
 import { adminDB } from "@/lib/genesisStore";
 import { genesisRoom, weeklyRelease } from "@/lib/genesisRelease";
@@ -25,6 +30,7 @@ import {
   checkInvite,
   claimsFor,
   createInvite,
+  replaceLockedInvite,
   hasClaim,
   hasSeat,
   inviteLink,
@@ -68,7 +74,7 @@ async function programs(
 async function welcome(db: ReturnType<typeof adminDB>, i: Invite) {
   const [{ view }, linked] = await Promise.all([
     guideStore(db, i.owner),
-    botConnected(db, i.user!, i.discord!).catch(() => false),
+    botConnected(db, i.user!, i.discord).catch(() => false),
   ]);
 
   return reply({
@@ -80,6 +86,7 @@ async function welcome(db: ReturnType<typeof adminDB>, i: Invite) {
     league: view.name || i.joined!.league,
     guide: view,
     linked,
+    emailAccount: !i.discord,
     instructions: i.instructions,
     method: i.method,
   });
@@ -88,7 +95,7 @@ export async function POST(request: Request) {
   try {
     const auth = request.headers.get("authorization");
     if (!weeklyRelease() || !auth || !/^Bearer \S+$/i.test(auth))
-      return reply({ error: "Sign in with Discord." }, 401);
+      return reply({ error: "Sign in with email or Discord." }, 401);
     if (
       request.headers.get("content-type")?.split(";")[0] !==
         "application/json" ||
@@ -104,6 +111,7 @@ export async function POST(request: Request) {
         "list",
         "create",
         "revoke",
+        "replaceLocked",
         "preview",
         "saveEligibility",
         "walkthrough",
@@ -250,6 +258,16 @@ export async function POST(request: Request) {
           }
         }
       }
+      if (action === "replaceLocked") {
+        const old = book.invites.find(
+          (x) => x.owner === owner.userId && x.id === input.id,
+        );
+        if (!old) throw new ReviewError("Refresh the invite tracker.");
+        book.invites.unshift(replaceLockedInvite(old, room.seasonYear));
+        await book.save();
+        notice =
+          "Old invite revoked. Copy the new private link below and send it directly to the coach.";
+      }
       if (action === "revoke") {
         const item = book.invites.find(
           (x) => x.id === input.id && x.owner === owner.userId,
@@ -298,6 +316,13 @@ export async function POST(request: Request) {
               created: i.created,
               expires: i.expires,
               recipient: i.discord || i.recipient,
+              replaceable: !!(
+                i.recipient &&
+                !i.user &&
+                !i.accepted &&
+                !i.pending &&
+                active(i, room.seasonYear)
+              ),
               state,
               accepted: i.accepted,
               reviewed: !!i.reviewedAt,
@@ -327,7 +352,7 @@ export async function POST(request: Request) {
       error,
     } = await db.auth.getUser(auth.slice(7));
     if (error || !user || user.is_anonymous)
-      return reply({ error: "Sign in with Discord." }, 401);
+      return reply({ error: "Sign in with email or Discord." }, 401);
     const book = await openLedger(db);
     const i = book.invites.find((x) => x.token === input.token);
     if (!i)
@@ -356,7 +381,7 @@ export async function POST(request: Request) {
     const claims = await claimsFor(db);
     // Save only the verified IDs on this private invitation. A view never
     // accepts the rules, reserves a team or links a global Discord account.
-    if (result.storeProof) {
+    if (result.storeProof && discord) {
       i.oauth = { uid: user.id, discord };
       await book.save();
     }
@@ -377,8 +402,11 @@ export async function POST(request: Request) {
           return reply({
             password: (await guideStore(db, i.owner)).guide.password,
           });
-        if (action === "linkBot")
-          await connectBot(db, result.account ?? user, discord, i.oauth);
+        if (action === "linkBot") {
+          if (discord)
+            await connectBot(db, result.account ?? user, discord, i.oauth);
+          else await pairAfterJoin(db, user.id, input.link);
+        }
         return await welcome(db, { ...i, joined: receipt });
       }
       if (
@@ -403,7 +431,7 @@ export async function POST(request: Request) {
       book.invites.some(
         (x) =>
           x !== i &&
-          (x.user === user.id || x.discord === discord) &&
+          (x.user === user.id || (!!discord && x.discord === discord)) &&
           (x.pending || active(x, room.seasonYear)),
       )
     )
@@ -444,7 +472,9 @@ export async function POST(request: Request) {
       });
     requireRules(i, revision);
     if (i.user !== user.id || i.discord !== discord)
-      throw new ReviewError("Use the original Discord account.");
+      throw new ReviewError(
+        "Use the account you started this invitation with.",
+      );
     if (action === "profile") {
       i.profile = validateProfile(input.profile, room, claims);
       await book.save();

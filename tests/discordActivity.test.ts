@@ -211,3 +211,15 @@ test("school graphics only appear on a single verified school swap", () => {
     "Role update",
   );
 });
+
+import { compareBanList } from "../lib/discordMonitor";
+test("ban list fallback baselines silently and reports only new member bans", () => {
+  const a = { user: { id: uid, username: "Coach" } },
+    b = { user: { id: id(-2), username: "B" } };
+  const first = compareBanList(undefined, [a]);
+  assert.deepEqual(first.found, {});
+  const next = compareBanList(first.cursor, [a, b]);
+  assert.deepEqual(next.found, { [b.user.id]: "B" });
+  assert.deepEqual(compareBanList(next.cursor, [b]).found, {});
+  assert.throws(() => compareBanList(first.cursor, Array(1000).fill(b)));
+});

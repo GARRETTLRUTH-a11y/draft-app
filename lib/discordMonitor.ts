@@ -99,7 +99,66 @@ async function messages(state: Journal, now: number, warnings: string[]) {
   state.posts = next.out.concat(retry).slice(0, 200);
   return events;
 }
+const denied =
+  "Discord denied ban history. Grant Genesis Bot View Audit Log for private ban notices. Retrying every 15 minutes.";
+const listPrefix = "list:";
+export function compareBanList(
+  previous: string | undefined,
+  rows: { user: { id: string; username: string; bot?: boolean } }[],
+) {
+  if (
+    !Array.isArray(rows) ||
+    rows.length >= 1000 ||
+    rows.some((r) => !validId(r.user?.id))
+  )
+    throw Error("Incomplete list");
+  const old = previous?.startsWith(listPrefix)
+    ? new Set(previous.slice(listPrefix.length).split(","))
+    : undefined;
+  const found: Record<string, string> = {};
+  const ids: string[] = [];
+  for (const { user } of rows) {
+    if (user.bot) continue;
+    ids.push(user.id);
+    if (old && !old.has(user.id)) found[user.id] = user.username || user.id;
+  }
+  return { found, cursor: listPrefix + ids.sort().join(",") };
+}
 async function readBans(state: Journal) {
+  const skip =
+    !state.settings.ban && (!state.settings.leave || !state.settings.announce);
+  if (skip) {
+    delete state.bans;
+    return {};
+  }
+  const now = Date.now();
+  if ((state.banRetry || 0) > now) throw Error(denied);
+  delete state.banRetry;
+  if (!state.bans?.startsWith(listPrefix)) {
+    try {
+      return await auditBans(state);
+    } catch (e) {
+      if (!(e instanceof Error && e.message === "Role check failed 403"))
+        throw e;
+    }
+  }
+  try {
+    const result = compareBanList(
+      state.bans,
+      await discord("guilds/" + server + "/bans?limit=1000"),
+    );
+    state.bans = result.cursor;
+    return result.found;
+  } catch (e) {
+    if (e instanceof Error && e.message === "Role check failed 403") {
+      state.banRetry = now + 900000;
+      if (state.bans?.startsWith(listPrefix)) delete state.bans;
+      throw Error(denied);
+    }
+    throw e;
+  }
+}
+async function auditBans(state: Journal) {
   const found: Record<string, string> = {};
   if (!state.settings.ban && !state.settings.leave) return found;
   const cursor = state.bans;
@@ -200,6 +259,7 @@ async function monitor(
   const before = JSON.stringify([
     state.people,
     state.bans,
+    state.banRetry,
     state.posts,
     state.warnings,
   ]);
@@ -217,7 +277,11 @@ async function monitor(
     state.posts = state.posts?.filter((p) => snowTime(p.id) > now - day);
   }
   if (bans.status === "rejected")
-    warnings.push("Ban checks unavailable. Check View Audit Log.");
+    warnings.push(
+      bans.reason?.message === denied
+        ? denied
+        : "Ban check could not be confirmed. Retrying next minute.",
+    );
   if (members.status === "fulfilled") {
     const people = members.value;
     const changes = bans.status === "fulfilled" ? bans.value : {};
@@ -249,7 +313,14 @@ async function monitor(
     !events.length &&
     !state.pending.length &&
     now - state.checked < 300000 &&
-    before === JSON.stringify([state.people, state.bans, state.posts, warnings])
+    before ===
+      JSON.stringify([
+        state.people,
+        state.bans,
+        state.banRetry,
+        state.posts,
+        warnings,
+      ])
   )
     return;
   state.checked = now;
@@ -270,6 +341,9 @@ async function monitor(
       events: events.length,
       issues: warnings.length,
       status: warnings,
+      messageCheck: chat.status,
+      memberCheck: members.status,
+      banCheck: bans.status,
       revision: rev,
     });
 }

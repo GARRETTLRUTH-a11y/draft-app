@@ -1,7 +1,11 @@
+import { leagueShare } from "@/lib/leagueShare";
 import { Welcome } from "./Welcome";
 import "./onboarding.css";
 export const metadata = {
-  title: "Join Genesis Dynasty",
+  ...leagueShare(
+    "Join Genesis Dynasty",
+    "Review the league rules, complete your coach profile and choose an available team in College Football 27.",
+  ),
   robots: { index: false, follow: false },
   referrer: "no-referrer" as const,
 };

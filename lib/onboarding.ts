@@ -6,7 +6,7 @@ import {
 } from "node:crypto";
 import { append, latest, vault, type adminDB } from "./genesisStore";
 import { genesisRoom } from "./genesisRelease";
-import { leagueOrigin } from "./leagueShare";
+import { leagueOrigin, genesisBanner } from "./leagueShare";
 import { ReviewError, teamKey } from "./dynasty";
 import { changeRoster } from "./coachJobs";
 import { fields, type Contact } from "./contactFields";
@@ -148,7 +148,7 @@ export function createInvite(
   };
 }
 export const inviteLink = (i: Invite) =>
-  leagueOrigin + "/onboarding#invite=" + i.token;
+  leagueOrigin + "/onboarding?v=genesis#invite=" + i.token;
 export function active(i: Invite, year: number) {
   return !i.revoked && !i.joined && i.expires > Date.now() && i.year === year;
 }
@@ -367,6 +367,7 @@ export async function sendInvitation(i: Invite) {
       ":R>.\n<" +
       inviteLink(i) +
       ">",
+    embeds: [{ image: { url: genesisBanner } }],
     allowed_mentions: { parse: [] },
     nonce: i.id,
     enforce_nonce: true,

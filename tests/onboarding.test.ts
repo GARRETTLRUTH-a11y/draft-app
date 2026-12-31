@@ -316,6 +316,8 @@ test("simulated Discord delivery verifies private recipient and suppresses menti
       assert.ok(path.endsWith("/channels/555/messages"));
       const body = JSON.parse(String(init.body));
       assert.ok(body.content.includes("#invite=" + i.token));
+      assert.equal(body.embeds[0].image.url, "https://genesiscfb.vercel.app/genesis-week.png");
+      assert.ok(!JSON.stringify(body.embeds).includes(i.token));
       assert.deepEqual(body.allowed_mentions.parse, []);
       messages++;
       return Response.json({});

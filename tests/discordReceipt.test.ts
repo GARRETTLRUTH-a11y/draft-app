@@ -54,7 +54,7 @@ test("Receipt delivery rejects expired or malformed interaction targets", () => 
   assert.equal(receiptTarget({ ...i, application_id: "test" }, now()), null);
 });
 
-test("Signed Discord check-ins and score submissions acknowledge privately before I/O, preserve forms and report actual saves", async (t) => {
+test("Signed Discord check-ins, scores and wagers acknowledge privately before I/O, preserve forms and report actual saves", async (t) => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const env = { ...process.env };
   t.after(() => {
@@ -182,7 +182,7 @@ test("Signed Discord check-ins and score submissions acknowledge privately befor
       type,
       application_id: app,
       token,
-      channel_id: "game",
+      channel_id: room.season_data.genesisPicks.matchups[0].threadId,
       guild_id: "123456789012345679",
       member: { user: { id: "coach" }, roles: [role] },
       data,
@@ -273,4 +273,44 @@ test("Signed Discord check-ins and score submissions acknowledge privately befor
   );
   assert.match((await run(5, score("24"))).content, /Final corrected/);
   assert.deepEqual(room.season_data.readyPlayerIdsByWeek[5], [1]);
+
+  // Opening the form needs a modal response. Only submitting it can be deferred.
+  const open = {
+    ...game,
+    id: "wager",
+    status: "open",
+    threadId: "155500000000000001",
+    pickSummaryMessageId: "155500000000000002",
+  };
+  room.season_data.genesisPicks.matchups = [open];
+  linked = false;
+  const button = { custom_id: `genesis_pick:${seasonId}:wager:home` };
+  const form = await (await submit(3, button, "other")).json();
+  assert.equal(form.type, 9);
+  assert.equal(pending.length, 0);
+  const wager = (value: string) => ({
+    custom_id: form.data.custom_id,
+    components: [
+      {
+        components: [
+          { custom_id: form.data.components[0].components[0].custom_id, value },
+        ],
+      },
+    ],
+  });
+  assert.match((await run(5, wager("0"), "other")).content, /whole-dollar/);
+  assert.deepEqual(calls, ["receipt"]);
+  const locked = await run(5, wager("100"), "other");
+  assert.match(locked.content, /Pick locked.*Baylor -3.*\$100/);
+  assert.ok(calls.includes("PATCH seasons"));
+  assert.ok(calls.indexOf("PATCH seasons") < calls.indexOf("receipt"));
+  assert.ok(
+    calls.includes(
+      `discord PATCH /api/v10/channels/${open.threadId}/messages/${open.pickSummaryMessageId}`,
+    ),
+  );
+  const picks = Object.values(room.season_data.genesisPicks.matchups[0].picks);
+  assert.equal(picks.length, 1);
+  assert.match((await run(5, wager("100"), "other")).content, /already locked/);
+  assert.ok(!calls.includes("PATCH seasons"));
 });

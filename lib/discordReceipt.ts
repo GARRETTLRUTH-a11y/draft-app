@@ -9,6 +9,9 @@ type Interaction = {
 
 export function receiptKind(interaction: Interaction) {
   const { type, data } = interaction;
+  // Wager verification may need to scan the game thread before committing.
+  if (type === 5 && data?.custom_id?.startsWith("genesis_pick_wager:"))
+    return "pick and wager";
   if (type === 2 && ["profile","h2h","matchup","rules","report"].includes(data?.name || "")) return "private request";
   if (
     (type === 2 && data?.name === "stream") ||

@@ -59,6 +59,7 @@ export function BotPanel({ account, channels }: Props) {
     [error, fail] = useState(""),
     [notice, tell] = useState(""),
     [view, show] = useState<Snapshot>(),
+    [viewAt, setViewAt] = useState(0),
     [cases, update] = useState<Cases>(),
     [roster, list] = useState<NonNullable<Result["roster"]>>([]),
     [who, select] = useState(""),
@@ -85,9 +86,14 @@ export function BotPanel({ account, channels }: Props) {
         set((old) => ({ ...old, ...r } as Desk));
         edit(r.options);
         if (body) tell("Automation saved.");
+        setViewAt(0);
       }
-      if (r.snapshot) show(r.snapshot);
+      if (r.snapshot) {
+        show(r.snapshot);
+        setViewAt(Date.now());
+      }
       if (r.cases) {
+        setViewAt(0);
         update(r.cases);
         if (r.roster) list(r.roster);
         if (body) {
@@ -119,6 +125,17 @@ export function BotPanel({ account, channels }: Props) {
       return;
     if (dirty && next !== "Automation") {
       fail("Save or reset your settings before leaving Automation.");
+      return;
+    }
+    if (
+      next !== tab &&
+      (next === "Game review" || next === "Coaches") &&
+      view &&
+      !error &&
+      Date.now() - viewAt < 30000
+    ) {
+      tell("");
+      choose(next);
       return;
     }
     void open(next);
@@ -481,24 +498,38 @@ export function BotPanel({ account, channels }: Props) {
                 </div>
               </>
             ) : (
-              view.people.map((p) => (
-                <div className="ds-card" key={p.name + p.team}>
-                  <small>{p.team}</small>
-                  <h3>{p.name}</h3>
+              <>
+                <div className="ds-card" style={{ gridColumn: "1 / -1" }}>
+                  <h3>
+                    {view.people.filter((p) => p.id).length} of{" "}
+                    {view.people.length} coaches linked
+                  </h3>
                   <p>
-                    {p.current || "No nickname"} →{" "}
-                    {p.expected || "Manual review"}
+                    Genesis can update{" "}
+                    {view.people.filter((p) => p.canNick).length} nicknames.
+                    Review the suggested changes below before turning on
+                    automatic repairs.
                   </p>
-                  {p.issue && <p role="alert">{p.issue}</p>}
-                  {p.missing && <p>Add team role · {p.missing}</p>}
-                  {p.extra.length > 0 && (
-                    <p>Remove mapped roles · {p.extra.join(", ")}</p>
-                  )}
-                  {!p.missing && !p.extra.length && !p.issue && (
-                    <p>Team role verified</p>
-                  )}
                 </div>
-              ))
+                {view.people.map((p) => (
+                  <div className="ds-card" key={p.name + p.team}>
+                    <small>{p.team}</small>
+                    <h3>{p.name}</h3>
+                    <p>
+                      {p.current || "No nickname"} →{" "}
+                      {p.expected || "Manual review"}
+                    </p>
+                    {p.issue && <p role="alert">{p.issue}</p>}
+                    {p.missing && <p>Add team role · {p.missing}</p>}
+                    {p.extra.length > 0 && (
+                      <p>Remove mapped roles · {p.extra.join(", ")}</p>
+                    )}
+                    {!p.missing && !p.extra.length && !p.issue && (
+                      <p>Team role verified</p>
+                    )}
+                  </div>
+                ))}
+              </>
             )}
           </div>
         )}

@@ -221,3 +221,87 @@ test("register five commands once, never replace unrelated commands", async () =
     else process.env.DISCORD_BOT_TOKEN = t;
   }
 });
+
+import {
+  config,
+  saveConfig,
+  once,
+  casebook,
+  change,
+  type DB,
+} from "../lib/botStore";
+test("unchanged preferences reuse ciphertext, stale saves fail, and two workers only deliver once", async () => {
+  const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "local-test";
+  try {
+    const blobs = new Map<string, Buffer>();
+    let downloads = 0,
+      sends = 0;
+    const bucket = {
+      list: async (folder: string) => ({
+        data: Array.from(blobs.keys())
+          .filter((k) => k.startsWith(folder + "/"))
+          .sort()
+          .reverse()
+          .slice(0, 1)
+          .map((k) => ({ name: k.split("/").at(-1) })),
+      }),
+      download: async (path: string) => {
+        downloads++;
+        return { data: { text: async () => blobs.get(path)!.toString() } };
+      },
+      upload: async (path: string, body: Buffer) => {
+        if (blobs.has(path)) return { error: "duplicate" };
+        blobs.set(path, body);
+        return { error: null };
+      },
+      remove: async (paths: string[]) => {
+        paths.forEach((p) => blobs.delete(p));
+        return { error: null };
+      },
+    };
+    const db = {
+      storage: {
+        getBucket: async () => ({ data: { public: false } }),
+        from: () => bucket,
+      },
+    } as unknown as DB;
+    assert.equal((await config(db)).version, 0);
+    assert.ok(await saveConfig(db, 0, { ...initial, news: true }));
+    assert.ok((await config(db)).newsSince > 0);
+    assert.equal(await saveConfig(db, 0, initial), false);
+    assert.equal(downloads, 0);
+    const send = async () => {
+      sends++;
+    };
+    await Promise.all([
+      once(db, "brief-day", "Morning", send),
+      once(db, "brief-day", "Morning", send),
+    ]);
+    assert.equal(sends, 1);
+    await change(db, "cases", (book) =>
+      submitTicket(book, botId, server, "Coach", "protected ticket", "")
+    );
+    assert.equal((await casebook(db)).tickets.length, 1);
+    assert.ok(
+      !Array.from(blobs.values()).some((x) =>
+        x.toString().includes("protected ticket")
+      )
+    );
+  } finally {
+    if (saved === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = saved;
+  }
+});
+
+test("hour-only Eastern deadlines cannot prompt an early sim on a UTC host", () => {
+  for (const [date, utc] of [
+    ["2026-12-31", "17"],
+    ["2026-06-01", "16"],
+  ]) {
+    const r = { ...room, advanceWindow: { date, startHour: 10, endHour: 12 } };
+    const t = Date.parse(date + "T" + utc + ":00:00Z");
+    assert.equal(review(r, game, [], true, 24, t - 1).note, "Keep scheduling");
+    assert.match(review(r, game, [], true, 24, t).note, /fair sim/);
+  }
+});

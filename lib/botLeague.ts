@@ -1,14 +1,13 @@
 import {
   type GenesisPickMatchup as Game,
   type SeasonData as Room,
-  advanceWindowEnd,
   periodHeading,
   isPlayerAccountedFor,
 } from "./season";
 import { teamKey } from "./dynasty";
 import { cpuMatch, cpuAt } from "./autopilot";
 import { thisWeek } from "./playerWeek";
-import { type Options, type Review } from "./botDesk";
+import { clock, type Options, type Review } from "./botDesk";
 import type { Article } from "./handbook";
 import { normalize } from "./rulebook";
 export const weekName = (r: Room) =>
@@ -151,6 +150,22 @@ const stamp = (t: number) =>
     minute: "2-digit",
     timeZone: "America/New_York",
   });
+// Older windows only store an Eastern wall-clock hour. A repeated fall
+// hour ends at the later instant. A missing spring hour needs manual review.
+function advanceWindowEnd(w: Room["advanceWindow"]) {
+  if (!w || w.customText?.trim()) return null;
+  if (w.exactAt)
+    return Number.isFinite(Date.parse(w.exactAt)) ? new Date(w.exactAt) : null;
+  const base = Date.parse(w.date + "T00:00:00Z");
+  if (!Number.isFinite(base) || !Number.isInteger(w.endHour)) return null;
+  for (const offset of [5, 4]) {
+    const ts = base + (w.endHour + offset) * 3600000;
+    const local = clock(ts);
+    if (local.date === w.date && local.minutes === w.endHour * 60)
+      return new Date(ts);
+  }
+  return null;
+}
 export function review(
   r: Room,
   g: Game,

@@ -15,7 +15,7 @@ import { validId } from "@/lib/discordActivity";
 import { readSeats } from "@/lib/roleTracker";
 import { setProtection } from "@/lib/discordInvites";
 import { channels } from "@/lib/discordMonitor";
-import { readWagerRoom } from "@/lib/wagerStore";
+import type { SeasonData } from "@/lib/season";
 export const maxDuration = 45;
 const send = (data: object, status = 200) =>
   Response.json(data, {
@@ -127,10 +127,21 @@ async function handle(req: Request) {
       });
     }
     if (section === "review") {
-      const row = await readWagerRoom(db);
-      if (!row) throw Error();
+      // Exclude career history, wagers and media from on-demand reviews.
+      const { data, error } = await db
+        .from("seasons")
+        .select(
+          "players:season_data->players,discordTeamRoleIds:season_data->discordTeamRoleIds,currentWeek:season_data->currentWeek,seasonYear:season_data->seasonYear,periodLabel:season_data->periodLabel,readyPlayerIdsByWeek:season_data->readyPlayerIdsByWeek,extensionRequests:season_data->extensionRequests,advanceWindow:season_data->advanceWindow,cpuTerms:season_data->cpuTerms,matchups:season_data->genesisPicks->matchups"
+        )
+        .eq("id", genesisRoom)
+        .single();
+      if (error || !Array.isArray(data?.players)) throw Error();
+      const room = {
+        ...data,
+        genesisPicks: { matchups: data.matchups || [] },
+      } as unknown as SeasonData;
       return send({
-        snapshot: await snapshot(db, row.season_data, cfg.options),
+        snapshot: await snapshot(db, room, cfg.options),
       });
     }
     return send({ ...cfg, deliveries: (await deliveries(db)).slice(0, 10) });

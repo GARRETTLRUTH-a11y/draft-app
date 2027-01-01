@@ -276,22 +276,31 @@ async function dm(db: DB, body: string, key: string) {
     flags: 4096,
   });
 }
+// The durable outbox remains authoritative across workers. Avoid repeated
+// reads for successful deliveries on the same warm worker.
+const sentKeys = new Set<string>();
 export async function runDesk(db: DB, room: Room, cfg: Config, now: number) {
   if (!weeklyRelease() || process.env.DISCORD_APPLICATION_ID?.trim() !== botId)
     return;
   const o = cfg.options;
-  const key = dueBrief(now, o);
+  const due = dueBrief(now, o);
+  const key = due && !sentKeys.has(due) ? due : "";
   const items =
     o.news && cfg.newsSince
       ? newsItems(room, o).filter(
           (x) =>
-            x.at >= cfg.newsSince && x.at <= now && now - x.at < 6 * 3600000
+            !sentKeys.has(x.key) &&
+            x.at >= cfg.newsSince &&
+            x.at <= now &&
+            now - x.at < 6 * 3600000
         )
       : [];
   const check =
     (o.nicknames || o.roles) && new Date(now).getUTCMinutes() % 10 === 0;
   if (!key && !items.length && !check) return;
   const history = key || items.length ? await deliveries(db) : [];
+  for (const row of history) if (row.state === "sent") sentKeys.add(row.key);
+  if (sentKeys.size > 500) sentKeys.clear();
   const needed = (k: string) =>
     !history.some(
       (x) => x.key === k && (x.state !== "failed" || now - x.at < 300000)

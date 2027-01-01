@@ -110,14 +110,14 @@ export async function botReply(
           ". Use /report with this ticket number for updates."
       : "Could not add that message. Use /report to check your open tickets. Limit of five open tickets.";
   }
-  const fields = "players:season_data->players";
+  const fields = "updated_at,players:season_data->players";
   const { data, error } = await db
     .from("seasons")
     .select(fields)
     .eq("id", genesisRoom)
     .single();
-  if (error || !data?.players) throw Error();
-  const seats = await readSeats(db, data as SeasonData);
+  if (error || !Array.isArray(data?.players)) throw Error();
+  const seats = await readSeats(db, data as unknown as SeasonData);
   const caller = seats.find((x) => x.discord === uid);
   if (!caller)
     return "Claim your team and link Discord on https://genesiscfb.vercel.app/ to use this command.";
@@ -141,16 +141,30 @@ export async function botReply(
   // Matchup commands need no historical archive. Career views need no wager details.
   const projection =
     name === "matchup"
-      ? "currentWeek:season_data->currentWeek,seasonYear:season_data->seasonYear,periodLabel:season_data->periodLabel,dynastyWeek:season_data->dynastyWeek,genesisPicks:season_data->genesisPicks,cpuTerms:season_data->cpuTerms"
-      : "genesisHistory:season_data->genesisHistory";
-  const row = await db
-    .from("seasons")
-    .select(projection)
-    .eq("id", genesisRoom)
-    .single();
+      ? "currentWeek:season_data->currentWeek,seasonYear:season_data->seasonYear,periodLabel:season_data->periodLabel,dynastyWeek:season_data->dynastyWeek,matchups:season_data->genesisPicks->matchups,cpuTerms:season_data->cpuTerms"
+      : "updated_at,genesisHistory:season_data->genesisHistory";
+  const cached =
+    name !== "matchup" &&
+    data.updated_at &&
+    archive?.version === data.updated_at
+      ? archive
+      : null;
+  const row = cached
+    ? { data: cached.data, error: null }
+    : await db
+        .from("seasons")
+        .select(projection)
+        .eq("id", genesisRoom)
+        .single();
   if (row.error || !row.data) throw Error();
+  const projected = row.data as unknown as Record<string, unknown>;
+  if (!cached && name !== "matchup" && typeof projected.updated_at === "string")
+    archive = { version: projected.updated_at, data: projected };
   const room = {
-    ...(row.data as unknown as object),
+    ...projected,
+    ...(name === "matchup"
+      ? { genesisPicks: { matchups: projected.matchups || [] } }
+      : {}),
     players: data.players,
   } as unknown as SeasonData;
   const p = room.players.find((p) => p.id === self.player)!,
@@ -182,3 +196,6 @@ export async function botReply(
     .filter(Boolean)
     .join("\n");
 }
+
+// Only the Genesis history projection, revalidated against the season version.
+let archive: { version: string; data: Record<string, unknown> } | undefined;

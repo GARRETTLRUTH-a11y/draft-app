@@ -14,6 +14,7 @@ import { postReady } from "@/lib/readyNotice";
 import { cpuAt } from "@/lib/autopilot";
 import { handleKickoff } from "@/lib/kickoffBot";
 import { localKickoff, parseKickoffChat, type KickoffTime } from "@/lib/kickoffTime";
+import { pinMedia, streamHeader } from "@/lib/pvpMedia";
 import { snowflake } from "@/lib/pvpStream";
 import { leagueOrigin } from "@/lib/leagueShare";
 import { leagueServer } from "@/lib/leagueGuild";
@@ -923,14 +924,18 @@ async function postGenesisStreamStartAnnouncement(input: {
   discordUserId: string;
   streamUrl: string;
   pickCount: number;
+  pin: boolean | undefined;
 }) {
-  const botToken = process.env.DISCORD_BOT_TOKEN;
-  if (!botToken) return false;
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  const failed = "The stream was saved, but I couldn’t confirm the Discord post. Check the thread and paste the link if missing.";
+  if (!botToken || !snowflake(input.threadId)) return failed;
 
   const response = await fetch(
     `https://discord.com/api/v10/channels/${input.threadId}/messages`,
     {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(6000),
       headers: {
         Authorization: `Bot ${botToken}`,
         "Content-Type": "application/json",
@@ -938,15 +943,34 @@ async function postGenesisStreamStartAnnouncement(input: {
       body: JSON.stringify({
         content: [
           `📺 <@${input.discordUserId}> posted the game stream: ${input.streamUrl}`,
-          "🔒 **GENESIS PICKS CLOSED — GAME STARTED**",
+          streamHeader,
           `**${input.pickCount}** pick${input.pickCount === 1 ? "" : "s"} locked in. No additional picks will be accepted.`,
         ].join("\n"),
         allowed_mentions: { users: [input.discordUserId], parse: [] },
       }),
     }
-  );
-
-  return response.ok;
+  ).catch(() => null);
+  if (!response?.ok) {
+    console.warn("Genesis stream announcement failed", response?.status ?? "network");
+    return failed;
+  }
+  if (input.pin === undefined) return "📺 Stream posted. I couldn’t check the auto-pin setting.";
+  if (!input.pin) return "📺 Stream posted. Media syncing is off.";
+  // Pin only the new public message, never the private interaction receipt.
+  const posted = await response.json().catch(() => null);
+  try {
+    if (!snowflake(posted?.id) || posted.channel_id !== input.threadId)
+      throw Error("invalid message");
+    await pinMedia(input.threadId, posted.id);
+    return "📌 Stream posted and pinned.";
+  } catch (error) {
+    const reason = error instanceof Error && /^pin status \d+$/.test(error.message)
+      ? error.message : "unconfirmed";
+    console.warn("Genesis stream pin failed", reason);
+    return reason === "pin status 403"
+      ? "📺 Stream posted. Discord denied the pin. Ask the commissioner to check Pin Messages."
+      : "📺 Stream posted. I couldn’t confirm the pin.";
+  }
 }
 
 export const maxDuration = 60;
@@ -1035,9 +1059,11 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
   const extra=["profile","h2h","matchup","rules","report"].includes(botCommand);
   if(extra && (!memberRelease()||interaction.guild_id!==botServer||interaction.application_id!==genesisBotId||!botUserId(interaction.member?.user?.id)))
     return ephemeral("Use this command in Genesis Dynasty.");
+  let pinStream: boolean | undefined;
   if(key&&interaction.guild_id===botServer&&interaction.application_id===genesisBotId){
     try {
       const state=await botConfig(admin);
+      pinStream = state.options.media;
       if(!state.options[key])return ephemeral("The commissioner has paused this feature.");
       if(extra&&discordUserId)return ephemeral((await botReply(admin,botCommand,discordUserId,interaction)).slice(0,1950));
     }catch{
@@ -1491,15 +1517,16 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
     }
 
     const pickCount = Object.keys(matchup.picks || {}).length;
-    await postGenesisStreamStartAnnouncement({
+    const announcement = await postGenesisStreamStartAnnouncement({
       threadId: matchup.threadId,
       discordUserId,
       streamUrl,
+      pin: pinStream,
       pickCount,
     });
 
     return ephemeral(
-      `📺 Stream posted. 🔒 Genesis picks are now closed with ${pickCount} pick${pickCount === 1 ? "" : "s"} locked in.${
+      `${announcement} 🔒 Genesis picks are now closed with ${pickCount} pick${pickCount === 1 ? "" : "s"} locked in.${
         leaderboard.warning
           ? ` Leaderboard warning: ${leaderboard.warning}`
           : " #genesis-picks updated."
@@ -2360,15 +2387,16 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
       }
 
       const pickCount = Object.keys(matchup.picks || {}).length;
-      await postGenesisStreamStartAnnouncement({
+      const announcement = await postGenesisStreamStartAnnouncement({
         threadId: matchup.threadId,
         discordUserId,
         streamUrl,
+        pin: pinStream,
         pickCount,
       });
 
       return ephemeral(
-        `📺 Stream posted. 🔒 Genesis picks are now closed with ${pickCount} pick${pickCount === 1 ? "" : "s"} locked in.${
+        `${announcement} 🔒 Genesis picks are now closed with ${pickCount} pick${pickCount === 1 ? "" : "s"} locked in.${
           leaderboard.warning
             ? ` Leaderboard warning: ${leaderboard.warning}`
             : " #genesis-picks updated."

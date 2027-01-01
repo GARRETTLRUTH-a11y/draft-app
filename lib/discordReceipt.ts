@@ -10,6 +10,10 @@ type Interaction = {
 export function receiptKind(interaction: Interaction) {
   const { type, data } = interaction;
   if (type === 2 && ["profile","h2h","matchup","rules","report"].includes(data?.name || "")) return "private request";
+  if (
+    (type === 2 && data?.name === "stream") ||
+    (type === 5 && data?.custom_id?.startsWith("genesis_stream_modal:"))
+  ) return "stream submission";
   if (type === 5 && data?.custom_id?.startsWith("history:")) return "history submission";
   if (type === 2 && data?.name === "nominate") return "play nomination";
   if(type===3 && data?.custom_id?.startsWith("gr:"))return "PvP ruling";

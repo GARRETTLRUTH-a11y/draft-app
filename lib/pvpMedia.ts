@@ -19,6 +19,19 @@ type MediaMessage = Message & {
   attachments?: { filename: string; content_type?: string }[];
   embeds?: { title?: string; url?: string; video?: { url?: string } }[];
 };
+export const streamHeader = "🔒 **GENESIS PICKS CLOSED — GAME STARTED**";
+
+// /stream saves the submitted URL before Discord timestamps its announcement.
+// Bot posts must match the format and the exact URL recorded for this game.
+function streamAnnouncement(msg: MediaMessage, game: Game, app: string) {
+  const url = game.watch?.stream?.url;
+  if (!url || msg.author?.id !== app || !msg.author.bot || msg.webhook_id)
+    return false;
+  const [line, header] = (msg.content ?? "").split("\n");
+  const match = line.match(/^📺 <@!?\d+> posted the game stream: (.+)$/);
+  return header === streamHeader && match?.[1] === url;
+}
+
 const highlight = /\b(?:highlights?|recap|reel|film room|game clips?)\b/i;
 const clip =
   /https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/shorts\/[\w-]{11}|clips\.twitch\.tv\/[\w-]+|(?:www\.)?twitch\.tv\/(?:videos\/\d+|[\w-]+\/clip\/[\w-]+)|(?:www\.)?streamable\.com\/[\w-]+|cdn\.discordapp\.com\/attachments\/\d+\/\d+\/[^\s?#]+\.(?:mp4|mov|webm))(?=[/?#\s>.,!)]|$)/i;
@@ -44,6 +57,10 @@ export async function threadMedia(
       )
     )
       continue;
+    if (own && streamAnnouncement(msg, game, app)) {
+      selected.set("stream", msg);
+      continue;
+    }
     const video = msg.attachments?.find(
       (a) =>
         a.content_type?.startsWith("video/") ||
@@ -124,17 +141,31 @@ export async function syncMedia(db: SupabaseClient, room: SeasonData) {
   for (const game of games) {
     try {
       const guild = await verifyThread(game);
+      const app = process.env.DISCORD_APPLICATION_ID!.trim();
       const key = "genesis-media-v2/" + game.threadId;
-      const cursor = await cache.get(key).catch(() => null);
+      // On the first pass for a saved stream, check recent history for an
+      // announcement skipped by the old filter. Never replay unrelated pins.
+      const saved = await cache.get(key).catch(() => null);
+      const [cursor, checked] =
+        typeof saved === "string" ? saved.split(":") : [];
+      const streamAt = String(game.watch?.stream?.at ?? "");
+      const revisit = !!streamAt && checked !== streamAt && snowflake(cursor);
       const base = "/channels/" + game.threadId + "/messages?limit=100";
       const messages: MediaMessage[] = await readDiscord(
-        base + (snowflake(cursor) ? "&after=" + cursor : ""),
+        base + (!revisit && snowflake(cursor) ? "&after=" + cursor : ""),
       );
       if (!messages.length) continue;
       const { pins, highlight } = await threadMedia(
-        messages,
+        revisit
+          ? messages.filter(
+              (msg) =>
+                snowflake(msg.id) &&
+                (BigInt(msg.id) > BigInt(cursor) ||
+                  streamAnnouncement(msg, game, app)),
+            )
+          : messages,
         game,
-        process.env.DISCORD_APPLICATION_ID!.trim(),
+        app,
         (id) => allowed(db, room, game, guild, id),
       );
       // Re-read after score polling. Do not advance the cursor on a failed rename.
@@ -161,7 +192,10 @@ export async function syncMedia(db: SupabaseClient, room: SeasonData) {
         (a, m) => (snowflake(m.id) && BigInt(m.id) > BigInt(a) ? m.id : a),
         snowflake(cursor) ? cursor : "0",
       );
-      if (snowflake(latest)) await cache.set(key, latest, { ttl: 604800 });
+      if (snowflake(latest))
+        await cache.set(key, streamAt ? latest + ":" + streamAt : latest, {
+          ttl: 604800,
+        });
       if (candidates.length)
         console.info("Genesis PvP media pinned", candidates.length);
     } catch (e) {

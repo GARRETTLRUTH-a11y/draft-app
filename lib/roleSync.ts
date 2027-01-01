@@ -108,7 +108,7 @@ export function memberReader(
     throw Error("Discord check deferred");
   };
 }
-async function editRole(
+export async function editRole(
   guild: string,
   user: string,
   role: string,

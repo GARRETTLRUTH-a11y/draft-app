@@ -77,6 +77,7 @@ export async function syncInvites(install = false, get = discord, patch = change
     return get(path, { ...wanted, exempt_roles });
   };
   const rule: Rule = selected[0] || await create();
+  if (!rule.enabled && !install && rule.creator_id===botId && rule.guild_id===server && get===discord) return "off";
   if (rule.guild_id !== server || rule.creator_id !== botId || !validId(rule.id) ||
       rule.name !== name || !rule.enabled || rule.trigger_type !== 1 || rule.event_type !== 1 ||
       rule.actions.length !== 1 || rule.actions[0].type !== 1 ||
@@ -94,4 +95,19 @@ export async function syncInvites(install = false, get = discord, patch = change
       throw Error("Invite rule not verified");
   }
   return "verified";
+}
+
+export async function setProtection(enabled:boolean) {
+  if(process.env.DISCORD_APPLICATION_ID?.trim()!==botId)throw Error();
+  const rules:Rule[]=await discord(path);
+  const owned=rules.filter(r=>r.name===name&&r.creator_id===botId&&r.guild_id===server&&validId(r.id));
+  if(owned.length!==1)throw Error("Check invite protection");
+  const rule=owned[0];
+  if(rule.trigger_type!==1||rule.event_type!==1||rule.actions.length!==1||rule.actions[0].type!==1||
+    !same(rule.trigger_metadata.keyword_filter,invitePolicy([]).trigger_metadata.keyword_filter))throw Error();
+  const res=await fetch("https://discord.com/api/v10/"+path+"/"+rule.id,{
+    method:"PATCH",headers:{Authorization:"Bot "+process.env.DISCORD_BOT_TOKEN!.trim(),"Content-Type":"application/json"},
+    redirect:"error",signal:AbortSignal.timeout(5000),body:JSON.stringify({enabled})
+  });
+  if(!res.ok||(await res.json()).enabled!==enabled)throw Error();
 }

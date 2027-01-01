@@ -12,6 +12,7 @@ import {
   type Kind,
 } from "@/lib/discordActivity";
 import "./discordDesk.css";
+import { BotPanel } from "./BotPanel";
 
 async function request(
   account: string,
@@ -202,7 +203,7 @@ export default function DiscordDesk({ account }: { account: string }) {
       <header className="ds-line">
         <div>
           <small>Genesis Bot · Commissioner only</small>
-          <h2>Discord settings</h2>
+          <h2>Genesis Bot</h2>
         </div>
         <button
           disabled={busy}
@@ -241,7 +242,8 @@ export default function DiscordDesk({ account }: { account: string }) {
           </p>
         </div>
       )}
-      <div className="ds-layout">
+      <BotPanel account={account} channels={data.channels} />
+      <div id="genesis-activity" className="ds-layout">
         <div>
           <div className="ds-card">
             <h3>Public announcements</h3>

@@ -143,7 +143,7 @@ export function OwnerWeek() {
       title: "League setup",
       links: [
         ["#onboarding", "Invite New Player", "onboarding join settings"],
-        ["#discord-settings", "Discord Settings", "Genesis Bot announcements activity edited deleted messages moderation"],
+        ["#discord-settings", "Genesis Bot", "Discord settings announcements activity edited deleted messages moderation briefing scheduler tickets roles discipline commands records"],
         ["#coaches", "Coaches", "roster management"],
         ["#accounts", "Account Management", "discord email logins links duplicates repairs"],
         ["#rules", "Rulebook", "rules"],

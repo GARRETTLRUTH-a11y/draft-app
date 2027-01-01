@@ -1,3 +1,4 @@
+import {config} from "@/lib/botStore";
 import { weeklyRelease } from "@/lib/genesisRelease";
 import { dailyGallery } from "@/lib/galleryDaily";
 export const maxDuration = 60;
@@ -8,6 +9,7 @@ export async function GET(request: Request) {
     request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
   )
     return new Response(null, { status: 404 });
+  if ((await config()).options.gallery === false) return new Response(null, {status:204});
   try {
     const outcome = await dailyGallery();
     if (outcome !== "outside-window")

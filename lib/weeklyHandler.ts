@@ -1,3 +1,5 @@
+import { config as botConfig } from "./botStore";
+import { genesisRoom } from "./genesisRelease";
 import { weeklyCards } from "./discordOutbox";
 import { gradePreview } from "./previewGrading";
 import { dueReminders } from "./roomReminders";
@@ -106,7 +108,7 @@ export async function weeklyHandler(request: Request, scheduled: boolean) {
       if (scheduled) await persist();
       throw e;
     }
-    if (scheduled && patch && view)
+    if (scheduled && patch && view && (id!==genesisRoom||(await botConfig()).options.preview))
       patch = weeklyCards(patch, room, view, Date.parse(checkedAt), !bookPause);
     if (scheduled && view && patch && room.reminders?.length) {
       patch =

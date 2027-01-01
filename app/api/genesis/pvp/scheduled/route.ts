@@ -1,3 +1,6 @@
+import { config as botConfig } from "@/lib/botStore";
+import { initial } from "@/lib/botDesk";
+import { runDesk } from "@/lib/botWork";
 import { scheduledClient } from "@/lib/scheduledReads";
 import { notifyJoin } from "@/lib/joinNotification";
 import { syncKickoffEvents } from "@/lib/kickoffEvents";
@@ -74,11 +77,12 @@ export async function GET(request: Request) {
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
   scheduledClient(db);
-  after(() => notifyJoin(db));
+  const preferences = botConfig(db).catch(()=>null);
+  after(async () => {if ((await preferences)?.options.newCoach!==false) await notifyJoin(db);});
   // Reconcile new claims and account links independently of game activity.
   after(async () => {
     try {
-      await processRoles(db);
+      if((await preferences)?.options.claims!==false)await processRoles(db);
     } catch {
       console.warn("Genesis team roles deferred");
     }
@@ -87,15 +91,17 @@ export async function GET(request: Request) {
   const row = await readWagerRoom(db);
   if (!row) return new Response(null, { status: 503 });
   const room = row.season_data;
-  after(() => syncKickoffEvents(db).catch(() => console.warn("Genesis kickoff events deferred")));
-  after(() => syncMedia(db, room));
-  after(() => updateHeaders(db, room));
+  const cfg=await preferences, enabled=cfg?.options||initial;
+  if(cfg)after(()=>runDesk(db,room,cfg,now).catch(()=>console.warn("Genesis Bot desk will retry")));
+  if(enabled.events)after(() => syncKickoffEvents(db).catch(() => console.warn("Genesis kickoff events deferred")));
+  if(enabled.media) after(() => syncMedia(db, room));
+  if(enabled.headers) after(() => updateHeaders(db, room));
   after(() =>
     cleanAdvance(db, room).catch(() =>
       console.warn("Genesis advance cleanup pending"),
     ),
   );
-  if (due(activeBatch(room), now)) after(() => archivePending(db));
+  if(enabled.archive) if (due(activeBatch(room), now)) after(() => archivePending(db));
   const games = (room.genesisPicks?.matchups || []).filter(
     (g) =>
       thisWeek(room, g) &&
@@ -110,7 +116,7 @@ export async function GET(request: Request) {
   // Settled games leave the score watcher, but still need their Discord titles reconciled.
   if (!games.length) {
     after(() => refreshIfChanged(db, room));
-    await reconcileTitles(room);
+    if(enabled.titles) await reconcileTitles(room);
     return new Response(null, { status: 204 });
   }
   let errors = 0,
@@ -191,13 +197,13 @@ export async function GET(request: Request) {
     const thread = chat.get(m.id);
     if (!thread || (!m.kickoffProposal && !thread.messages.length)) continue;
     try {
-      await pollKickoff(db, next, m, thread.guild, thread.messages, Date.now());
+      if(enabled.proposals) await pollKickoff(db, next, m, thread.guild, thread.messages, Date.now());
     } catch {
       errors++;
       console.warn("Genesis kickoff proposal deferred");
     }
   }
-  await reconcileTitles(next);
+  if(enabled.titles) await reconcileTitles(next);
   const summary = {
     games: games.length,
     checked,

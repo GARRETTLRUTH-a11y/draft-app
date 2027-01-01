@@ -1,3 +1,6 @@
+import { gate, config as botConfig } from "@/lib/botStore";
+import { botReply } from "@/lib/botCommands";
+import { server as botServer, botId as genesisBotId, validId as botUserId } from "@/lib/discordActivity";
 import { historyChannel, historyKind, historyForm, type SubmissionData } from "@/lib/historySubmission";
 import { submitHistory } from "@/lib/historyInbox";
 import { discordRuling } from "@/lib/commishPvp";
@@ -1026,6 +1029,22 @@ async function dispatch(interaction: DiscordInteraction, timestamp: string) {
     return NextResponse.json({ error: "Server not configured" }, { status: 501 });
   }
   const admin = createClient(supabaseUrl, serviceRoleKey);
+
+  const botCommand=interaction.type===2?interaction.data?.name||"":"";
+  const key=gate(botCommand,interaction.data?.custom_id||"");
+  const extra=["profile","h2h","matchup","rules","report"].includes(botCommand);
+  if(extra && (!memberRelease()||interaction.guild_id!==botServer||interaction.application_id!==genesisBotId||!botUserId(interaction.member?.user?.id)))
+    return ephemeral("Use this command in Genesis Dynasty.");
+  if(key&&interaction.guild_id===botServer&&interaction.application_id===genesisBotId){
+    try {
+      const state=await botConfig(admin);
+      if(!state.options[key])return ephemeral("The commissioner has paused this feature.");
+      if(extra&&discordUserId)return ephemeral((await botReply(admin,botCommand,discordUserId,interaction)).slice(0,1950));
+    }catch{
+      if(extra)return ephemeral("Genesis could not confirm that request. Check your status before retrying.");
+      console.warn("Genesis command preferences unavailable");
+    }
+  }
 
   // Acknowledge immediately, then do Discord membership checks and the
   // version-guarded room write without racing Discord’s response deadline.

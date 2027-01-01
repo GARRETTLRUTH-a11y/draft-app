@@ -1,3 +1,5 @@
+import { config as botConfig } from "./botStore";
+import { genesisRoom } from "./genesisRelease";
 import { recruitingCards } from "./discordOutbox";
 import { readOperations, writeOperations } from "./roomStore";
 import { getPause, recruitingKey } from "./previewControls";
@@ -32,7 +34,7 @@ export function recruitingHandler(request: Request, scheduled: boolean) {
       // Commit the unsent cards before moving the feed cursor. Re-read on
       // contention with a coach or the weekly job and merge only unseen alerts.
       let state = scope.operations;
-      if (state)
+      if (state && (id!==genesisRoom||(await botConfig()).options.recruiting))
         for (let attempt = 0; attempt < 3; attempt++) {
           const after = recruitingCards(state.data, poll, next);
           if (after === state.data) break;

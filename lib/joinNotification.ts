@@ -5,7 +5,7 @@ import { IdleQueue, isScheduled } from "./scheduledReads";
 import { directCoachMessage, inviteVersion, openLedger } from "./onboarding";
 type DB = ReturnType<typeof adminDB>;
 
-async function commissioner(db: DB, owner: string) {
+export async function commissioner(db: DB, owner: string) {
   const { data: room, error } = await db
     .from("seasons")
     .select("user_id")

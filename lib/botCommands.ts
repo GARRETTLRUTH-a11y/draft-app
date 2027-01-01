@@ -6,7 +6,7 @@ import { latestRevision, readEdition } from "./handbookStore";
 import { coachStats, rulesAnswer, nextGame, weekName } from "./botLeague";
 import type { SeasonData } from "./season";
 import type { Cases } from "./botDesk";
-type Option = { name: string; value?: string | number | boolean };
+type Option = { name?: string; value?: string | number | boolean };
 type Input = {
   id?: string;
   member?: { user?: { username?: string } };
